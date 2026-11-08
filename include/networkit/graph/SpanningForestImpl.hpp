@@ -12,6 +12,7 @@
 #include <type_traits>
 #include <vector>
 
+#include <networkit/Globals.hpp>
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/graph/BFS.hpp>
 

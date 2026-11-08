@@ -1,7 +1,7 @@
-/*  PrimMSFImpl.hpp
- *
+/*  PrimMSTImpl.cpp
+*
  *	Created on: 11.09.2026
- *  Authors: NetworKit contributors
+ *  Authors: Andreas Scharf (andreas.b.scharf@gmail.com)
  *
  */
 #ifndef NETWORKIT_GRAPH_PRIM_MSF_IMPL_HPP_
@@ -19,6 +19,7 @@ namespace NetworKit {
 
 template <typename GraphT>
 void GenericPrimMSF<GraphT>::run() {
+    totalWeight = 0.0;
     using HeapElement = std::pair<EdgeWeightT, NodeT>;
 
     // Unweighted graph
