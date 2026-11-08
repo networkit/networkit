@@ -63,7 +63,7 @@ void GenericPrimMSF<GraphT>::run() {
                 continue;
             }
             if (const NodeT parentNode = parents[currentNodeIndex]; currentNode != parentNode) {
-                this->forest.addEdge(parentNode, currentNode);
+                this->forest.addEdge(parentNode, currentNode, currentWeight);
                 totalWeight += static_cast<edgeweight>(currentWeight);
             }
             visited[currentNodeIndex] = true;

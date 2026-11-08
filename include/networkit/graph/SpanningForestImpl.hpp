@@ -32,7 +32,7 @@ GraphT GenericSpanningForest<GraphT>::copyNodes(const GraphT &G) {
 template <typename GraphT>
 void GenericSpanningForest<GraphT>::run() {
     forest = copyNodes(*G);
-    std::vector<bool> visited(static_cast<index>(G->upperNodeIdBound()), false);
+    std::vector<Visit> visited(static_cast<index>(G->upperNodeIdBound()), Visit::Unvisited);
 
     const auto nodeIndex = [](NodeT u) {
         if constexpr (std::is_signed_v<NodeT>) {
@@ -42,15 +42,13 @@ void GenericSpanningForest<GraphT>::run() {
     };
 
     G->forNodes([&](NodeT source) {
-        if (visited[nodeIndex(source)])
+        if (visited[nodeIndex(source)] == Visit::Visited)
             return;
 
-        visited[nodeIndex(source)] = true;
+        visited[nodeIndex(source)] = Visit::Visited;
         Traversal::BFSEdgesFrom(*G, source, [&](NodeT u, NodeT v, EdgeWeightT weight, edgeid) {
-            if (visited[nodeIndex(v)])
-                return;
-
-            visited[nodeIndex(v)] = true;
+            assert(visited[nodeIndex(v)] == Visit::Unvisited);
+            visited[nodeIndex(v)] = Visit::Visited;
             forest.addEdge(u, v, weight);
         });
     });

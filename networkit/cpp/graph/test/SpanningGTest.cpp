@@ -6,6 +6,7 @@
  */
 
 #include <cstdint>
+#include <initializer_list>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -15,12 +16,15 @@
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/generators/BarabasiAlbertGenerator.hpp>
 #include <networkit/graph/AdjListGraph.hpp>
+#include <networkit/graph/BFS.hpp>
 #include <networkit/graph/KruskalMSF.hpp>
 #include <networkit/graph/PrimMSF.hpp>
 #include <networkit/graph/RandomMaximumSpanningForest.hpp>
 #include <networkit/graph/SpanningForest.hpp>
 #include <networkit/graph/UnionMaximumSpanningForest.hpp>
 #include <networkit/io/METISGraphReader.hpp>
+
+#include "TraversalTestHelper.hpp"
 
 namespace NetworKit {
 
@@ -32,6 +36,70 @@ inline void isValidForest(const GraphT &g, const GraphT &t) {
     using NodeT = typename GraphT::NodeT;
 
     t.forNodes([&](NodeT u) { EXPECT_TRUE(t.degree(u) > 0 || g.degree(u) == 0); });
+}
+
+template <typename GraphT>
+void expectSpanningForest(const GraphT &g, const GraphT &t, count components) {
+    using NodeT = typename GraphT::NodeT;
+    using EdgeWeightT = typename GraphT::EdgeWeightT;
+
+    EXPECT_EQ(t.numberOfNodes(), g.numberOfNodes());
+    ASSERT_EQ(t.upperNodeIdBound(), g.upperNodeIdBound());
+    EXPECT_EQ(t.isWeighted(), g.isWeighted());
+    EXPECT_EQ(t.isDirected(), g.isDirected());
+    EXPECT_EQ(t.numberOfEdges(), g.numberOfNodes() - components);
+    for (NodeT u = 0; u < g.upperNodeIdBound(); ++u) {
+        ASSERT_EQ(t.hasNode(u), g.hasNode(u));
+    }
+    t.forEdges([&](NodeT u, NodeT v, EdgeWeightT weight) {
+        EXPECT_TRUE(g.hasEdge(u, v));
+        EXPECT_EQ(weight, g.weight(u, v));
+    });
+    // Equal reachability preserves every component; the edge count then rules out cycles.
+    g.forNodes([&](NodeT source) {
+        std::vector<bool> reachableInGraph(g.upperNodeIdBound(), false);
+        std::vector<bool> reachableInForest(t.upperNodeIdBound(), false);
+        Traversal::BFSfrom(g, source, [&](NodeT v) { reachableInGraph[v] = true; });
+        Traversal::BFSfrom(t, source, [&](NodeT v) { reachableInForest[v] = true; });
+        EXPECT_EQ(reachableInForest, reachableInGraph);
+    });
+}
+
+template <class TestT>
+using GenericSpanningForestGTest = GenericTraversalGTest<TestT>;
+
+TYPED_TEST_SUITE(GenericSpanningForestGTest, TraversalTestTypes,
+                 /*Comma needed for variadic macro.*/);
+
+TYPED_TEST(GenericSpanningForestGTest, testSpanningForest) {
+    for (const auto &g : {this->unweightedGraph(), this->weightedGraph()}) {
+        GenericSpanningForest<typename TestFixture::GraphT> spanningForest(g);
+        spanningForest.run();
+        expectSpanningForest(g, spanningForest.getForest(), 1);
+    }
+}
+
+TYPED_TEST(GenericSpanningForestGTest, testSpanningForestWithRemovedNodes) {
+    using NodeT = typename TestFixture::NodeT;
+    using EdgeWeightT = typename TestFixture::EdgeWeightT;
+
+    for (bool weighted : {false, true}) {
+        typename TestFixture::GraphT g(10, weighted);
+        g.addEdge(NodeT{1}, NodeT{2}, EdgeWeightT{2});
+        g.addEdge(NodeT{2}, NodeT{3}, EdgeWeightT{3});
+        g.addEdge(NodeT{3}, NodeT{1}, EdgeWeightT{4});
+        g.addEdge(NodeT{5}, NodeT{6}, EdgeWeightT{5});
+        g.addEdge(NodeT{6}, NodeT{7}, EdgeWeightT{6});
+        g.addEdge(NodeT{7}, NodeT{5}, EdgeWeightT{7});
+        g.removeNode(NodeT{0});
+        g.removeNode(NodeT{4});
+        g.removeNode(NodeT{9});
+
+        GenericSpanningForest<typename TestFixture::GraphT> spanningForest(g);
+        spanningForest.run();
+        // Two triangles and the isolated node 8 must remain separate components.
+        expectSpanningForest(g, spanningForest.getForest(), 3);
+    }
 }
 
 template <class NodeT_, class EdgeWeightT_>
@@ -344,12 +412,36 @@ TYPED_TEST_P(PrimMSFGTest, testMinimumSpanningForestIsMSFUnweighted) {
     EXPECT_EQ(msf.getTotalWeight(), 4);
 }
 
+TYPED_TEST_P(PrimMSFGTest, testMinimumSpanningForestWithZeroAndDuplicateWeights) {
+    using NodeT = typename TestFixture::NodeT;
+    using EdgeWeightT = typename TestFixture::EdgeWeightT;
+
+    typename TestFixture::GraphT g(6, true);
+    g.addEdge(NodeT{0}, NodeT{1}, EdgeWeightT{0});
+    g.addEdge(NodeT{1}, NodeT{2}, EdgeWeightT{0});
+    g.addEdge(NodeT{0}, NodeT{2}, EdgeWeightT{2});
+    g.addEdge(NodeT{1}, NodeT{3}, EdgeWeightT{1});
+    g.addEdge(NodeT{2}, NodeT{3}, EdgeWeightT{1});
+    g.addEdge(NodeT{3}, NodeT{4}, EdgeWeightT{3});
+    g.addEdge(NodeT{2}, NodeT{4}, EdgeWeightT{5});
+
+    typename TestFixture::PrimMSFT msf(g);
+    msf.run();
+    const auto &forest = msf.getForest();
+
+    expectSpanningForest(g, forest, 2);
+    EXPECT_EQ(msf.getTotalWeight(), EdgeWeightT{4});
+    EXPECT_TRUE(forest.hasEdge(NodeT{0}, NodeT{1}));
+    EXPECT_TRUE(forest.hasEdge(NodeT{1}, NodeT{2}));
+}
+
 REGISTER_TYPED_TEST_SUITE_P(PrimMSFGTest, testThrowsForDirectedGraph,
                             testMinimumSpanningForestIsMSTUnitWeights,
                             testMinimumSpanningForestIsMSFUnitWeights,
                             testMinimumSpanningForestIsMSTNonUnitWeights,
                             testMinimumSpanningForestIsMSFNonUnitWeights,
-                            testMinimumSpanningForestIsMSFUnweighted);
+                            testMinimumSpanningForestIsMSFUnweighted,
+                            testMinimumSpanningForestWithZeroAndDuplicateWeights);
 
 using PrimMSFTestTypes = ::testing::Types<PrimMSFConfig<node, edgeweight>,
                                           PrimMSFConfig<uint32_t, float>, PrimMSFConfig<int, int>>;
