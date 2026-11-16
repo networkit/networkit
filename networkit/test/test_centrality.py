@@ -683,6 +683,25 @@ class TestCentrality(unittest.TestCase):
         self.assertLessEqual(CL.numberOfIterations(), maxIters)
         self.assertLessEqual(CLL.numberOfIterations(), maxIters)
 
+    def testPageRankSinkHandling(self):
+        SH = nk.centrality.SinkHandling
+        self.assertEqual(SH.DISTRIBUTE_SINKS, SH.DistributeSinks)
+        self.assertEqual(SH.NO_SINK_HANDLING, SH.NoSinkHandling)
+        self.assertNotEqual(SH.DISTRIBUTE_SINKS, SH.NO_SINK_HANDLING)
+        with self.assertWarnsRegex(UserWarning, "SinkHandling.L2_NORM is deprecated"):
+            self.assertEqual(SH.L2_NORM, SH.DISTRIBUTE_SINKS)
+        # 0 -> 1 -> 2, where 2 is a sink. Both modes end with the same scores, so the test compares
+        # iterations: without sink handling the scores on this acyclic graph stop changing after
+        # three steps and run() stops at the fourth, while spreading the sink's mass needs more.
+        G = nk.Graph(3, directed=True)
+        G.addEdge(0, 1)
+        G.addEdge(1, 2)
+        distribute = nk.centrality.PageRank(G, distributeSinks=SH.DISTRIBUTE_SINKS)
+        distribute.run()
+        ignore = nk.centrality.PageRank(G, distributeSinks=SH.NO_SINK_HANDLING)
+        ignore.run()
+        self.assertGreater(distribute.numberOfIterations(), ignore.numberOfIterations())
+
     def testPermanenceCentrality(self):
         part = nk.structures.Partition(9)
         part.setUpperBound(2)

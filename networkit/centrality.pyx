@@ -2367,9 +2367,19 @@ class Norm(object):
 	l1norm = L1_NORM # this + following added for backwards compatibility
 	l2norm = L2_NORM
 
-class SinkHandling(object):
+class _SinkHandlingMeta(type):
+	# L2_NORM, the earlier and mistaken name of DISTRIBUTE_SINKS, is left out of the class body
+	# so that looking it up reaches this __getattr__, which warns.
+	def __getattr__(cls, name):
+		if name == "L2_NORM":
+			from warnings import warn
+			warn("networkit.centrality.SinkHandling.L2_NORM is deprecated, use networkit.centrality.SinkHandling.DISTRIBUTE_SINKS")
+			return cls.DISTRIBUTE_SINKS
+		raise AttributeError(f"type object '{cls.__name__}' has no attribute '{name}'")
+
+class SinkHandling(object, metaclass=_SinkHandlingMeta):
 	NO_SINK_HANDLING = _SinkHandling.NO_SINK_HANDLING
-	L2_NORM = _SinkHandling.DISTRIBUTE_SINKS
+	DISTRIBUTE_SINKS = _SinkHandling.DISTRIBUTE_SINKS
 	NoSinkHandling = NO_SINK_HANDLING # this + following added for backwards compatibility
 	DistributeSinks = DISTRIBUTE_SINKS
 
