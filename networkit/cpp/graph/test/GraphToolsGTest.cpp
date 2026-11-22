@@ -395,6 +395,76 @@ TYPED_TEST(GraphToolsTypedGTest, testSizeEdgeCountExceedsUint16) {
     EXPECT_EQ(GraphTools::size(G), (std::pair<count, count>{257, 65792}));
 }
 
+TYPED_TEST(GraphToolsTypedGTest, testGraphConversions) {
+    using GraphT = typename TestFixture::GraphT;
+    GraphT G(5, true, true);
+    G.removeNode(1);
+    G.addEdge(0, 3, 2);
+    G.addEdge(3, 0, 5);
+    G.addEdge(3, 3, 4);
+    G.indexEdges();
+
+    const auto undirected = GraphTools::toUndirected(G);
+
+    EXPECT_FALSE(undirected.isDirected());
+    EXPECT_TRUE(undirected.isWeighted());
+    EXPECT_EQ(undirected.numberOfEdges(), 2);
+    EXPECT_EQ(undirected.weight(0, 3), 7);
+    EXPECT_EQ(undirected.weight(3, 3), 4);
+    EXPECT_FALSE(undirected.hasNode(1));
+
+    const auto unweighted = GraphTools::toUnweighted(G);
+    EXPECT_FALSE(unweighted.isWeighted());
+    EXPECT_TRUE(unweighted.isDirected());
+    EXPECT_EQ(unweighted.edgeId(0, 3), G.edgeId(0, 3));
+    const auto weighted = GraphTools::toWeighted(unweighted);
+    EXPECT_TRUE(weighted.isWeighted());
+    EXPECT_EQ(weighted.weight(0, 3), 1);
+    EXPECT_EQ(weighted.edgeId(0, 3), G.edgeId(0, 3));
+    EXPECT_FALSE(weighted.hasNode(1));
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testTranspose) {
+    using GraphT = typename TestFixture::GraphT;
+    GraphT G(5, true, true);
+    G.removeNode(1);
+    G.addEdge(0, 3, 7);
+    G.addEdge(3, 3, 4);
+    G.indexEdges();
+    const auto reversed = GraphTools::transpose(G);
+    EXPECT_TRUE(reversed.hasEdge(3, 0));
+    EXPECT_FALSE(reversed.hasEdge(0, 3));
+    EXPECT_EQ(reversed.weight(3, 0), 7);
+    EXPECT_EQ(reversed.edgeId(3, 0), G.edgeId(0, 3));
+    EXPECT_EQ(reversed.numberOfSelfLoops(), 1);
+    EXPECT_FALSE(reversed.hasNode(1));
+    EXPECT_THROW(GraphTools::transpose(GraphT(2)), std::runtime_error);
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testAppendAndMerge) {
+    using GraphT = typename TestFixture::GraphT;
+    GraphT source(4, true, true);
+    source.removeNode(2);
+    source.addEdge(0, 1, 7);
+    source.addEdge(3, 0, 9);
+
+    GraphT appended(2, true, true);
+    GraphTools::append(appended, source);
+    EXPECT_EQ(appended.numberOfNodes(), 5);
+    EXPECT_EQ(appended.numberOfEdges(), 2);
+    EXPECT_EQ(appended.weight(2, 3), 7);
+    EXPECT_EQ(appended.weight(4, 2), 9);
+
+    GraphT merged(2, true, true);
+    merged.addEdge(0, 1, 4);
+    GraphTools::merge(merged, source);
+    EXPECT_EQ(merged.numberOfNodes(), 3);
+    EXPECT_FALSE(merged.hasNode(2));
+    EXPECT_EQ(merged.numberOfEdges(), 2);
+    EXPECT_EQ(merged.weight(0, 1), 4);
+    EXPECT_EQ(merged.weight(3, 0), 9);
+}
+
 TYPED_TEST(GraphToolsTypedGTest, testCopyNodes) {
     using GraphT = typename TestFixture::GraphT;
     using NodeT = typename TestFixture::NodeT;

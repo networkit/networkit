@@ -399,7 +399,14 @@ Graph subgraphAndNeighborsFromNodes(const Graph &G, const std::unordered_set<nod
  *
  * @return Undirected copy of the input graph.
  */
-Graph toUndirected(const Graph &G);
+template <class GraphT>
+GraphT toUndirected(const GraphT &G) {
+    if (!G.isDirected()) {
+        WARN("The graph is already undirected");
+    }
+
+    return GraphT(G, G.isWeighted(), false);
+}
 
 /**
  * Return an unweighted copy of the input graph.
@@ -408,7 +415,14 @@ Graph toUndirected(const Graph &G);
  *
  * @return Unweighted copy of the input graph.
  */
-Graph toUnweighted(const Graph &G);
+template <class GraphT>
+GraphT toUnweighted(const GraphT &G) {
+    if (!G.isWeighted()) {
+        WARN("The graph is already unweighted");
+    }
+
+    return GraphT(G, false, G.isDirected(), G.hasEdgeIds());
+}
 
 /**
  * Return a weighted copy of the input graph.
@@ -417,7 +431,14 @@ Graph toUnweighted(const Graph &G);
  *
  * @return Weighted copy of the input graph.
  */
-Graph toWeighted(const Graph &G);
+template <class GraphT>
+GraphT toWeighted(const GraphT &G) {
+    if (G.isWeighted()) {
+        WARN("The graph is already weighted");
+    }
+
+    return GraphT(G, true, G.isDirected(), G.hasEdgeIds());
+}
 
 /**
  * Returns the transpose of the input graph. The graph must be directed.
@@ -426,7 +447,8 @@ Graph toWeighted(const Graph &G);
  *
  * @return Transpose of the input graph.
  */
-Graph transpose(const Graph &G);
+template <class GraphT>
+GraphT transpose(const GraphT &G);
 
 /**
  * Appends graph @a G1 to graph @a G as a new subgraph. Performs node id remapping.
@@ -434,7 +456,8 @@ Graph transpose(const Graph &G);
  * @param G Graph where @G1 will be appended to.
  * @param G1 Graph that will be appended to @a G.
  */
-void append(Graph &G, const Graph &G1);
+template <class GraphT>
+void append(GraphT &G, const GraphT &G1);
 
 /**
  * Modifies graph @a G to be the union of it and graph @a G1.
@@ -443,7 +466,8 @@ void append(Graph &G, const Graph &G1);
  * @param G Result of the merge.
  * @param G1 Graph that will be merged with @a G.
  */
-void merge(Graph &G, const Graph &G1);
+template <class GraphT>
+void merge(GraphT &G, const GraphT &G1);
 
 /**
  * Computes a graph with the same structure but with continuous node ids.

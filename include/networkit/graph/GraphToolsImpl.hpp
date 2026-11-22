@@ -200,5 +200,99 @@ std::vector<std::pair<typename GraphT::NodeT, typename GraphT::NodeT>> randomEdg
 }
 
 
+template <class GraphT>
+GraphT transpose(const GraphT &G) {
+    using NodeT = typename GraphT::NodeT;
+    using EdgeWeightT = typename GraphT::EdgeWeightT;
+
+    if (!G.isDirected()) {
+        throw std::runtime_error("The transpose of an undirected graph is "
+                                 "identical to the original graph.");
+    }
+
+    GraphT GTranspose(G.upperNodeIdBound(), G.isWeighted(), true);
+
+    // prepare edge id storage if input has indexed edges
+    if (G.hasEdgeIds()) {
+        GTranspose.indexEdges();
+    }
+
+#pragma omp parallel for
+    for (omp_index u = 0; u < static_cast<omp_index>(G.upperNodeIdBound()); ++u) {
+        if (G.hasNode(u)) {
+            GTranspose.preallocateDirected(u, G.degreeIn(u), G.degreeOut(u));
+
+            G.forInEdgesOf(u, [&](NodeT, NodeT v, EdgeWeightT w, edgeid id) {
+                GTranspose.addPartialOutEdge(unsafe, u, v, w, id);
+            });
+
+            G.forEdgesOf(u, [&](NodeT, NodeT v, EdgeWeightT w, edgeid id) {
+                GTranspose.addPartialInEdge(unsafe, u, v, w, id);
+            });
+
+        } else {
+#pragma omp critical
+            GTranspose.removeNode(u);
+        }
+    }
+
+    GTranspose.setEdgeCount(unsafe, G.numberOfEdges());
+    GTranspose.setNumberOfSelfLoops(unsafe, G.numberOfSelfLoops());
+    GTranspose.setUpperEdgeIdBound(unsafe, G.upperEdgeIdBound());
+    assert(GTranspose.checkConsistency());
+
+    return GTranspose;
+}
+
+template <class GraphT>
+void append(GraphT &G, const GraphT &G1) {
+    using NodeT = typename GraphT::NodeT;
+    using EdgeWeightT = typename GraphT::EdgeWeightT;
+
+    std::unordered_map<NodeT, NodeT> nodeMap;
+    G1.forNodes([&](NodeT u) {
+        NodeT u_ = G.addNode();
+        nodeMap[u] = u_;
+    });
+
+    if (G.isWeighted()) {
+        G1.forEdges([&](NodeT u, NodeT v, EdgeWeightT ew, edgeid) { G.addEdge(nodeMap[u], nodeMap[v], ew); });
+    } else {
+        G1.forEdges([&](NodeT u, NodeT v) { G.addEdge(nodeMap[u], nodeMap[v]); });
+    }
+}
+
+template <class GraphT>
+void merge(GraphT &G, const GraphT &G1) {
+    using NodeT = typename GraphT::NodeT;
+    using EdgeWeightT = typename GraphT::EdgeWeightT;
+
+    if (G1.upperNodeIdBound() > G.upperNodeIdBound()) {
+        const NodeT prevBound = G.upperNodeIdBound();
+        for (NodeT i = prevBound; i < G1.upperNodeIdBound(); ++i) {
+            G.addNode();
+        }
+        for (NodeT i = prevBound; i < G1.upperNodeIdBound(); ++i) {
+            if (!G1.hasNode(i)) {
+                G.removeNode(i);
+            }
+        }
+    }
+
+    for (NodeT i = 0; i < G.upperNodeIdBound(); ++i) {
+        if (!G.hasNode(i) && G1.hasNode(i)) {
+            G.restoreNode(i);
+        }
+    }
+
+    G1.forEdges([&](NodeT u, NodeT v, EdgeWeightT w, edgeid) {
+        // naive implementation takes $O(m \cdot d)$ for $m$ edges and max. degree
+        // $d$ in this graph
+        if (!G.hasEdge(u, v)) {
+            G.addEdge(u, v, w);
+        }
+    });
+}
+
 } // namespace NetworKit::GraphTools
 #endif // NETWORKIT_GRAPHTOOLSIMPL_HPP
