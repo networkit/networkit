@@ -87,16 +87,28 @@ class TestAlgebraic(unittest.TestCase):
 		G.addEdge(0, 1)
 		G.addEdge(1, 2)
 		G.addEdge(2, 3)
-		for func, matrix in ((nk.algebraic.laplacianEigenvector, nk.algebraic.laplacianMatrix(G).toarray()),
-				(nk.algebraic.adjacencyEigenvector, nk.algebraic.adjacencyMatrix(G, "dense"))):
-			reference = np.linalg.eigvalsh(matrix)
-			for i in range(3):
-				for reverse in (False, True):
-					with self.subTest(func=func.__name__, i=i, reverse=reverse):
-						value, vector = func(G, i, reverse=reverse)
-						expected = reference[i] if reverse else reference[-i - 1]
-						self.assertAlmostEqual(value, expected)
-						np.testing.assert_allclose(matrix @ vector, value * vector, atol=1e-8)
+
+		Gd = nk.Graph(4, weighted=True, directed=True)
+		Gd.addEdge(0, 1, 1.0)
+		Gd.addEdge(1, 0, 1.0)
+		Gd.addEdge(1, 2, 2.0)
+		Gd.addEdge(2, 1, 1.0)
+		Gd.addEdge(2, 3, 3.0)
+		Gd.addEdge(3, 2, 1.0)
+
+		for graph, maxIndex in ((G, 3), (Gd, 2)):
+			for func, matrix in ((nk.algebraic.laplacianEigenvector, nk.algebraic.laplacianMatrix(graph).toarray()),
+					(nk.algebraic.adjacencyEigenvector, nk.algebraic.adjacencyMatrix(graph, "dense"))):
+				reference = np.sort(np.linalg.eigvals(matrix))
+				for i in range(maxIndex):
+					for reverse in (False, True):
+						with self.subTest(directed=graph.isDirected(), func=func.__name__, i=i, reverse=reverse):
+							value, vector = func(graph, i, reverse=reverse)
+							expected = reference[i] if reverse else reference[-i - 1]
+							self.assertAlmostEqual(value, expected)
+							np.testing.assert_allclose(matrix @ vector, value * vector, atol=1e-8)
+				with self.assertRaises(ValueError):
+					func(graph, -1)
 
 	def testEigenvectors(self):
 		A = scipy.sparse.csr_matrix(np.array([[-1.3, 2.7, 0.2], [0.8, 4.1, 2.2], [2.1, 4.4, -1.9]]))
