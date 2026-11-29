@@ -42,6 +42,11 @@ public:
     SingleSourceShortestPaths(const GraphT &G, NodeT source, bool storePaths = true,
                               bool storeNodesSortedByDistance = false, NodeT target = nullNodeId);
 
+    SingleSourceShortestPaths(const SingleSourceShortestPaths &) = default;
+    SingleSourceShortestPaths(SingleSourceShortestPaths &&) noexcept = default;
+    SingleSourceShortestPaths &operator=(const SingleSourceShortestPaths &) = default;
+    SingleSourceShortestPaths &operator=(SingleSourceShortestPaths &&) noexcept = default;
+
     ~SingleSourceShortestPaths() override = default;
 
     /** Computes the shortest paths from the source to all other nodes. */

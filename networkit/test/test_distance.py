@@ -314,6 +314,20 @@ class TestDistance(unittest.TestCase):
 		c.run()
 		self.assertEqual(c.getDistance(), 2.0)
 
+	def testDijkstraTargetInNodesSortedByDistance(self):
+		g = nk.Graph(4, weighted=True, directed=True)
+		g.addEdge(0, 1, 1.0)
+		g.addEdge(1, 2, 2.0)
+		g.addEdge(2, 3, 3.0)
+
+		algo = nk.distance.Dijkstra(g, 0, storePaths=True, storeNodesSortedByDistance=True, target=2)
+		algo.run()
+		self.assertEqual(algo.getNodesSortedByDistance(), [0, 1, 2])
+
+		algo.setTarget(0)
+		algo.run()
+		self.assertEqual(algo.getNodesSortedByDistance(), [0])
+
 	def testDynSSSP(self):
 		for g in self.genERGraphs():
 			source = nk.graphtools.randomNode(g)
