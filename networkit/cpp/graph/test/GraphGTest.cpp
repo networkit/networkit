@@ -7,9 +7,13 @@
  */
 
 #include <algorithm>
+#include <iterator>
+#include <ranges>
 #include <tuple>
 #include <unordered_map>
+#include <vector>
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/auxiliary/Log.hpp>
@@ -22,6 +26,8 @@
 #include <networkit/io/METISGraphReader.hpp>
 
 namespace NetworKit {
+
+using ::testing::ElementsAreArray;
 
 class GraphGTest : public testing::TestWithParam<std::tuple<bool, bool>> {
 public:
@@ -1167,6 +1173,12 @@ TEST_P(GraphGTest, testNodeIterator) {
 
         ASSERT_EQ(preIter, G.nodeRange().begin());
         ASSERT_EQ(postIter, G.nodeRange().begin());
+
+        const Graph::NodeRange nodeRange = G.nodeRange();
+        ASSERT_TRUE(std::ranges::equal(nodeRange, nodes));
+        const std::vector<node> reverseNodes(std::make_reverse_iterator(nodeRange.end()),
+                                             std::make_reverse_iterator(nodeRange.begin()));
+        ASSERT_THAT(reverseNodes, ElementsAreArray(nodes.rbegin(), nodes.rend()));
     };
 
     Graph G(this->Ghouse);
@@ -1178,6 +1190,13 @@ TEST_P(GraphGTest, testNodeIterator) {
 
     testForward(G);
     testBackward(G);
+
+    Graph GDeleted = createGraph(5);
+    GDeleted.removeNode(0);
+    GDeleted.removeNode(2);
+    GDeleted.removeNode(4);
+    testForward(GDeleted);
+    testBackward(GDeleted);
 }
 
 TEST_P(GraphGTest, testEdgeIterator) {
@@ -1262,6 +1281,13 @@ TEST_P(GraphGTest, testEdgeIterator) {
         });
 
         ASSERT_EQ(G1.numberOfEdges(), 0);
+
+        const Graph::EdgeRange edgeRange = G.edgeRange();
+        std::vector<Edge> forwardEdges;
+        std::ranges::copy(edgeRange, std::back_inserter(forwardEdges));
+        const std::vector<Edge> reverseEdges(std::make_reverse_iterator(edgeRange.end()),
+                                             std::make_reverse_iterator(edgeRange.begin()));
+        ASSERT_THAT(reverseEdges, ElementsAreArray(forwardEdges.rbegin(), forwardEdges.rend()));
     };
 
     auto testBackwardWeighted = [&](const Graph &G) {
@@ -1285,6 +1311,20 @@ TEST_P(GraphGTest, testEdgeIterator) {
         });
 
         ASSERT_EQ(G1.numberOfEdges(), 0);
+
+        const Graph::EdgeWeightRange edgeWeightRange = G.edgeWeightRange();
+        std::vector<WeightedEdge> forwardEdges;
+        std::ranges::copy(edgeWeightRange, std::back_inserter(forwardEdges));
+        const std::vector<WeightedEdge> reverseEdges(
+            std::make_reverse_iterator(edgeWeightRange.end()),
+            std::make_reverse_iterator(edgeWeightRange.begin()));
+        ASSERT_EQ(reverseEdges.size(), forwardEdges.size());
+        for (index idx = 0; idx < reverseEdges.size(); ++idx) {
+            const WeightedEdge &expected = forwardEdges[forwardEdges.size() - 1 - idx];
+            ASSERT_EQ(reverseEdges[idx].u, expected.u);
+            ASSERT_EQ(reverseEdges[idx].v, expected.v);
+            ASSERT_DOUBLE_EQ(reverseEdges[idx].weight, expected.weight);
+        }
     };
 
     auto doTests = [&](const Graph &G) {
@@ -1306,15 +1346,65 @@ TEST_P(GraphGTest, testEdgeIterator) {
 
         doTests(G1);
     }
+
+    Graph GSpecial = createGraph(6);
+    GSpecial.addEdge(1, 1, 1.5);
+    GSpecial.addEdge(1, 3, 2.5);
+    GSpecial.addEdge(2, 4, 3.5);
+    GSpecial.addEdge(3, 4, 4.5);
+    GSpecial.addEdge(4, 4, 5.5);
+    GSpecial.removeNode(0);
+    GSpecial.removeNode(2);
+    GSpecial.removeNode(5);
+    doTests(GSpecial);
 }
 
 TEST_P(GraphGTest, testNeighborsIterators) {
+    static_assert(std::ranges::bidirectional_range<Graph::NodeRange>);
+    static_assert(std::ranges::view<Graph::NodeRange>);
+    static_assert(std::ranges::borrowed_range<Graph::NodeRange>);
+    static_assert(std::ranges::bidirectional_range<Graph::EdgeRange>);
+    static_assert(std::ranges::view<Graph::EdgeRange>);
+    static_assert(std::ranges::borrowed_range<Graph::EdgeRange>);
+    static_assert(std::ranges::bidirectional_range<Graph::EdgeWeightRange>);
+    static_assert(std::ranges::view<Graph::EdgeWeightRange>);
+    static_assert(std::ranges::borrowed_range<Graph::EdgeWeightRange>);
+    static_assert(std::ranges::bidirectional_range<Graph::OutNeighborRange>);
+    static_assert(std::ranges::view<Graph::OutNeighborRange>);
+    static_assert(std::ranges::bidirectional_range<Graph::InNeighborRange>);
+    static_assert(std::ranges::view<Graph::InNeighborRange>);
+    static_assert(std::ranges::bidirectional_range<Graph::OutNeighborWeightRange>);
+    static_assert(std::ranges::view<Graph::OutNeighborWeightRange>);
+    static_assert(std::ranges::bidirectional_range<Graph::InNeighborWeightRange>);
+    static_assert(std::ranges::view<Graph::InNeighborWeightRange>);
+
+    auto checkReverseAndDecrement = [](auto range) {
+        using ValueT = std::ranges::range_value_t<decltype(range)>;
+        std::vector<ValueT> forward;
+        std::ranges::copy(range, std::back_inserter(forward));
+        const std::vector<ValueT> reversed(std::make_reverse_iterator(range.end()),
+                                           std::make_reverse_iterator(range.begin()));
+        ASSERT_THAT(reversed, ElementsAreArray(forward.rbegin(), forward.rend()));
+
+        if (forward.size() >= 2) {
+            auto preDecIter = range.begin();
+            ++preDecIter;
+            auto postDecIter = preDecIter;
+            ASSERT_EQ(*--preDecIter, forward.front());
+            ASSERT_EQ(preDecIter, range.begin());
+            ASSERT_EQ(*(postDecIter--), forward[1]);
+            ASSERT_EQ(postDecIter, range.begin());
+            ASSERT_EQ(*postDecIter, forward.front());
+        }
+    };
+
     auto iter = this->Ghouse.neighborRange(1).begin();
     this->Ghouse.forNeighborsOf(1, [&](node v) {
         ASSERT_TRUE(*iter == v);
         ++iter;
     });
     ASSERT_TRUE(iter == this->Ghouse.neighborRange(1).end());
+    checkReverseAndDecrement(this->Ghouse.neighborRange(1));
 
     if (this->Ghouse.isWeighted()) {
         auto iterW = this->Ghouse.weightNeighborRange(1).begin();
@@ -1324,6 +1414,7 @@ TEST_P(GraphGTest, testNeighborsIterators) {
             ++iterW;
         });
         ASSERT_TRUE(iterW == this->Ghouse.weightNeighborRange(1).end());
+        checkReverseAndDecrement(this->Ghouse.weightNeighborRange(1));
     }
 
     if (this->Ghouse.isDirected()) {
@@ -1333,6 +1424,7 @@ TEST_P(GraphGTest, testNeighborsIterators) {
             ++inIter;
         });
         ASSERT_TRUE(inIter == this->Ghouse.inNeighborRange(1).end());
+        checkReverseAndDecrement(this->Ghouse.inNeighborRange(1));
 
         if (this->Ghouse.isWeighted()) {
             auto iterW = this->Ghouse.weightInNeighborRange(1).begin();
@@ -1342,6 +1434,7 @@ TEST_P(GraphGTest, testNeighborsIterators) {
                 ++iterW;
             });
             ASSERT_TRUE(iterW == this->Ghouse.weightInNeighborRange(1).end());
+            checkReverseAndDecrement(this->Ghouse.weightInNeighborRange(1));
         }
     }
 }

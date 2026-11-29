@@ -483,31 +483,27 @@ void AdjListGraph<NodeT, EdgeWeightT>::sortEdges(Lambda lambda) {
         if (adjList.size() > indices.size())
             indices.resize(adjList.size());
 
-        const auto indicesEnd =
-            indices.begin()
-            + static_cast<
-                std::iterator_traits<std::vector<index>::const_iterator>::difference_type>(
-                adjList.size());
-        std::iota(indices.begin(), indicesEnd, 0);
+        const std::span<index> indicesView(indices.data(), adjList.size());
+        std::iota(indicesView.begin(), indicesView.end(), 0);
 
         if (isWeighted()) {
             if (hasEdgeIds())
-                std::sort(indices.begin(), indicesEnd, [&](auto a, auto b) -> bool {
+                std::ranges::sort(indicesView, [&](auto a, auto b) -> bool {
                     return lambda(WeightedEdgeWithId{u, adjList[a], weights[a], edgeIds[a]},
                                   WeightedEdgeWithId{u, adjList[b], weights[b], edgeIds[b]});
                 });
             else
-                std::sort(indices.begin(), indicesEnd, [&](auto a, auto b) -> bool {
+                std::ranges::sort(indicesView, [&](auto a, auto b) -> bool {
                     return lambda(WeightedEdgeWithId{u, adjList[a], weights[a], 0},
                                   WeightedEdgeWithId{u, adjList[b], weights[b], 0});
                 });
         } else if (hasEdgeIds())
-            std::sort(indices.begin(), indicesEnd, [&](auto a, auto b) -> bool {
+            std::ranges::sort(indicesView, [&](auto a, auto b) -> bool {
                 return lambda(WeightedEdgeWithId{u, adjList[a], defaultEdgeWeightT, edgeIds[a]},
                               WeightedEdgeWithId{u, adjList[b], defaultEdgeWeightT, edgeIds[b]});
             });
         else
-            std::sort(indices.begin(), indicesEnd, [&](auto a, auto b) -> bool {
+            std::ranges::sort(indicesView, [&](auto a, auto b) -> bool {
                 return lambda(WeightedEdgeWithId{u, adjList[a], defaultEdgeWeightT, 0},
                               WeightedEdgeWithId{u, adjList[b], defaultEdgeWeightT, 0});
             });

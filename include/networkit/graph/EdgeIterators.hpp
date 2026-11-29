@@ -7,6 +7,8 @@
 #ifndef NETWORKIT_GRAPH_EDGE_ITERATORS_HPP_
 #define NETWORKIT_GRAPH_EDGE_ITERATORS_HPP_
 
+#include <iterator>
+#include <ranges>
 #include <type_traits>
 
 #include <networkit/Globals.hpp>
@@ -109,13 +111,13 @@ public:
     using value_type = IterEdgeWeightT;
 
     // Reference to the value_type, required by STL.
-    using reference = value_type &;
+    using reference = value_type;
 
     // Pointer to the value_type, required by STL.
     using pointer = value_type *;
 
     // STL iterator category.
-    using iterator_category = std::forward_iterator_tag;
+    using iterator_category = std::bidirectional_iterator_tag;
 
     // Signed integer type of the result of subtracting two pointers,
     // required by STL.
@@ -146,18 +148,18 @@ public:
     }
 
     EdgeWeightTIterator operator++(int) {
-        const auto tmp = *this;
+        auto tmp = *this;
         ++(*this);
         return tmp;
     }
 
-    EdgeWeightTIterator operator--() {
+    EdgeWeightTIterator &operator--() {
         EdgeIteratorBase<GraphType, NodeT, EdgeWeightT>::prevEdge();
         return *this;
     }
 
     EdgeWeightTIterator operator--(int) {
-        const auto tmp = *this;
+        auto tmp = *this;
         --(*this);
         return tmp;
     }
@@ -167,7 +169,7 @@ public:
  * Wrapper class to iterate over a range of the edges.
  */
 template <class GraphType, GraphNode NodeT, GraphEdgeWeight EdgeWeightT, class IterEdgeWeightT>
-class EdgeWeightTRange {
+class EdgeWeightTRange : public std::ranges::view_base {
 
     const GraphType *G;
 
@@ -192,5 +194,12 @@ public:
 };
 
 } // namespace NetworKit
+
+namespace std::ranges {
+template <class GraphType, NetworKit::GraphNode NodeT, NetworKit::GraphEdgeWeight EdgeWeightT,
+          class IterEdgeWeightT>
+inline constexpr bool enable_borrowed_range<
+    NetworKit::EdgeWeightTRange<GraphType, NodeT, EdgeWeightT, IterEdgeWeightT>> = true;
+} // namespace std::ranges
 
 #endif // NETWORKIT_GRAPH_EDGE_ITERATORS_HPP_
