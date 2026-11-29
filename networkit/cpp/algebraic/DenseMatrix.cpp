@@ -315,7 +315,7 @@ void DenseMatrix::LUDecomposition(DenseMatrix &matrix, std::vector<index> &permu
             }
         }
         if (matrix(pivot, k) == 0.0) {
-            throw std::runtime_error("Cannot decompose a singular matrix");
+            throw std::runtime_error("Zero pivot encountered: matrix is singular");
         }
         if (pivot != k) {
             for (index j = 0; j < n; ++j) {
@@ -324,12 +324,28 @@ void DenseMatrix::LUDecomposition(DenseMatrix &matrix, std::vector<index> &permu
             std::swap(permutation[k], permutation[pivot]);
         }
         for (index i = k + 1; i < n; ++i) {
-            matrix.setValue(i, k, matrix(i, k) / matrix(k, k));
+            matrix(i, k) /= matrix(k, k);
             for (index j = k + 1; j < n; ++j) {
-                matrix.setValue(i, j, matrix(i, j) - matrix(i, k) * matrix(k, j));
+                matrix(i, j) -= matrix(i, k) * matrix(k, j);
             }
         }
     }
+}
+
+Vector DenseMatrix::LUSolve(const DenseMatrix &LU, std::span<const index> permutation,
+                            const Vector &b) {
+    assert(LU.numberOfRows() == LU.numberOfColumns());
+    assert(permutation.size() == LU.numberOfRows());
+    assert(b.getDimension() == LU.numberOfRows());
+    Vector permutedRhs = b;
+    for (index i = 0; i < permutation.size(); ++i) {
+        assert(permutation[i] < b.getDimension());
+        permutedRhs[i] = b[permutation[i]];
+    }
+    if (permutation.empty()) {
+        return permutedRhs;
+    }
+    return LUSolve(LU, permutedRhs);
 }
 
 Vector DenseMatrix::LUSolve(const DenseMatrix &LU, const Vector &b) {

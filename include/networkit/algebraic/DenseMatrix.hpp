@@ -9,6 +9,7 @@
 #define NETWORKIT_ALGEBRAIC_DENSE_MATRIX_HPP_
 
 #include <cassert>
+#include <span>
 #include <vector>
 
 #include <networkit/Globals.hpp>
@@ -323,13 +324,13 @@ public:
      * Decomposes the given @a matrix into lower L and upper U matrix (in-place).
      * @param matrix The matrix to decompose into LU.
      */
-    static void LUDecomposition(DenseMatrix &matrix);
+    [[deprecated("Use the pivoted overload")]] static void LUDecomposition(DenseMatrix &matrix);
 
     /**
      * Decomposes @a matrix in-place using partial pivoting, so that P * A = L * U.
      * @param matrix Square matrix to decompose.
      * @param permutation Row permutation: row i of P * A is row permutation[i] of A.
-     * @throws std::runtime_error if the matrix is singular.
+     * @throws std::runtime_error if a zero pivot is encountered.
      */
     static void LUDecomposition(DenseMatrix &matrix, std::vector<index> &permutation);
 
@@ -341,6 +342,16 @@ public:
      * @return Solution vector x to the linear equation system LU * x = b.
      */
     static Vector LUSolve(const DenseMatrix &LU, const Vector &b);
+
+    /**
+     * Computes the solution to A * x = b using the pivoted decomposition P * A = L * U.
+     * @param LU Matrix decomposed into lower L and upper U matrix.
+     * @param permutation Row permutation returned by the pivoted LUDecomposition.
+     * @param b Right-hand side.
+     * @return Solution vector x to the linear equation system A * x = b.
+     */
+    static Vector LUSolve(const DenseMatrix &LU, std::span<const index> permutation,
+                          const Vector &b);
 
     /**
      * Computes @a A @a binaryOp @a B on the elements of matrix @a A and matrix @a B.

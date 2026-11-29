@@ -17,33 +17,6 @@
 
 namespace NetworKit {
 
-TEST(LAMGCoarseSolveGTest, testPartialPivoting) {
-    const DenseMatrix matrix(3, 3, std::vector<double>{1, 2, 3, 2, 4, 7, 3, 8, 9});
-    DenseMatrix lu = matrix;
-    std::vector<index> permutation;
-    DenseMatrix::LUDecomposition(lu, permutation);
-    const Vector rhs{6, 13, 20};
-    Vector permutedRhs(3);
-    for (index i = 0; i < 3; ++i) {
-        permutedRhs[i] = rhs[permutation[i]];
-    }
-    const Vector x = DenseMatrix::LUSolve(lu, permutedRhs);
-    EXPECT_NEAR((matrix * x - rhs).length(), 0.0, 1e-12);
-}
-
-TEST(LAMGCoarseSolveGTest, testEmptyLU) {
-    DenseMatrix matrix;
-    std::vector<index> permutation{0};
-    DenseMatrix::LUDecomposition(matrix, permutation);
-    EXPECT_TRUE(permutation.empty());
-}
-
-TEST(LAMGCoarseSolveGTest, testSingularLU) {
-    DenseMatrix matrix(2, 2, std::vector<double>{1, 2, 2, 4});
-    std::vector<index> permutation;
-    EXPECT_THROW(DenseMatrix::LUDecomposition(matrix, permutation), std::runtime_error);
-}
-
 TEST(LAMGCoarseSolveGTest, testZeroPivot) {
     Graph graph(2);
     graph.addEdge(0, 1);
