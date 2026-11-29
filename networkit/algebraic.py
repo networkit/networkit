@@ -312,7 +312,9 @@ def laplacianEigenvector(G, i, reverse=False):
 	else:
 		spectrum = symmetricEigenvectors(laplacianMatrix(G), cutoff=i, reverse=reverse)
 
-	return (spectrum[0][i], spectrum[1][i])
+	# The i + 1 eigenpairs are sorted in ascending order, so without reverse the i-th largest is the first one.
+	index = i if reverse else 0
+	return (spectrum[0][index], spectrum[1][index])
 
 def adjacencyEigenvector(G, i, reverse=False):
 	"""
@@ -340,4 +342,6 @@ def adjacencyEigenvector(G, i, reverse=False):
 	else:
 		spectrum = symmetricEigenvectors(adjacencyMatrix(G), cutoff=i, reverse=reverse)
 
-	return (spectrum[0][i], spectrum[1][i])
+	# The i + 1 eigenpairs are sorted in ascending order, so without reverse the i-th largest is the first one.
+	index = i if reverse else 0
+	return (spectrum[0][index], spectrum[1][index])

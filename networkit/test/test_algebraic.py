@@ -80,7 +80,23 @@ class TestAlgebraic(unittest.TestCase):
 		eigen = nk.algebraic.laplacianEigenvectors(G2)
 		self.assertAlmostEqual(eigen[0][0], 8.071939453165987e-18, delta=0.5)
 		eigenIndex1 = nk.algebraic.laplacianEigenvector(G2, 1)
-		self.assertAlmostEqual(eigenIndex1[0], 3.0, delta=0.5)
+		self.assertAlmostEqual(eigenIndex1[0], 1.0, delta=0.5)
+
+	def testEigenvectorIndex(self):
+		G = nk.Graph(4)
+		G.addEdge(0, 1)
+		G.addEdge(1, 2)
+		G.addEdge(2, 3)
+		for func, matrix in ((nk.algebraic.laplacianEigenvector, nk.algebraic.laplacianMatrix(G).toarray()),
+				(nk.algebraic.adjacencyEigenvector, nk.algebraic.adjacencyMatrix(G, "dense"))):
+			reference = np.linalg.eigvalsh(matrix)
+			for i in range(3):
+				for reverse in (False, True):
+					with self.subTest(func=func.__name__, i=i, reverse=reverse):
+						value, vector = func(G, i, reverse=reverse)
+						expected = reference[i] if reverse else reference[-i - 1]
+						self.assertAlmostEqual(value, expected)
+						np.testing.assert_allclose(matrix @ vector, value * vector, atol=1e-8)
 
 	def testEigenvectors(self):
 		A = scipy.sparse.csr_matrix(np.array([[-1.3, 2.7, 0.2], [0.8, 4.1, 2.2], [2.1, 4.4, -1.9]]))
