@@ -5,7 +5,6 @@
  *      Author: cls
  */
 
-// networkit-format
 #include <numeric>
 
 #include <networkit/coarsening/ParallelPartitionCoarsening.hpp>

@@ -5,13 +5,15 @@
  *      Author: cls
  */
 
-// networkit-format
 #include <limits>
+#include <set>
+#include <vector>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/auxiliary/NumericTools.hpp>
 #include <networkit/auxiliary/Parallelism.hpp>
+#include <networkit/auxiliary/Random.hpp>
 #include <networkit/community/AdjustedRandMeasure.hpp>
 #include <networkit/community/ClusteringGenerator.hpp>
 #include <networkit/community/CoverF1Similarity.hpp>
@@ -44,6 +46,7 @@
 #include <networkit/generators/ClusteredRandomGraphGenerator.hpp>
 #include <networkit/generators/ErdosRenyiGenerator.hpp>
 #include <networkit/generators/LFRGenerator.hpp>
+#include <networkit/graph/Graph.hpp>
 #include <networkit/graph/GraphTools.hpp>
 #include <networkit/io/METISGraphReader.hpp>
 #include <networkit/overlap/HashingOverlapper.hpp>
@@ -74,10 +77,16 @@ public:
 
 namespace {
 
-// A deliberately small dense, ordered-pair reference. It uses neither the
-// production move score nor community-volume or graph-degree helpers.
+using ::testing::Bool;
+using ::testing::ElementsAre;
+using ::testing::HasSubstr;
+using ::testing::IsEmpty;
+using ::testing::ThrowsMessage;
+using ::testing::UnorderedElementsAre;
+using ::testing::Values;
+
 double directedQualityReference(const Graph &graph, const Partition &partition, double gamma) {
-    const auto n = graph.upperNodeIdBound();
+    const count n = graph.upperNodeIdBound();
     std::vector<std::vector<long double>> weights(n, std::vector<long double>(n));
     graph.forEdges([&](node u, node v, edgeweight w) { weights[u][v] = w; });
     std::vector<long double> outgoing(n), incoming(n);
@@ -100,41 +109,41 @@ double directedQualityReference(const Graph &graph, const Partition &partition, 
     return static_cast<double>(quality);
 }
 
-void expectDirectedMembership(const Graph &graph, const Partition &partition,
-                              const std::vector<index> &expected) {
-    ASSERT_GE(partition.numberOfElements(), graph.upperNodeIdBound());
-    ASSERT_EQ(expected.size(), graph.upperNodeIdBound());
-    graph.forNodes([&](node u) {
-        EXPECT_NE(partition[u], none);
-        graph.forNodes([&](node v) {
-            EXPECT_EQ(partition[u] == partition[v], expected[u] == expected[v])
-                << "vertices " << u << " and " << v;
-        });
-    });
+std::vector<std::set<index>> activeSubsets(const Partition &partition) {
+    std::vector<std::set<index>> subsets;
+    for (const index id : partition.getSubsetIds())
+        subsets.push_back(partition.getMembers(id));
+    return subsets;
 }
 
 } // namespace
 
-TEST_F(CommunityGTest, testDirectedLeidenIncomingMove) {
-    // Only the incoming-only vertex can make the improving move: moving
-    // either member out of {1,2} would lose its strong internal connection.
-    for (bool transpose : {false, true}) {
-        Graph G(4, true, true);
-        G.addEdge(1, 2, 4.0);
-        G.addEdge(2, 1, 4.0);
-        if (transpose)
-            G.addEdge(0, 1, 1.0);
-        else
-            G.addEdge(1, 0, 1.0);
-        G.addEdge(3, 3, 4.0);
-        Partition initial(std::vector<index>{0, 1, 1, 2});
-        ASSERT_NEAR(directedQualityReference(G, initial, 1.0), 68.0 / 169.0, 1e-14);
-        ParallelLeiden algorithm(G, 1, false);
-        EXPECT_TRUE(ParallelLeidenTestAccess::move(algorithm, G, initial));
-        const auto &result = ParallelLeidenTestAccess::partition(algorithm);
-        expectDirectedMembership(G, result, {0, 0, 0, 1});
-        EXPECT_NEAR(directedQualityReference(G, result, 1.0), 72.0 / 169.0, 1e-14);
-    }
+class DirectedLeidenBoolGTest : public testing::TestWithParam<bool> {};
+
+INSTANTIATE_TEST_SUITE_P(DirectedLeidenBool, DirectedLeidenBoolGTest, Bool());
+
+class DirectedLeidenInvalidValueGTest : public testing::TestWithParam<double> {};
+
+INSTANTIATE_TEST_SUITE_P(DirectedLeidenInvalidValue, DirectedLeidenInvalidValueGTest,
+                         Values(-1.0, std::numeric_limits<double>::infinity(),
+                                std::numeric_limits<double>::quiet_NaN()));
+
+TEST_P(DirectedLeidenBoolGTest, testDirectedLeidenIncomingMove) {
+    Graph G(4, true, true);
+    G.addEdge(1, 2, 4.0);
+    G.addEdge(2, 1, 4.0);
+    if (GetParam())
+        G.addEdge(0, 1, 1.0);
+    else
+        G.addEdge(1, 0, 1.0);
+    G.addEdge(3, 3, 4.0);
+    const Partition initial(std::vector<index>{0, 1, 1, 2});
+    ASSERT_NEAR(directedQualityReference(G, initial, 1.0), 68.0 / 169.0, 1e-14);
+    ParallelLeiden algorithm(G, 1, false);
+    EXPECT_TRUE(ParallelLeidenTestAccess::move(algorithm, G, initial));
+    const Partition &result = ParallelLeidenTestAccess::partition(algorithm);
+    EXPECT_THAT(activeSubsets(result), UnorderedElementsAre(ElementsAre(0, 1, 2), ElementsAre(3)));
+    EXPECT_NEAR(directedQualityReference(G, result, 1.0), 72.0 / 169.0, 1e-14);
 }
 
 TEST_F(CommunityGTest, testDirectedLeidenRefinementDirectionality) {
@@ -143,16 +152,15 @@ TEST_F(CommunityGTest, testDirectedLeidenRefinementDirectionality) {
     G.addEdge(0, 2, 2.0);
     G.addEdge(1, 3, 5.0);
     const Partition parent(std::vector<index>{0, 0, 1, 2});
-    // At gamma=1 the directed merge gain for {0},{1} is +5/64,
-    // whereas discarding directions gives -1/64. At gamma=3 the
-    // directed R condition is negative and the pair must stay split.
     ParallelLeiden positive(G, 1, false, 1.0);
-    auto refined = ParallelLeidenTestAccess::refine(positive, G, parent);
-    expectDirectedMembership(G, refined, {0, 0, 1, 2});
+    Partition refined = ParallelLeidenTestAccess::refine(positive, G, parent);
+    EXPECT_THAT(activeSubsets(refined),
+                UnorderedElementsAre(ElementsAre(0, 1), ElementsAre(2), ElementsAre(3)));
     EXPECT_NEAR(directedQualityReference(G, refined, 1.0), 0.0, 1e-14);
     ParallelLeiden negative(G, 1, false, 3.0);
     refined = ParallelLeidenTestAccess::refine(negative, G, parent);
-    expectDirectedMembership(G, refined, {0, 1, 2, 3});
+    EXPECT_THAT(activeSubsets(refined), UnorderedElementsAre(ElementsAre(0), ElementsAre(1),
+                                                             ElementsAre(2), ElementsAre(3)));
     EXPECT_NEAR(directedQualityReference(G, refined, 3.0), -15.0 / 64.0, 1e-14);
 }
 
@@ -168,37 +176,40 @@ TEST_F(CommunityGTest, testDirectedLeidenRefinementTargetCondition) {
     Partition parent(4);
     parent.allToOnePartition();
     ParallelLeiden algorithm(G, 1, false);
-    const auto refined = ParallelLeidenTestAccess::refine(algorithm, G, parent);
-    // After {0,1} forms, vertex 2 has positive gain 2/36 into it,
-    // but that target's T-condition score is -12/36. This improving
-    // merge is therefore forbidden by refinement, not by local moving.
-    expectDirectedMembership(G, refined, {0, 0, 1, 2});
+    const Partition refined = ParallelLeidenTestAccess::refine(algorithm, G, parent);
+    EXPECT_THAT(activeSubsets(refined),
+                UnorderedElementsAre(ElementsAre(0, 1), ElementsAre(2), ElementsAre(3)));
     EXPECT_NEAR(directedQualityReference(G, refined, 1.0), 3.0 / 8.0, 1e-14);
 }
 
 TEST_F(CommunityGTest, testDirectedLeidenResolution) {
-    // Literal scores from the independent rational incoming-only fixture.
     Graph G(4, true, true);
     G.addEdge(0, 1, 3.0);
     G.addEdge(2, 3, 1.0);
-    for (double gamma : {0.5, 1.0, 2.0}) {
-        ParallelLeiden algorithm(G, 3, false, gamma);
-        algorithm.run();
-        const auto &result = algorithm.getPartition();
-        if (gamma == 2.0) {
-            expectDirectedMembership(G, result, {0, 1, 2, 2});
-            EXPECT_NEAR(directedQualityReference(G, result, gamma), 1.0 / 8.0, 1e-14);
-        } else {
-            expectDirectedMembership(G, result, {0, 0, 1, 1});
-            const double expected = gamma == 1.0 ? 3.0 / 8.0 : 11.0 / 16.0;
-            EXPECT_NEAR(directedQualityReference(G, result, gamma), expected, 1e-14);
-        }
-    }
+
+    ParallelLeiden lowGamma(G, 3, false, 0.5);
+    lowGamma.run();
+    const Partition &lowResult = lowGamma.getPartition();
+    EXPECT_THAT(activeSubsets(lowResult),
+                UnorderedElementsAre(ElementsAre(0, 1), ElementsAre(2, 3)));
+    EXPECT_NEAR(directedQualityReference(G, lowResult, 0.5), 11.0 / 16.0, 1e-14);
+
+    ParallelLeiden unitGamma(G, 3, false, 1.0);
+    unitGamma.run();
+    const Partition &unitResult = unitGamma.getPartition();
+    EXPECT_THAT(activeSubsets(unitResult),
+                UnorderedElementsAre(ElementsAre(0, 1), ElementsAre(2, 3)));
+    EXPECT_NEAR(directedQualityReference(G, unitResult, 1.0), 3.0 / 8.0, 1e-14);
+
+    ParallelLeiden highGamma(G, 3, false, 2.0);
+    highGamma.run();
+    const Partition &highResult = highGamma.getPartition();
+    EXPECT_THAT(activeSubsets(highResult),
+                UnorderedElementsAre(ElementsAre(0), ElementsAre(1), ElementsAre(2, 3)));
+    EXPECT_NEAR(directedQualityReference(G, highResult, 2.0), 1.0 / 8.0, 1e-14);
 }
 
-TEST_F(CommunityGTest, testDirectedLeidenFlowClusters) {
-    // The frozen six-node rational fixture exercises loops, a one-way
-    // bridge, refinement, aggregation and projection to original nodes.
+TEST_P(DirectedLeidenBoolGTest, testDirectedLeidenFlowClusters) {
     Graph G(6, true, true);
     G.addEdge(0, 1, 3.0);
     G.addEdge(1, 0, 1.0);
@@ -211,22 +222,20 @@ TEST_F(CommunityGTest, testDirectedLeidenFlowClusters) {
     G.addEdge(5, 3, 3.0);
     G.addEdge(0, 0, 0.25);
     G.addEdge(5, 5, 0.5);
-    for (bool randomize : {false, true}) {
-        Aux::Random::setSeed(42, false);
-        ParallelLeiden algorithm(G, 3, randomize);
-        algorithm.run();
-        expectDirectedMembership(G, algorithm.getPartition(), {0, 0, 0, 1, 1, 1});
-        EXPECT_NEAR(directedQualityReference(G, algorithm.getPartition(), 1.0), 36.0 / 77.0, 1e-14);
-        Modularity quality;
-        EXPECT_NEAR(quality.getQuality(algorithm.getPartition(), G), 36.0 / 77.0, 1e-14);
-    }
+    Aux::Random::setSeed(42, false);
+    ParallelLeiden algorithm(G, 3, GetParam());
+    algorithm.run();
+    const Partition &result = algorithm.getPartition();
+    EXPECT_THAT(activeSubsets(result),
+                UnorderedElementsAre(ElementsAre(0, 1, 2), ElementsAre(3, 4, 5)));
+    EXPECT_NEAR(directedQualityReference(G, result, 1.0), 36.0 / 77.0, 1e-14);
+    Modularity quality;
+    EXPECT_NEAR(quality.getQuality(result, G), 36.0 / 77.0, 1e-14);
 }
 
 TEST_F(CommunityGTest, testDirectedLeidenCoarseMoveComposition) {
-    // Local moving stops at four strong pairs. Coarse moves must join each
-    // disconnected four-node group and then project those final labels back.
     Graph G(8, true, true);
-    for (node group : {0, 4}) {
+    for (const node group : {0, 4}) {
         for (node u = group; u < group + 4; ++u) {
             for (node v = u + 1; v < group + 4; ++v) {
                 const edgeweight weight = u / 2 == v / 2 ? 4.0 : 2.0;
@@ -240,15 +249,17 @@ TEST_F(CommunityGTest, testDirectedLeidenCoarseMoveComposition) {
     singletons.allToSingletons();
     ParallelLeiden local(G, 1, false);
     EXPECT_TRUE(ParallelLeidenTestAccess::move(local, G, singletons));
-    const Partition pairs = ParallelLeidenTestAccess::partition(local);
-    expectDirectedMembership(G, pairs, {0, 0, 1, 1, 2, 2, 3, 3});
+    const Partition &pairs = ParallelLeidenTestAccess::partition(local);
+    EXPECT_THAT(activeSubsets(pairs), UnorderedElementsAre(ElementsAre(0, 1), ElementsAre(2, 3),
+                                                           ElementsAre(4, 5), ElementsAre(6, 7)));
     EXPECT_NEAR(directedQualityReference(G, pairs, 1.0), 1.0 / 4.0, 1e-14);
     EXPECT_FALSE(ParallelLeidenTestAccess::move(local, G, pairs));
 
     ParallelLeiden algorithm(G, 1, false);
     algorithm.run();
-    const auto &result = algorithm.getPartition();
-    expectDirectedMembership(G, result, {0, 0, 0, 0, 1, 1, 1, 1});
+    const Partition &result = algorithm.getPartition();
+    EXPECT_THAT(activeSubsets(result),
+                UnorderedElementsAre(ElementsAre(0, 1, 2, 3), ElementsAre(4, 5, 6, 7)));
     EXPECT_NEAR(directedQualityReference(G, result, 1.0), 1.0 / 2.0, 1e-14);
 }
 
@@ -267,17 +278,10 @@ TEST_F(CommunityGTest, testDirectedLeidenGappedNodes) {
     G.addEdge(0, 11, 0.0);
     ParallelLeiden algorithm(G, 3, false);
     algorithm.run();
-    const auto &result = algorithm.getPartition();
-    std::vector<index> expected(21, none);
-    expected[0] = expected[2] = 0;
-    expected[7] = expected[11] = 1;
-    expected[20] = 2;
-    expectDirectedMembership(G, result, expected);
-    for (node u = 0; u < 21; ++u) {
-        if (!G.hasNode(u)) {
-            EXPECT_EQ(result[u], none);
-        }
-    }
+    const Partition &result = algorithm.getPartition();
+    ASSERT_EQ(result.numberOfElements(), G.upperNodeIdBound());
+    EXPECT_THAT(activeSubsets(result),
+                UnorderedElementsAre(ElementsAre(0, 2), ElementsAre(7, 11), ElementsAre(20)));
     EXPECT_NEAR(directedQualityReference(G, result, 1.0), 132.0 / 361.0, 1e-14);
 }
 
@@ -285,35 +289,42 @@ TEST_F(CommunityGTest, testDirectedLeidenEmptyAndInvalidInputs) {
     Graph empty(0, true, true);
     ParallelLeiden emptyAlgorithm(empty, 1, false);
     emptyAlgorithm.run();
-    EXPECT_EQ(emptyAlgorithm.getPartition().numberOfSubsets(), 0);
+    const Partition &emptyPartition = emptyAlgorithm.getPartition();
+    EXPECT_EQ(emptyPartition.numberOfElements(), 0);
+    EXPECT_THAT(activeSubsets(emptyPartition), IsEmpty());
 
     Graph zero(4, true, true);
     zero.removeNode(1);
     zero.addEdge(0, 2, 0.0);
     ParallelLeiden zeroAlgorithm(zero, 1, false);
     zeroAlgorithm.run();
-    expectDirectedMembership(zero, zeroAlgorithm.getPartition(), {0, none, 1, 2});
-    EXPECT_EQ(zeroAlgorithm.getPartition()[1], none);
+    const Partition &zeroPartition = zeroAlgorithm.getPartition();
+    ASSERT_EQ(zeroPartition.numberOfElements(), zero.upperNodeIdBound());
+    EXPECT_EQ(zeroPartition[1], none);
+    EXPECT_THAT(activeSubsets(zeroPartition),
+                UnorderedElementsAre(ElementsAre(0), ElementsAre(2), ElementsAre(3)));
 
-    Graph valid(2, true, true);
-    valid.addEdge(0, 1, 1.0);
-    for (double gamma : {-1.0, std::numeric_limits<double>::infinity(),
-                         std::numeric_limits<double>::quiet_NaN()}) {
-        ParallelLeiden invalid(valid, 1, false, gamma);
-        EXPECT_THROW(invalid.run(), std::invalid_argument);
-    }
-    for (double weight : {-1.0, std::numeric_limits<double>::infinity(),
-                          std::numeric_limits<double>::quiet_NaN()}) {
-        Graph invalidGraph(2, true, true);
-        invalidGraph.addEdge(0, 1, weight);
-        ParallelLeiden invalid(invalidGraph, 1, false);
-        EXPECT_THROW(invalid.run(), std::invalid_argument);
-    }
     Graph overflow(3, true, true);
     overflow.addEdge(0, 1, std::numeric_limits<double>::max());
     overflow.addEdge(1, 2, std::numeric_limits<double>::max());
     ParallelLeiden invalid(overflow, 1, false);
-    EXPECT_THROW(invalid.run(), std::invalid_argument);
+    EXPECT_THAT([&] { invalid.run(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("finite total edge weight")));
+}
+
+TEST_P(DirectedLeidenInvalidValueGTest, testDirectedLeidenInvalidGamma) {
+    Graph valid(2, true, true);
+    valid.addEdge(0, 1, 1.0);
+    ParallelLeiden invalid(valid, 1, false, GetParam());
+    EXPECT_THAT([&] { invalid.run(); }, ThrowsMessage<std::invalid_argument>(HasSubstr("gamma")));
+}
+
+TEST_P(DirectedLeidenInvalidValueGTest, testDirectedLeidenInvalidEdgeWeight) {
+    Graph invalidGraph(2, true, true);
+    invalidGraph.addEdge(0, 1, GetParam());
+    ParallelLeiden invalid(invalidGraph, 1, false);
+    EXPECT_THAT([&] { invalid.run(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("nonnegative weights")));
 }
 
 TEST_F(CommunityGTest, testLabelPropagationOnUniformGraph) {

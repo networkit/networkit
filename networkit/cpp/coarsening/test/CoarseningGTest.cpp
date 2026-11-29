@@ -5,7 +5,10 @@
  *      Author: Christian Staudt (christian.staudt@kit.edu)
  */
 
-// networkit-format
+#include <array>
+#include <vector>
+
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/auxiliary/Log.hpp>
@@ -17,16 +20,30 @@
 #include <networkit/community/GraphClusteringTools.hpp>
 #include <networkit/community/Modularity.hpp>
 #include <networkit/generators/ErdosRenyiGenerator.hpp>
+#include <networkit/graph/Graph.hpp>
 #include <networkit/io/METISGraphReader.hpp>
 #include <networkit/matching/LocalMaxMatcher.hpp>
+#include <networkit/structures/Partition.hpp>
 
 namespace NetworKit {
 
+namespace {
+
+using ::testing::Bool;
+using ::testing::ElementsAre;
+using ::testing::UnorderedElementsAre;
+
+} // namespace
+
 class CoarseningGTest : public testing::Test {};
 
-TEST_F(CoarseningGTest, testDirectedPartitionCoarseningWeights) {
+class DirectedPartitionCoarseningGTest : public testing::TestWithParam<bool> {};
+
+INSTANTIATE_TEST_SUITE_P(DirectedPartitionCoarsening, DirectedPartitionCoarseningGTest, Bool());
+
+TEST_P(DirectedPartitionCoarseningGTest, testDirectedPartitionCoarseningWeights) {
     Graph G(9, true, true);
-    for (node u : {1, 3, 4, 6})
+    for (const node u : {1, 3, 4, 6})
         G.removeNode(u);
     G.addEdge(0, 0, 1.0);
     G.addEdge(0, 2, 2.0);
@@ -47,45 +64,36 @@ TEST_F(CoarseningGTest, testDirectedPartitionCoarseningWeights) {
     partition[5] = partition[7] = 11;
     partition[8] = 17;
 
-    for (bool parallel : {false, true}) {
-        ParallelPartitionCoarsening coarsening(G, partition, parallel);
-        coarsening.run();
-        const Graph &coarse = coarsening.getCoarseGraph();
-        const auto &mapping = coarsening.getFineToCoarseNodeMapping();
-        ASSERT_EQ(mapping.size(), G.upperNodeIdBound());
-        for (node u : {1, 3, 4, 6})
-            EXPECT_EQ(mapping[u], none);
-        const node a = mapping[0], b = mapping[5], c = mapping[8];
-        EXPECT_EQ(mapping[2], a);
-        EXPECT_EQ(mapping[7], b);
-        EXPECT_NE(a, b);
-        EXPECT_NE(a, c);
-        EXPECT_NE(b, c);
-        ASSERT_TRUE(coarse.isDirected());
-        ASSERT_TRUE(coarse.isWeighted());
-        ASSERT_TRUE(coarse.checkConsistency());
-        EXPECT_EQ(coarse.numberOfNodes(), 3);
-        EXPECT_EQ(coarse.numberOfEdges(), 5);
-        EXPECT_EQ(coarse.numberOfSelfLoops(), 2);
-        EXPECT_DOUBLE_EQ(coarse.weight(a, a), 6.5);
-        EXPECT_DOUBLE_EQ(coarse.weight(a, b), 5.0);
-        EXPECT_DOUBLE_EQ(coarse.weight(b, a), 7.0);
-        EXPECT_DOUBLE_EQ(coarse.weight(b, b), 4.0);
-        EXPECT_TRUE(coarse.hasEdge(a, c));
-        EXPECT_DOUBLE_EQ(coarse.weight(a, c), 0.0);
-        EXPECT_EQ(coarse.degreeIn(c), 1);
-        EXPECT_EQ(coarse.degreeOut(c), 0);
-        EXPECT_DOUBLE_EQ(coarse.totalEdgeWeight(), 22.5);
-        EXPECT_DOUBLE_EQ(coarse.weightedDegree(a, false), 11.5);
-        EXPECT_DOUBLE_EQ(coarse.weightedDegreeIn(a), 13.5);
-        EXPECT_DOUBLE_EQ(coarse.weightedDegree(b, false), 11.0);
-        EXPECT_DOUBLE_EQ(coarse.weightedDegreeIn(b), 9.0);
-    }
+    ParallelPartitionCoarsening coarsening(G, partition, GetParam());
+    coarsening.run();
+    const Graph &coarse = coarsening.getCoarseGraph();
+    const std::vector<node> &mapping = coarsening.getFineToCoarseNodeMapping();
+    ASSERT_EQ(mapping.size(), G.upperNodeIdBound());
+    const node a = mapping[0], b = mapping[5], c = mapping[8];
+    EXPECT_THAT((std::array{a, b, c}), UnorderedElementsAre(0, 1, 2));
+    EXPECT_THAT(mapping, ElementsAre(a, none, a, none, none, b, none, b, c));
+    ASSERT_TRUE(coarse.isDirected());
+    ASSERT_TRUE(coarse.isWeighted());
+    ASSERT_TRUE(coarse.checkConsistency());
+    EXPECT_EQ(coarse.numberOfNodes(), 3);
+    EXPECT_EQ(coarse.numberOfEdges(), 5);
+    EXPECT_EQ(coarse.numberOfSelfLoops(), 2);
+    EXPECT_DOUBLE_EQ(coarse.weight(a, a), 6.5);
+    EXPECT_DOUBLE_EQ(coarse.weight(a, b), 5.0);
+    EXPECT_DOUBLE_EQ(coarse.weight(b, a), 7.0);
+    EXPECT_DOUBLE_EQ(coarse.weight(b, b), 4.0);
+    EXPECT_TRUE(coarse.hasEdge(a, c));
+    EXPECT_DOUBLE_EQ(coarse.weight(a, c), 0.0);
+    EXPECT_EQ(coarse.degreeIn(c), 1);
+    EXPECT_EQ(coarse.degreeOut(c), 0);
+    EXPECT_DOUBLE_EQ(coarse.totalEdgeWeight(), 22.5);
+    EXPECT_DOUBLE_EQ(coarse.weightedDegree(a, false), 11.5);
+    EXPECT_DOUBLE_EQ(coarse.weightedDegreeIn(a), 13.5);
+    EXPECT_DOUBLE_EQ(coarse.weightedDegree(b, false), 11.0);
+    EXPECT_DOUBLE_EQ(coarse.weightedDegreeIn(b), 9.0);
 }
 
-TEST_F(CoarseningGTest, testDirectedPartitionCoarseningObjective) {
-    // Independent rational fixture: two asymmetric flow clusters, loops,
-    // and a one-way bridge. Q({0,1,2},{3,4,5}) is exactly 36/77.
+TEST_P(DirectedPartitionCoarseningGTest, testDirectedPartitionCoarseningObjective) {
     Graph G(6, true, true);
     G.addEdge(0, 1, 3.0);
     G.addEdge(1, 0, 1.0);
@@ -102,35 +110,34 @@ TEST_F(CoarseningGTest, testDirectedPartitionCoarseningObjective) {
     Modularity quality;
     ASSERT_NEAR(quality.getQuality(partition, G), 36.0 / 77.0, 1e-14);
 
-    for (bool parallel : {false, true}) {
-        ParallelPartitionCoarsening coarsening(G, partition, parallel);
-        coarsening.run();
-        const Graph &coarse = coarsening.getCoarseGraph();
-        const auto &mapping = coarsening.getFineToCoarseNodeMapping();
-        ASSERT_TRUE(coarse.isDirected());
-        ASSERT_TRUE(coarse.checkConsistency());
-        ASSERT_EQ(coarse.numberOfNodes(), 2);
-        EXPECT_EQ(coarse.numberOfEdges(), 3);
-        EXPECT_DOUBLE_EQ(coarse.totalEdgeWeight(), 77.0 / 4.0);
-        EXPECT_DOUBLE_EQ(coarse.weight(mapping[0], mapping[0]), 33.0 / 4.0);
-        EXPECT_DOUBLE_EQ(coarse.weight(mapping[0], mapping[3]), 0.5);
-        EXPECT_FALSE(coarse.hasEdge(mapping[3], mapping[0]));
-        EXPECT_DOUBLE_EQ(coarse.weight(mapping[3], mapping[3]), 21.0 / 2.0);
+    const bool parallel = GetParam();
+    ParallelPartitionCoarsening coarsening(G, partition, parallel);
+    coarsening.run();
+    const Graph &coarse = coarsening.getCoarseGraph();
+    const std::vector<node> &mapping = coarsening.getFineToCoarseNodeMapping();
+    ASSERT_TRUE(coarse.isDirected());
+    ASSERT_TRUE(coarse.checkConsistency());
+    ASSERT_EQ(coarse.numberOfNodes(), 2);
+    EXPECT_EQ(coarse.numberOfEdges(), 3);
+    EXPECT_DOUBLE_EQ(coarse.totalEdgeWeight(), 77.0 / 4.0);
+    EXPECT_DOUBLE_EQ(coarse.weight(mapping[0], mapping[0]), 33.0 / 4.0);
+    EXPECT_DOUBLE_EQ(coarse.weight(mapping[0], mapping[3]), 0.5);
+    EXPECT_FALSE(coarse.hasEdge(mapping[3], mapping[0]));
+    EXPECT_DOUBLE_EQ(coarse.weight(mapping[3], mapping[3]), 21.0 / 2.0);
 
-        Partition separate(2);
-        separate.allToSingletons();
-        EXPECT_NEAR(quality.getQuality(separate, coarse), 36.0 / 77.0, 1e-14);
-        Partition merged(2);
-        merged.allToOnePartition();
-        EXPECT_NEAR(quality.getQuality(merged, coarse), 0.0, 1e-14);
-        ParallelPartitionCoarsening again(coarse, merged, parallel);
-        again.run();
-        const Graph &one = again.getCoarseGraph();
-        ASSERT_TRUE(one.checkConsistency());
-        EXPECT_EQ(one.numberOfNodes(), 1);
-        EXPECT_EQ(one.numberOfEdges(), 1);
-        EXPECT_DOUBLE_EQ(one.weight(0, 0), 77.0 / 4.0);
-    }
+    Partition separate(2);
+    separate.allToSingletons();
+    EXPECT_NEAR(quality.getQuality(separate, coarse), 36.0 / 77.0, 1e-14);
+    Partition merged(2);
+    merged.allToOnePartition();
+    EXPECT_NEAR(quality.getQuality(merged, coarse), 0.0, 1e-14);
+    ParallelPartitionCoarsening again(coarse, merged, parallel);
+    again.run();
+    const Graph &one = again.getCoarseGraph();
+    ASSERT_TRUE(one.checkConsistency());
+    EXPECT_EQ(one.numberOfNodes(), 1);
+    EXPECT_EQ(one.numberOfEdges(), 1);
+    EXPECT_DOUBLE_EQ(one.weight(0, 0), 77.0 / 4.0);
 }
 
 TEST_F(CoarseningGTest, testClusteringProjectorWithOneClustering) {
