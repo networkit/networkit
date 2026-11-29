@@ -6,6 +6,7 @@
  */
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iomanip>
 #include <iostream>
@@ -272,6 +273,30 @@ TEST_F(CentralityGTest, runApproxBetweenness) {
     bc.run();
     ApproxBetweenness bc1(G1, 0.1, 0.1);
     bc1.run();
+}
+
+TEST_F(CentralityGTest, testApproxBetweennessDirected) {
+    Aux::Random::setSeed(42, true);
+    const Graph unweighted = ErdosRenyiGenerator(100, 0.05, true).generate();
+    Graph weighted = GraphTools::toWeighted(unweighted);
+    weighted.forEdges([&](node u, node v) -> void {
+        weighted.setWeight(u, v, 1. + static_cast<edgeweight>((u + 2 * v) % 4));
+    });
+
+    const double epsilon = 0.025;
+    for (const Graph *G : std::array<const Graph *, 2>{&unweighted, &weighted}) {
+        Betweenness exact(*G, true);
+        exact.run();
+        ApproxBetweenness approximate(*G, epsilon, 0.1);
+        approximate.run();
+
+        double largestExact = 0;
+        G->forNodes([&](node u) -> void {
+            largestExact = std::max(largestExact, exact.score(u));
+            EXPECT_NEAR(approximate.score(u), exact.score(u), epsilon);
+        });
+        EXPECT_GT(largestExact, epsilon);
+    }
 }
 
 TEST_F(CentralityGTest, testBetweennessCentralityWeighted) {
