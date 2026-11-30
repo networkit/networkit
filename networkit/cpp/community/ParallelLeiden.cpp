@@ -139,9 +139,8 @@ void ParallelLeiden::calculateVolumes(const Graph &graph) {
         communityVolumes[result[u]] += volume;
         if (directed) {
             double inVolume = 0;
-            graph.forInNeighborsOf(u, [&](node, edgeweight weight) {
-                inVolume += normalizedWeight(weight);
-            });
+            graph.forInNeighborsOf(
+                u, [&](node, edgeweight weight) { inVolume += normalizedWeight(weight); });
             nodeInVolumes[u] = inVolume;
 #pragma omp atomic
             communityInVolumes[result[u]] += inVolume;
@@ -460,9 +459,8 @@ Partition ParallelLeiden::parallelRefine(const Graph &graph) {
         if (random) {
             const size_t share = nodes.size() / omp_get_num_threads();
             const size_t start = omp_get_thread_num() * share;
-            const size_t end = omp_get_thread_num() == omp_get_num_threads() - 1
-                                   ? nodes.size()
-                                   : start + share;
+            const size_t end =
+                omp_get_thread_num() == omp_get_num_threads() - 1 ? nodes.size() : start + share;
             std::shuffle(nodes.begin() + start, nodes.begin() + end, mt);
 #pragma omp barrier
         }
@@ -478,7 +476,8 @@ Partition ParallelLeiden::parallelRefine(const Graph &graph) {
             const double parentVolume = communityVolumes[S];
             const double parentInVolume = directed ? communityInVolumes[S] : 0;
             if (modularityThreshold(atomicRead(cutCtoSminusC[u]), degree, inDegree, parentVolume,
-                                    parentInVolume) < 0) // R-set condition
+                                    parentInVolume)
+                < 0) // R-set condition
                 continue;
             for (auto C : neighComms) {
                 if (C != none)
@@ -518,15 +517,15 @@ Partition ParallelLeiden::parallelRefine(const Graph &graph) {
             };
             auto wellConnected = [&](index C, double volume, double inVolume) {
                 return modularityThreshold(atomicRead(cutCtoSminusC[C]), volume, inVolume,
-                                           parentVolume, parentInVolume) >= 0;
+                                           parentVolume, parentInVolume)
+                       >= 0;
             };
             while (true) {
                 updateCut();
                 index bestC = none;
                 long double bestDelta = std::numeric_limits<long double>::lowest();
                 for (index C : neighComms) {
-                    if (C == none || C == u || cutWeights[C] == 0
-                        || atomicRead(refined[C]) != C)
+                    if (C == none || C == u || cutWeights[C] == 0 || atomicRead(refined[C]) != C)
                         continue;
                     const double volume = atomicRead(refinedVolumes[C]);
                     const double inVolume = directed ? atomicRead(refinedInVolumes[C]) : 0;
@@ -557,7 +556,8 @@ Partition ParallelLeiden::parallelRefine(const Graph &graph) {
                 const double targetVolume = atomicRead(refinedVolumes[bestC]);
                 const double targetInVolume = directed ? atomicRead(refinedInVolumes[bestC]) : 0;
                 if (modularityDelta(cutWeights[bestC], degree, inDegree, targetVolume,
-                                    targetInVolume) < 0
+                                    targetInVolume)
+                        < 0
                     || !wellConnected(bestC, targetVolume, targetInVolume)) {
                     locks[bestC].unlock();
                     locks[u].unlock();

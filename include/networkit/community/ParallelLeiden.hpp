@@ -44,10 +44,10 @@ private:
 
     inline long double modularityDelta(double cut, double degree, double inDegree, double volume,
                                        double inVolume) const {
-        const long double penalty =
-            G->isDirected() ? static_cast<long double>(degree) * inVolume
-                                 + static_cast<long double>(inDegree) * volume
-                           : static_cast<long double>(degree) * volume;
+        const long double penalty = G->isDirected()
+                                        ? static_cast<long double>(degree) * inVolume
+                                              + static_cast<long double>(inDegree) * volume
+                                        : static_cast<long double>(degree) * volume;
         return static_cast<long double>(cut) - static_cast<long double>(gamma) * penalty;
     }
 

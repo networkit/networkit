@@ -80,7 +80,9 @@ protected:
         return algorithm.changed;
     }
 
-    static const Partition &partitionOf(const ParallelLeiden &algorithm) { return algorithm.result; }
+    static const Partition &partitionOf(const ParallelLeiden &algorithm) {
+        return algorithm.result;
+    }
 
     static Partition refine(ParallelLeiden &algorithm, const Graph &graph,
                             const Partition &parent) {
@@ -114,12 +116,13 @@ double directedQualityReference(const Graph &graph, const Partition &partition, 
             total += weights[u][v];
         });
     });
+    // Normalize before multiplication: long double may have the same range as double.
     long double quality = 0.0L;
     graph.forNodes([&](node u) {
         graph.forNodes([&](node v) {
             if (partition[u] == partition[v])
                 quality +=
-                    weights[u][v] / total - gamma * outgoing[u] * incoming[v] / (total * total);
+                    weights[u][v] / total - gamma * (outgoing[u] / total) * (incoming[v] / total);
         });
     });
     return static_cast<double>(quality);
@@ -358,8 +361,9 @@ TEST_F(CommunityGTest, testDirectedLeidenUnweighted) {
         ParallelLeiden algorithm(G, 3, false);
         algorithm.run();
         const Partition &result = algorithm.getPartition();
-        EXPECT_THAT(activeSubsets(result),
-                    UnorderedElementsAre(ElementsAre(0, 1, 2), ElementsAre(3, 4, 5), ElementsAre(6)));
+        EXPECT_THAT(
+            activeSubsets(result),
+            UnorderedElementsAre(ElementsAre(0, 1, 2), ElementsAre(3, 4, 5), ElementsAre(6)));
         EXPECT_NEAR(directedQualityReference(G, result, 1.0), 0.5, 1e-14);
     }
 }

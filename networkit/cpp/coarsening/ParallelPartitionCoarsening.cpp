@@ -5,6 +5,7 @@
  *      Author: cls
  */
 
+#include <atomic>
 #include <numeric>
 #include <utility>
 
@@ -125,24 +126,29 @@ void ParallelPartitionCoarsening::run() {
     }
 
     if (directed) {
-        // Copy finalized outgoing weights: summing incoming edges separately could round differently.
+        // Copy finalized outgoing weights: summing incoming edges separately could round
+        // differently.
         std::partial_sum(incomingOffsets.begin(), incomingOffsets.end(), incomingOffsets.begin());
-        std::vector<index> nextIncoming = incomingOffsets;
+        std::vector<std::atomic<index>> nextIncoming(numParts);
+        for (index sv = 0; sv < numParts; ++sv) {
+            nextIncoming[sv].store(incomingOffsets[sv], std::memory_order_relaxed);
+        }
         std::vector<std::pair<node, edgeweight>> incomingEdges(incomingOffsets.back());
         auto collectIncomingEdges = [&](node su) {
             Gcoarsened.forNeighborsOf(su, [&](node sv, edgeweight ew) {
                 index position;
                 if (parallel) {
-#pragma omp atomic capture
-                    position = nextIncoming[sv]++;
+                    position = nextIncoming[sv].fetch_add(1, std::memory_order_relaxed);
                 } else {
-                    position = nextIncoming[sv]++;
+                    position = nextIncoming[sv].load(std::memory_order_relaxed);
+                    nextIncoming[sv].store(position + 1, std::memory_order_relaxed);
                 }
                 incomingEdges[position] = {su, ew};
             });
         };
         auto addIncomingEdges = [&](node sv) {
-            Gcoarsened.preallocateDirectedInEdges(sv, incomingOffsets[sv + 1] - incomingOffsets[sv]);
+            Gcoarsened.preallocateDirectedInEdges(sv,
+                                                  incomingOffsets[sv + 1] - incomingOffsets[sv]);
             for (index i = incomingOffsets[sv]; i < incomingOffsets[sv + 1]; ++i) {
                 const auto &[su, ew] = incomingEdges[i];
                 Gcoarsened.addPartialInEdge(unsafe, sv, su, ew);
