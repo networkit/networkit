@@ -5,8 +5,8 @@
 #include <limits>
 #include <omp.h>
 #include <queue>
+#include <shared_mutex>
 #include <stdexcept>
-#include <thread>
 #include <tlx/unused.hpp>
 #include <networkit/auxiliary/Random.hpp>
 #include <networkit/auxiliary/Timer.hpp>
@@ -201,14 +201,13 @@ void ParallelLeiden::parallelMove(const Graph &graph) {
     std::mutex qlock;                      // queue lock
     std::condition_variable workAvailable; // waiting/notifying for new Nodes
 
-    std::atomic_bool resize(false);
-    std::atomic_int waitingForResize(0);
+    // Keep vector storage stable while node operations access its elements atomically.
+    std::shared_mutex communityVolumesMutex;
     std::atomic_int waitingForNodes(0);
 
     std::vector<int> order;
     int tshare;
     int tcount;
-    std::atomic_size_t vectorSize(communityVolumes.size());
     std::atomic_int upperBound(result.upperBound());
 #pragma omp parallel
     {
@@ -229,7 +228,7 @@ void ParallelLeiden::parallelMove(const Graph &graph) {
         std::vector<node> newNodes;
         newNodes.reserve(WORKING_SIZE);
         // cutWeight[Community] returns cut of Node to Community
-        std::vector<double> cutWeights(vectorSize.load());
+        std::vector<double> cutWeights;
         std::vector<index> pointers;
         int start = tshare * order[omp_get_thread_num()];
         int end = (1 + order[omp_get_thread_num()]) * tshare;
@@ -245,17 +244,9 @@ void ParallelLeiden::parallelMove(const Graph &graph) {
 #pragma omp barrier
         do {
             handler.assureRunning();
+            std::shared_lock<std::shared_mutex> volumeLock(communityVolumesMutex);
             for (node u : currentNodes) {
-                // If a vector resize is needed, yield until done (This will probably never happen)
-                // The causing thread will do so once waitingForResize == tcount (Amount of threads)
-                if (resize) {
-                    waitingForResize++;
-                    while (resize) {
-                        std::this_thread::yield();
-                    }
-                    waitingForResize--;
-                }
-                cutWeights.resize(vectorSize.load());
+                cutWeights.resize(communityVolumes.size());
                 assert(inQueue[u]);
                 index currentCommunity = atomicRead(result[u]);
                 long double maxDelta = std::numeric_limits<long double>::lowest();
@@ -305,33 +296,23 @@ void ParallelLeiden::parallelMove(const Graph &graph) {
                     if (0 > maxDelta) { // move node to empty community
                         singleton++;
                         bestCommunity = upperBound++;
-                        if (bestCommunity >= vectorSize.load()) {
-                            // Wait until all other threads yielded, then increase vector size
-                            // Chances are this will never happen. Ever. Seriously...
-                            bool expected = false;
-                            if (resize.compare_exchange_strong(expected, true)) {
-                                while (waitingForResize < tcount - 1) {
-                                    std::this_thread::yield();
+                        if (bestCommunity >= communityVolumes.size()) {
+                            volumeLock.unlock();
+                            {
+                                std::unique_lock<std::shared_mutex> resizeLock(
+                                    communityVolumesMutex);
+                                // Another thread may already have grown both vectors.
+                                if (bestCommunity >= communityVolumes.size()) {
+                                    const size_t newSize =
+                                        std::max<size_t>(communityVolumes.size() + VECTOR_OVERSIZE,
+                                                         upperBound.load());
+                                    communityVolumes.resize(newSize);
+                                    if (directed)
+                                        communityInVolumes.resize(newSize);
                                 }
-                                // Include all singleton IDs reserved before the other threads
-                                // yielded, even when VECTOR_OVERSIZE is smaller than tcount.
-                                const size_t newSize = std::max<size_t>(
-                                    vectorSize.load() + VECTOR_OVERSIZE, upperBound.load());
-                                communityVolumes.resize(newSize);
-                                if (directed)
-                                    communityInVolumes.resize(newSize);
-                                cutWeights.resize(newSize);
-                                vectorSize.store(newSize);
-                                expected = true;
-                                resize.compare_exchange_strong(expected, false);
-                            } else {
-                                waitingForResize++;
-                                while (resize) {
-                                    std::this_thread::yield();
-                                }
-                                cutWeights.resize(vectorSize.load());
-                                waitingForResize--;
                             }
+                            volumeLock.lock();
+                            cutWeights.resize(communityVolumes.size());
                         }
                     }
                     atomicWrite(result[u], bestCommunity);
@@ -374,6 +355,8 @@ void ParallelLeiden::parallelMove(const Graph &graph) {
                 }
             }
 
+            volumeLock.unlock();
+
             // queue check/wait
             // 3 cases : newnodes not empty -> continue, newnodes empty & queue not empty ->  pop
             // queue, both empty -> increment waiting, if waiting < #threads wait, else done notify
@@ -392,7 +375,6 @@ void ParallelLeiden::parallelMove(const Graph &graph) {
             } else { // queue empty && newNodes empty
                 waitingForNodes++;
                 if (waitingForNodes < tcount) { // Not all nodes are done yet, wait for new work
-                    waitingForResize++;
                     while (queue.empty() && waitingForNodes < tcount) {
                         workAvailable.wait(uniqueLock);
                     }
@@ -401,7 +383,6 @@ void ParallelLeiden::parallelMove(const Graph &graph) {
                         std::swap(currentNodes, queue.front());
                         queue.pop();
                         waitingForNodes--;
-                        waitingForResize--;
                         continue;
                     }
                 }
