@@ -119,6 +119,16 @@ class TestNXAdapter(unittest.TestCase):
         self.assertEqual(nkG.weight(3, 1), -6)
         self.assertEqual(nkG.weight(2, 3), -5)
 
+    def test_nx2nk_empty(self):
+        for nxGraphType in [nx.Graph, nx.DiGraph, nx.MultiGraph]:
+            with self.subTest(nxGraphType=nxGraphType.__name__):
+                nxG = nxGraphType()
+                nkG = nk.nxadapter.nx2nk(nxG, weightAttr="weight", data=True)
+                self.assertEqual(nkG.numberOfNodes(), 0)
+                self.assertEqual(nkG.numberOfEdges(), 0)
+                self.assertEqual(nkG.isDirected(), nxG.is_directed())
+                self.assertTrue(nkG.isWeighted())
+
     @unittest.mock.patch("sys.stderr")
     def test_nx2nk_int_undirected(self, mock_stderr):
         nxG = self.toyNxgraph(directed=False, data=["intEdgeAttr", "intNodeAttr"])

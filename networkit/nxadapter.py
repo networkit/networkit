@@ -74,8 +74,7 @@ def nx2nk(
         raise MissingDependencyError("networkx")
     # map networkx node ids to consecutive numerical node ids
     idmap = dict((id, u) for (id, u) in zip(nxG.nodes(), range(nxG.number_of_nodes())))
-    z = max(idmap.values()) + 1
-    # print("z = {0}".format(z))
+    z = nxG.number_of_nodes()
 
     nkG = graph.Graph(
         z,
