@@ -13,6 +13,7 @@
 #include <dhb/dynamic_hashed_blocks.h>
 
 #include <algorithm>
+#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -357,13 +358,13 @@ public:
         using value_type = node;
 
         // Reference to the value_type, required by STL.
-        using reference = value_type &;
+        using reference = value_type;
 
         // Pointer to the value_type, required by STL.
         using pointer = value_type *;
 
         // STL iterator category.
-        using iterator_category = std::forward_iterator_tag;
+        using iterator_category = std::bidirectional_iterator_tag;
 
         // Signed integer type of the result of subtracting two pointers,
         // required by STL.
@@ -386,18 +387,18 @@ public:
         }
 
         NeighborIterator operator++(int) {
-            auto const tmp = *this;
+            auto tmp = *this;
             ++(*this);
             return tmp;
         }
 
-        NeighborIterator operator--() {
+        NeighborIterator &operator--() {
             --it;
             return *this;
         }
 
         NeighborIterator operator--(int) {
-            auto const tmp = *this;
+            auto tmp = *this;
             --(*this);
             return tmp;
         }
@@ -421,13 +422,13 @@ public:
         using value_type = std::pair<node, edgeweight>;
 
         // Reference to the value_type, required by STL.
-        using reference = value_type &;
+        using reference = value_type;
 
         // Pointer to the value_type, required by STL.
         using pointer = value_type *;
 
         // STL iterator category.
-        using iterator_category = std::forward_iterator_tag;
+        using iterator_category = std::bidirectional_iterator_tag;
 
         // Signed integer type of the result of subtracting two pointers,
         // required by STL.
@@ -450,18 +451,18 @@ public:
         }
 
         NeighborWeightIterator operator++(int) {
-            auto const tmp = *this;
+            auto tmp = *this;
             ++(*this);
             return tmp;
         }
 
-        NeighborWeightIterator operator--() {
+        NeighborWeightIterator &operator--() {
             --it;
             return *this;
         }
 
         NeighborWeightIterator operator--(int) {
-            auto const tmp = *this;
+            auto tmp = *this;
             --(*this);
             return tmp;
         }
@@ -478,7 +479,7 @@ public:
      * a for loop.
      */
     template <bool InEdges = false>
-    class NeighborRange {
+    class NeighborRange : public std::ranges::view_base {
         DHBGraph const *G;
         node u;
 
@@ -508,7 +509,7 @@ public:
      * Values are std::pair<node, edgeweight>.
      */
     template <bool InEdges = false>
-    class NeighborWeightRange {
+    class NeighborWeightRange : public std::ranges::view_base {
 
         const DHBGraph *G;
         node u;

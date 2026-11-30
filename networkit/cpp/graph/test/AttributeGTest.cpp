@@ -8,6 +8,8 @@
 #include <cstdio>
 #include <iostream>
 #include <numeric>
+#include <ranges>
+#include <utility>
 
 #include <gtest/gtest.h>
 
@@ -106,6 +108,7 @@ TEST_F(AttributeGTest, testNodeAttributeIteratorOnExistingNodes) {
 
     const std::string name = "some int attribute";
     auto intAttr = graph.nodeAttributes().attach<int>(name);
+    static_assert(std::ranges::forward_range<decltype(intAttr)>);
     EXPECT_EQ(intAttr.size(), 0u);
     EXPECT_EQ(graph.nodeAttributes().find(name)->second->getName(), name);
 
@@ -120,6 +123,12 @@ TEST_F(AttributeGTest, testNodeAttributeIteratorOnExistingNodes) {
         EXPECT_EQ(pair.second, att);
         ++u, ++att;
     }
+
+    auto it = intAttr.begin();
+    const auto prev = it++;
+    EXPECT_EQ(prev, intAttr.begin());
+    EXPECT_EQ(*prev, std::make_pair(index{0}, 0));
+    EXPECT_EQ(*it, std::make_pair(index{1}, 1));
 }
 
 TEST_F(AttributeGTest, testNodeAttributeReadWrite) {

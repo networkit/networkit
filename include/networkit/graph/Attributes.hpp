@@ -14,6 +14,7 @@
 
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <typeindex>
@@ -164,13 +165,13 @@ public:
     public:
         // The value type of the attribute. Returned by
         // operator*().
-        using value_type = T;
+        using value_type = std::pair<index, T>;
 
         // Reference to the value_type, required by STL.
-        using reference = std::conditional_t<isConst, const value_type &, value_type &>;
+        using reference = value_type;
 
         // Pointer to the value_type, required by STL.
-        using pointer = std::conditional_t<isConst, const value_type *, value_type *>;
+        using pointer = value_type *;
 
         // STL iterator category.
         using iterator_category = std::forward_iterator_tag;
@@ -203,6 +204,12 @@ public:
             }
             ++idx;
             return nextValid();
+        }
+
+        Iterator operator++(int) {
+            auto tmp = *this;
+            ++(*this);
+            return tmp;
         }
 
         auto operator*() const {

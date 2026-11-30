@@ -410,7 +410,7 @@ public:
      * a for loop.
      */
     template <bool InEdges = false>
-    class NeighborRange {
+    class NeighborRange : public std::ranges::view_base {
         const AdjListGraph *G;
         NodeT u{nullNodeId};
 
@@ -441,7 +441,7 @@ public:
      * Values are std::pair<NodeT, edgeweight>.
      */
     template <bool InEdges = false>
-    class NeighborWeightRange {
+    class NeighborWeightRange : public std::ranges::view_base {
 
         const AdjListGraph *G;
         NodeT u{nullNodeId};
