@@ -9,6 +9,7 @@
 #define NETWORKIT_NUMERICS_LAMG_LAMG_HPP_
 
 #include <omp.h>
+#include <utility>
 #include <vector>
 
 #include <networkit/algebraic/MatrixTools.hpp>
@@ -382,11 +383,23 @@ SolverStatus Lamg<Matrix>::solveThread(const Vector &rhs, Vector &result, count 
         throw std::runtime_error("Wrong matrix dimensions for given vectors.");
     }
     SolverStatus status;
+    const auto measureResidual = [](const Vector &residual) {
+        const double norm = residual.length();
+        // A zero norm can also come from underflow when squaring a nonzero residual.
+        bool isZero = norm == 0.0;
+        for (index i = 0; isZero && i < residual.getDimension(); ++i) {
+            isZero = residual[i] == 0.0;
+        }
+        return std::pair{norm, isZero};
+    };
 
     if (numComponents == 1) {
+        const auto [initialResidual, isZero] = measureResidual(laplacianMatrix * result - rhs);
+        if (isZero)
+            return {0, 0.0, true};
+
         LAMGSolverStatus &stat = compStati[threadId][0];
-        stat.desiredResidualReduction =
-            this->tolerance * rhs.length() / (laplacianMatrix * result - rhs).length();
+        stat.desiredResidualReduction = this->tolerance * rhs.length() / initialResidual;
         stat.maxIters = maxIterations;
         stat.maxConvergenceTime = maxConvergenceTime;
         compSolvers[threadId][0].solve(result, rhs, stat);
@@ -408,12 +421,13 @@ SolverStatus Lamg<Matrix>::solveThread(const Vector &rhs, Vector &result, count 
                 componentRhs[graph2Components[element]] = rhs[element];
             }
 
+            const auto [initialResidual, isZero] = measureResidual(
+                compHierarchies[componentId].at(0).getLaplacian() * componentResult - componentRhs);
+            if (isZero)
+                continue;
+
             // setup solver status
-            double resReduction =
-                this->tolerance * componentRhs.length()
-                / (compHierarchies[componentId].at(0).getLaplacian() * componentResult
-                   - componentRhs)
-                      .length();
+            const double resReduction = this->tolerance * componentRhs.length() / initialResidual;
             stat.desiredResidualReduction =
                 resReduction * components[componentId].size() / laplacianMatrix.numberOfRows();
             stat.maxIters = maxIterations;
