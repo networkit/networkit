@@ -11,9 +11,35 @@
 #include <networkit/algebraic/Vector.hpp>
 #include <networkit/components/ConnectedComponents.hpp>
 #include <networkit/graph/Graph.hpp>
+#include <networkit/numerics/GaussSeidelRelaxation.hpp>
 #include <networkit/numerics/LAMG/Lamg.hpp>
+#include <networkit/numerics/LAMG/SolverLamg.hpp>
 
 namespace NetworKit {
+
+TEST(LAMGCoarseSolveGTest, testZeroPivot) {
+    Graph graph(2);
+    graph.addEdge(0, 1);
+    const auto laplacian = CSRMatrix::laplacianMatrix(graph);
+    const CSRMatrix identity(2, 2, std::vector<Triplet>{{0, 0, 1.0}, {1, 1, 1.0}});
+    LevelHierarchy<CSRMatrix> hierarchy;
+    hierarchy.addFinestLevel(laplacian);
+    hierarchy.addAggregationLevel(laplacian, identity, identity);
+    hierarchy.setLastAsCoarsest();
+
+    GaussSeidelRelaxation<CSRMatrix> smoother;
+    SolverLamg<CSRMatrix> solver(hierarchy, smoother);
+    const Vector rhs{1.0, -1.0};
+    Vector x(2);
+    LAMGSolverStatus status;
+    status.maxIters = 1;
+    status.numPreSmoothIters = 0;
+    status.numPostSmoothIters = 0;
+    solver.solve(x, rhs, status);
+
+    EXPECT_NEAR((laplacian * x - rhs).length(), 0.0, 1e-12);
+    EXPECT_NEAR(x[0] - x[1], 1.0, 1e-12);
+}
 
 // list of variants:
 // - solver function: solve, parallelSolve
