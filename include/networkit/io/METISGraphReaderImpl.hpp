@@ -11,13 +11,13 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
 #include <networkit/auxiliary/Log.hpp>
-#include <networkit/auxiliary/StringTools.hpp>
 #include <networkit/io/METISGraphReader.hpp>
 #include <networkit/io/METISParser.hpp>
 
@@ -62,8 +62,10 @@ GraphT GenericMETISGraphReader<GraphT>::read(std::string_view path) {
     }
 
     GraphT G(n, weighted);
-    std::string graphName =
-        Aux::StringTools::split(Aux::StringTools::split(path, '/').back(), '.').front();
+    const auto lastSlash = path.rfind('/');
+    const std::string_view fileName =
+        lastSlash == std::string_view::npos ? path : path.substr(lastSlash + 1);
+    const std::string_view graphName = fileName.substr(0, fileName.find('.'));
 
     INFO("\n[BEGIN] reading graph G(n=", n, ", m=", m, ") from METIS file: ", graphName);
 
