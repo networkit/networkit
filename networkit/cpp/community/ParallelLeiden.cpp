@@ -38,11 +38,24 @@ double checkedTotalWeight(const Graph &graph) {
 }
 
 template <typename T>
-T atomicRead(const T &value) {
-    T copy;
-#pragma omp atomic read
-    copy = value;
-    return copy;
+std::atomic_ref<T> atomicReference(T &value) {
+    static_assert(alignof(T) >= std::atomic_ref<T>::required_alignment);
+    return std::atomic_ref<T>(value);
+}
+
+// Keep references local to each operation so quiescent vector resizing remains valid.
+template <typename T>
+T atomicRead(T &value) {
+    return atomicReference(value).load(std::memory_order_relaxed);
+}
+
+template <typename T>
+void atomicWrite(T &value, T desired) {
+    atomicReference(value).store(desired, std::memory_order_relaxed);
+}
+
+void atomicAdd(double &value, double increment) {
+    atomicReference(value).fetch_add(increment, std::memory_order_relaxed);
 }
 
 } // namespace
@@ -135,15 +148,13 @@ void ParallelLeiden::calculateVolumes(const Graph &graph) {
                 volume += mass; // Undirected loops contribute twice to the degree.
         });
         nodeVolumes[u] = volume;
-#pragma omp atomic
-        communityVolumes[result[u]] += volume;
+        atomicAdd(communityVolumes[result[u]], volume);
         if (directed) {
             double inVolume = 0;
             graph.forInNeighborsOf(
                 u, [&](node, edgeweight weight) { inVolume += normalizedWeight(weight); });
             nodeInVolumes[u] = inVolume;
-#pragma omp atomic
-            communityInVolumes[result[u]] += inVolume;
+            atomicAdd(communityInVolumes[result[u]], inVolume);
         }
     });
     TRACE("Calculating Volumes took " + timer.elapsedTag());
@@ -323,17 +334,12 @@ void ParallelLeiden::parallelMove(const Graph &graph) {
                             }
                         }
                     }
-#pragma omp atomic write
-                    result[u] = bestCommunity;
-#pragma omp atomic
-                    communityVolumes[bestCommunity] += degree;
-#pragma omp atomic
-                    communityVolumes[currentCommunity] -= degree;
+                    atomicWrite(result[u], bestCommunity);
+                    atomicAdd(communityVolumes[bestCommunity], degree);
+                    atomicAdd(communityVolumes[currentCommunity], -degree);
                     if (directed) {
-#pragma omp atomic
-                        communityInVolumes[bestCommunity] += inDegree;
-#pragma omp atomic
-                        communityInVolumes[currentCommunity] -= inDegree;
+                        atomicAdd(communityInVolumes[bestCommunity], inDegree);
+                        atomicAdd(communityInVolumes[currentCommunity], -inDegree);
                     }
                     bool expected = true;
                     inQueue[u].compare_exchange_strong(expected, false);
@@ -572,20 +578,16 @@ Partition ParallelLeiden::parallelRefine(const Graph &graph) {
                 }
                 singleton[bestC].store(false);
                 singleton[u].store(false);
-#pragma omp atomic write
-                refined[u] = bestC;
-#pragma omp atomic
-                refinedVolumes[bestC] += degree;
+                atomicWrite(refined[u], bestC);
+                atomicAdd(refinedVolumes[bestC], degree);
                 if (directed) {
-#pragma omp atomic
-                    refinedInVolumes[bestC] += inDegree;
+                    atomicAdd(refinedInVolumes[bestC], inDegree);
                 }
                 // Both old boundaries included the connection being made internal.
                 const double boundary =
                     std::max(0.0, atomicRead(cutCtoSminusC[bestC]) - cutWeights[bestC])
                     + std::max(0.0, atomicRead(cutCtoSminusC[u]) - cutWeights[bestC]);
-#pragma omp atomic write
-                cutCtoSminusC[bestC] = boundary;
+                atomicWrite(cutCtoSminusC[bestC], boundary);
                 locks[bestC].unlock();
                 locks[u].unlock();
                 break;
