@@ -58,6 +58,19 @@ class TestAlgebraic(unittest.TestCase):
 			nk.algebraic.adjacencyMatrix(G, "bogus")
 		self.assertIn("unknown matrix type", str(ctx.exception))
 
+	def testPageRankMatrixEmptyGraph(self):
+		emptied = nk.Graph(2)
+		emptied.addEdge(0, 1)
+		emptied.removeNode(0)
+		emptied.removeNode(1)
+
+		for graph in (nk.Graph(0), emptied):
+			with self.subTest(upperNodeIdBound=graph.upperNodeIdBound()):
+				matrix = nk.algebraic.PageRankMatrix(graph)
+				self.assertIsInstance(matrix, scipy.sparse.csr_matrix)
+				self.assertEqual(matrix.shape, (0, 0))
+				self.assertEqual(matrix.nnz, 0)
+
 	def testAdjacencyEigenvector(self):
 		G = nk.readGraph("input/jazz2_directed.gml",nk.Format.GML)
 		eigen1 = nk.algebraic.adjacencyEigenvector(G, 1)

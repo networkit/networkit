@@ -113,12 +113,14 @@ def PageRankMatrix(G, damp=0.85):
 
 	Returns
 	-------
-	ndarray
-		The N x N page rank matrix of graph.
+	:py:class:`scipy.sparse.csr_matrix`
+		The N x N PageRank matrix of the graph. An empty graph returns a 0 x 0 matrix.
 	"""
-	A = adjacencyMatrix(G)
-
 	n = G.numberOfNodes()
+	if n == 0:
+		return scipy.sparse.csr_matrix((0, 0))
+
+	A = adjacencyMatrix(G)
 	stochastify = scipy.sparse.lil_matrix((n,n))
 	for v in G.iterNodes():
 		neighbors = G.degree(v)
@@ -132,7 +134,7 @@ def PageRankMatrix(G, damp=0.85):
 
 	dampened = stochastic * damp
 
-	teleport = scipy.sparse.identity(G.numberOfNodes(), format="csr") * ((1 - damp) / G.numberOfNodes())
+	teleport = scipy.sparse.identity(n, format="csr") * ((1 - damp) / n)
 
 	return dampened + teleport
 
