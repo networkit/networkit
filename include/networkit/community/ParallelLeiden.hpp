@@ -77,8 +77,6 @@ private:
 
     double totalEdgeWeight = 0;
 
-    bool weightsValidated = false;
-
     std::vector<double> communityVolumes;
 
     std::vector<double> communityInVolumes;

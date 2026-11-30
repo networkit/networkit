@@ -326,8 +326,7 @@ TEST_F(CommunityGTest, testDirectedLeidenEmptyAndInvalidInputs) {
     Graph overflow(3, true, true);
     overflow.addEdge(0, 1, std::numeric_limits<double>::max());
     overflow.addEdge(1, 2, std::numeric_limits<double>::max());
-    ParallelLeiden invalid(overflow, 1, false);
-    EXPECT_THAT([&] { invalid.run(); },
+    EXPECT_THAT([&] { ParallelLeiden invalid(overflow, 1, false); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("finite total edge weight")));
 }
 
@@ -396,11 +395,12 @@ TEST_P(DirectedLeidenInvalidValueGTest, testDirectedLeidenInvalidGamma) {
 }
 
 TEST_P(DirectedLeidenInvalidValueGTest, testDirectedLeidenInvalidEdgeWeight) {
-    Graph invalidGraph(2, true, true);
-    invalidGraph.addEdge(0, 1, GetParam());
-    ParallelLeiden invalid(invalidGraph, 1, false);
-    EXPECT_THAT([&] { invalid.run(); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("nonnegative weights")));
+    for (const bool directed : {false, true}) {
+        Graph invalidGraph(2, true, directed);
+        invalidGraph.addEdge(0, 1, GetParam());
+        EXPECT_THAT([&] { ParallelLeiden invalid(invalidGraph, 1, false); },
+                    ThrowsMessage<std::invalid_argument>(HasSubstr("nonnegative weights")));
+    }
 }
 
 TEST_F(CommunityGTest, testLabelPropagationOnUniformGraph) {

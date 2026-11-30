@@ -65,14 +65,13 @@ ParallelLeiden::ParallelLeiden(const Graph &graph, int iterations, bool randomiz
       numberOfIterations(iterations), random(randomize) {
     if (!std::isfinite(gamma) || gamma < 0)
         throw std::invalid_argument("Leiden requires finite nonnegative gamma");
+    totalEdgeWeight = checkedTotalWeight(graph);
 }
 
 void ParallelLeiden::run() {
     if (VECTOR_OVERSIZE < 1) {
         throw std::invalid_argument("VECTOR_OVERSIZE cant be smaller than 1");
     }
-    totalEdgeWeight = checkedTotalWeight(*G);
-    weightsValidated = true;
     if (totalEdgeWeight == 0) {
         result = singletons(*G);
         hasRun = true;
@@ -127,11 +126,6 @@ void ParallelLeiden::run() {
 void ParallelLeiden::calculateVolumes(const Graph &graph) {
     auto timer = Aux::Timer();
     timer.start();
-    // Check input weights only on the original graph. Aggregation preserves their total.
-    if (!weightsValidated) {
-        totalEdgeWeight = checkedTotalWeight(*G);
-        weightsValidated = true;
-    }
     const bool directed = graph.isDirected();
     communityVolumes.assign(result.upperBound() + VECTOR_OVERSIZE, 0);
     communityInVolumes.assign(directed ? communityVolumes.size() : 0, 0);

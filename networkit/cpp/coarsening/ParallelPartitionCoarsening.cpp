@@ -5,6 +5,7 @@
  *      Author: cls
  */
 
+#include <algorithm>
 #include <atomic>
 #include <numeric>
 #include <utility>
@@ -147,6 +148,10 @@ void ParallelPartitionCoarsening::run() {
             });
         };
         auto addIncomingEdges = [&](node sv) {
+            // Parallel collection does not preserve the sequential source order.
+            std::sort(incomingEdges.begin() + incomingOffsets[sv],
+                      incomingEdges.begin() + incomingOffsets[sv + 1],
+                      [](const auto &left, const auto &right) { return left.first < right.first; });
             Gcoarsened.preallocateDirectedInEdges(sv,
                                                   incomingOffsets[sv + 1] - incomingOffsets[sv]);
             for (index i = incomingOffsets[sv]; i < incomingOffsets[sv + 1]; ++i) {

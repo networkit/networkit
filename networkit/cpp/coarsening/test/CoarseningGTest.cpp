@@ -5,6 +5,7 @@
  *      Author: Christian Staudt (christian.staudt@kit.edu)
  */
 
+#include <algorithm>
 #include <array>
 #include <utility>
 #include <vector>
@@ -32,6 +33,7 @@ namespace {
 
 using ::testing::Bool;
 using ::testing::ElementsAre;
+using ::testing::Pair;
 using ::testing::UnorderedElementsAre;
 
 } // namespace
@@ -99,11 +101,15 @@ TEST_P(DirectedPartitionCoarseningGTest, testDirectedPartitionCoarseningWeights)
     auto incomingEdges = [&](node u) {
         std::vector<std::pair<node, edgeweight>> edges;
         coarse.forInNeighborsOf(u, [&](node v, edgeweight ew) { edges.emplace_back(v, ew); });
+        EXPECT_TRUE(
+            std::is_sorted(edges.begin(), edges.end(), [](const auto &left, const auto &right) {
+                return left.first < right.first;
+            }));
         return edges;
     };
-    EXPECT_THAT(incomingEdges(a), UnorderedElementsAre(std::pair{a, 6.5}, std::pair{b, 7.0}));
-    EXPECT_THAT(incomingEdges(b), UnorderedElementsAre(std::pair{a, 5.0}, std::pair{b, 4.0}));
-    EXPECT_THAT(incomingEdges(c), UnorderedElementsAre(std::pair{a, 0.0}, std::pair{c, 0.0}));
+    EXPECT_THAT(incomingEdges(a), UnorderedElementsAre(Pair(a, 6.5), Pair(b, 7.0)));
+    EXPECT_THAT(incomingEdges(b), UnorderedElementsAre(Pair(a, 5.0), Pair(b, 4.0)));
+    EXPECT_THAT(incomingEdges(c), UnorderedElementsAre(Pair(a, 0.0), Pair(c, 0.0)));
 }
 
 TEST_P(DirectedPartitionCoarseningGTest, testDirectedPartitionCoarseningObjective) {
