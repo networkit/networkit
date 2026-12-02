@@ -270,6 +270,28 @@ class TestCentrality(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     nk.centrality.PercolationCentrality(G, states)
 
+    def testBetweennessDegenerateGraphs(self):
+        # An empty graph or a graph whose node 0 is deleted used to abort the
+        # interpreter: the placeholder SSSP source 0 is validated and throws
+        # inside an OpenMP region.
+        bc = nk.centrality.Betweenness(nk.Graph(0))
+        bc.run()
+        self.assertEqual(len(bc.scores()), 0)
+        abc = nk.centrality.ApproxBetweenness(nk.Graph(0), epsilon=0.1)
+        abc.run()
+        self.assertEqual(len(abc.scores()), 0)
+
+        G = nk.Graph(5)
+        G.removeNode(0)
+        G.addEdge(1, 2)
+        G.addEdge(2, 3)
+        bc = nk.centrality.Betweenness(G)
+        bc.run()
+        self.assertTrue(all(math.isfinite(s) for s in bc.scores()))
+        abc = nk.centrality.ApproxBetweenness(G, epsilon=0.1)
+        abc.run()
+        self.assertTrue(all(math.isfinite(s) for s in abc.scores()))
+
     def testCloseness(self):
         CL = nk.centrality.Closeness(
             self.L, True, nk.centrality.ClosenessVariant.GENERALIZED

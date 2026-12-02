@@ -30,16 +30,24 @@ void Betweenness::run() {
         edgeScoreData.resize(z2);
     }
 
+    if (G.numberOfNodes() == 0) {
+        hasRun = true;
+        return;
+    }
+
     std::vector<std::vector<double>> dependencies(omp_get_max_threads(), std::vector<double>(z));
     std::vector<std::unique_ptr<SSSP>> sssps;
     sssps.resize(omp_get_max_threads());
+    // Placeholder source for the per-thread SSSP objects; it must be an existing node
+    // because the SSSP constructor validates it (the real source is set per iteration).
+    const node initialSource = *G.nodeRange().begin();
 #pragma omp parallel
     {
         omp_index i = omp_get_thread_num();
         if (G.isWeighted())
-            sssps[i] = std::unique_ptr<SSSP>(new Dijkstra(G, 0, true, true));
+            sssps[i] = std::unique_ptr<SSSP>(new Dijkstra(G, initialSource, true, true));
         else
-            sssps[i] = std::unique_ptr<SSSP>(new BFS(G, 0, true, true));
+            sssps[i] = std::unique_ptr<SSSP>(new BFS(G, initialSource, true, true));
     }
 
     auto computeDependencies = [&](node s) -> void {
