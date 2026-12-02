@@ -5,16 +5,26 @@
  *      Author: Daniel Hoske, Christian Staudt
  */
 
+#include <algorithm>
+#include <limits>
 #include <numeric>
+#include <queue>
+#include <span>
+#include <utility>
+#include <vector>
 
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/components/ConnectedComponents.hpp>
+#include <networkit/components/WeaklyConnectedComponents.hpp>
 #include <networkit/distance/BFS.hpp>
 #include <networkit/distance/Diameter.hpp>
 #include <networkit/distance/Dijkstra.hpp>
 #include <networkit/graph/BFS.hpp>
 #include <networkit/graph/GraphTools.hpp>
 #include <networkit/structures/Partition.hpp>
+
+#include "DirectedEccentricityBounds.hpp"
+#include "VertexDiameterBound.hpp"
 
 namespace NetworKit {
 
@@ -79,7 +89,9 @@ edgeweight Diameter::exactDiameter(const Graph &G) {
             dijkstra.run();
             auto distances = dijkstra.getDistances();
             G.forNodes([&](node u) {
-                if (diameter < distances[u]) {
+                if (diameter < distances[u]
+                    && (!G.isDirected()
+                        || distances[u] != std::numeric_limits<edgeweight>::max())) {
                     diameter = distances[u];
                 }
             });
@@ -93,11 +105,11 @@ edgeweight Diameter::exactDiameter(const Graph &G) {
 }
 
 std::pair<edgeweight, edgeweight> Diameter::estimatedDiameterRange(const Graph &G, double error) {
-    if (G.isDirected()) {
-        throw std::runtime_error("Error, the diameter of directed graphs cannot be computed yet.");
-    }
     if (G.isWeighted()) {
         WARN("The input graph is weighted, but this algorithm ignores weights.");
+    }
+    if (G.isDirected()) {
+        return estimatedDirectedDiameterRange(G, error);
     }
 
     Aux::SignalHandler handler;
@@ -252,30 +264,94 @@ std::pair<edgeweight, edgeweight> Diameter::estimatedDiameterRange(const Graph &
     return {lb, ub};
 }
 
+std::pair<edgeweight, edgeweight> Diameter::estimatedDirectedDiameterRange(const Graph &G,
+                                                                           double error) {
+    using Bounds = DiameterDetails::DirectedEccentricityBounds;
+
+    Aux::SignalHandler handler;
+    Bounds bounds(G);
+    // Terminates after at most 2n sweeps: bounds only decrease and the target only increases, so
+    // nodes never become candidates again, and each sweep drops its source's bound to its exact
+    // eccentricity, which is at most the lower bound, so it stops being a candidate.
+    while (true) {
+        handler.assureRunning();
+        const count lower = bounds.lowerBound();
+        const count target =
+            std::max(lower, static_cast<count>(static_cast<double>(lower) * (1. + error)));
+        bounds.refine(target);
+
+        const count forward = bounds.numberOfCandidates(Bounds::FORWARD, target);
+        const count backward = bounds.numberOfCandidates(Bounds::BACKWARD, target);
+        const Bounds::Direction direction =
+            forward <= backward ? Bounds::FORWARD : Bounds::BACKWARD;
+        if (std::min(forward, backward) == 0) {
+            return {bounds.lowerBound(), bounds.largestBound(direction)};
+        }
+        bounds.sweep(direction, bounds.nodeWithLargestBound(direction));
+    }
+}
+
 edgeweight Diameter::estimatedVertexDiameter(const Graph &G, count samples) {
+    if (G.isEmpty()) {
+        return 0;
+    }
 
-    edgeweight infDist = std::numeric_limits<edgeweight>::max();
+    if (G.isWeighted()) {
+        std::vector<unsigned char> visited(G.upperNodeIdBound(), 0);
+        std::queue<node> queue;
+        count vdMax = 0;
+        for (count i = 0; i < samples; ++i) {
+            const node source = GraphTools::randomNode(G);
+            if (visited[source]) {
+                continue;
+            }
+            visited[source] = 1;
+            queue.push(source);
+            count componentSize = 0;
+            while (!queue.empty()) {
+                const node u = queue.front();
+                queue.pop();
+                ++componentSize;
+                const auto visit = [&](node v) -> void {
+                    if (!visited[v]) {
+                        visited[v] = 1;
+                        queue.push(v);
+                    }
+                };
+                G.forNeighborsOf(u, visit);
+                if (G.isDirected()) {
+                    G.forInNeighborsOf(u, visit);
+                }
+            }
+            vdMax = std::max(vdMax, componentSize);
+        }
+        return static_cast<edgeweight>(vdMax);
+    }
 
-    // TODO: consider weights
+    const Graph transposed = G.isDirected() ? GraphTools::transpose(G) : Graph();
 
     auto estimateFrom = [&](node v) -> count {
         BFS bfs(G, v);
         bfs.run();
-        auto distances = bfs.getDistances();
-
-        // get two largest path lengths
-        edgeweight maxD = 0;
-        edgeweight maxD2 = 0; // second largest distance
-        for (auto d : distances) {
-            if ((d != infDist) && (d >= maxD)) {
-                maxD2 = maxD;
-                maxD = d;
-            }
+        if (G.isDirected()) {
+            // A path through v consists of a path to v and a path from v.
+            BFS transposedBfs(transposed, v);
+            transposedBfs.run();
+            const auto largestDistance = [](std::span<const edgeweight> distances) -> edgeweight {
+                edgeweight largest = 0;
+                for (edgeweight dist : distances) {
+                    if (dist != std::numeric_limits<edgeweight>::max()) {
+                        largest = std::max(largest, dist);
+                    }
+                }
+                return largest;
+            };
+            return static_cast<count>(largestDistance(bfs.getDistances())
+                                      + largestDistance(transposedBfs.getDistances()))
+                   + 1;
         }
 
-        edgeweight dMax = maxD + maxD2;
-        count vd = (count)dMax + 1; // count the nodes, not the edges
-        return vd;
+        return DiameterDetails::vertexDiameterBound<edgeweight>(bfs.getDistances());
     };
 
     edgeweight vdMax = 0;
@@ -292,8 +368,21 @@ edgeweight Diameter::estimatedVertexDiameter(const Graph &G, count samples) {
 }
 
 edgeweight Diameter::estimatedVertexDiameterPedantic(const Graph &G) {
-    count vd = 0;
+    if (G.isEmpty()) {
+        return 0;
+    }
+
     if (!G.isWeighted()) {
+        if (G.isDirected()) {
+            using Bounds = DiameterDetails::DirectedEccentricityBounds;
+            Bounds bounds(G);
+            bounds.refine(bounds.lowerBound());
+            return std::min(bounds.largestBound(Bounds::FORWARD),
+                            bounds.largestBound(Bounds::BACKWARD))
+                   + 1;
+        }
+
+        count vd = 0;
         std::vector<bool> visited(G.upperNodeIdBound(), false);
         // perform breadth-first searches
         G.forNodes([&](node u) {
@@ -314,24 +403,29 @@ edgeweight Diameter::estimatedVertexDiameterPedantic(const Graph &G) {
                 assert(visited[u] == true);
             }
         });
-        vd++; // we need the number of nodes, not the number of edges
-    } else if (G.isEmpty()) {
-        vd = 0;
-    } else {
-        ConnectedComponents cc(G);
+        return vd + 1; // we need the number of nodes, not the number of edges
+    }
+
+    auto largestComponentSize = [](ComponentDecomposition &cc) -> count {
         DEBUG("finding connected components");
         cc.run();
         INFO("Number of components ", cc.numberOfComponents());
         DEBUG("Estimating size of the largest component");
         const auto compSizes = cc.getComponentSizes();
-        vd = std::max_element(
-                 compSizes.begin(), compSizes.end(),
-                 [](const auto &c1, const auto &c2) -> bool { return c1.second < c2.second; })
-                 ->second;
-
+        const count vd = std::max_element(compSizes.begin(), compSizes.end(),
+                                          [](const auto &c1, const auto &c2) -> bool {
+                                              return c1.second < c2.second;
+                                          })
+                             ->second;
         INFO("Largest component size: ", vd);
+        return vd;
+    };
+    if (G.isDirected()) {
+        WeaklyConnectedComponents wcc(G);
+        return largestComponentSize(wcc);
     }
-    return vd;
+    ConnectedComponents cc(G);
+    return largestComponentSize(cc);
 }
 
 } /* namespace NetworKit */
