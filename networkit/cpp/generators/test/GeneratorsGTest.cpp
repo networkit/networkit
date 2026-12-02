@@ -974,6 +974,15 @@ TEST_F(GeneratorsGTest, testHavelHakimiGeneratorOnUnrealizableSequence) {
     G.forNodes([&](node u) { EXPECT_EQ(std::min<count>(seq[u], 10), G.degree(u)); });
 }
 
+TEST_F(GeneratorsGTest, testHavelHakimiGeneratorEmptySequence) {
+    // An empty degree sequence made generate() dereference the end of max_element.
+    const std::vector<count> seq{};
+    HavelHakimiGenerator hhgen(seq);
+    const Graph G = hhgen.generate();
+    EXPECT_EQ(G.numberOfNodes(), 0);
+    EXPECT_EQ(G.numberOfEdges(), 0);
+}
+
 TEST_F(GeneratorsGTest, testDynamicForestFireGenerator) {
     Graph G1(0);
     GraphUpdater gu1(G1);

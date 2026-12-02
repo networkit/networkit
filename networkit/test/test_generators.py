@@ -108,6 +108,12 @@ class TestGraph(unittest.TestCase):
         self.assertEqual(g.generate().numberOfNodes(), 4)
         self.assertEqual(g.generate().numberOfEdges(), 4)
 
+    def testHavelHakimiGeneratorEmptySequence(self):
+        # An empty degree sequence used to crash in generate().
+        g = nk.generators.HavelHakimiGenerator([])
+        self.assertEqual(g.generate().numberOfNodes(), 0)
+        self.assertEqual(g.generate().numberOfEdges(), 0)
+
     def testHyperbolicGenerator(self):
         g = nk.generators.HyperbolicGenerator(100)
         g.setLeafCapacity(5)
