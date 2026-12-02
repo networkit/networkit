@@ -243,6 +243,18 @@ TEST_P(GraphToolsGTest, testRandomNodes) {
     EXPECT_EQ((std::unordered_set<node>{someSample.begin(), someSample.end()}).size(), sampleSome);
 }
 
+TEST_F(GraphToolsGTest, testRandomNodesTooMany) {
+    // n > numberOfNodes() was only guarded by an assert; in release builds the
+    // complement-sampling branch underflows numberOfNodes() - n and loops forever, and
+    // on an empty graph randomNode returns none, indexing out of bounds.
+    Graph G(2);
+    G.addEdge(0, 1);
+    EXPECT_THROW(GraphTools::randomNodes(G, 3), std::runtime_error);
+
+    Graph E(0);
+    EXPECT_THROW(GraphTools::randomNodes(E, 1), std::runtime_error);
+}
+
 TEST_P(GraphToolsGTest, testRandomNeighbor) {
     constexpr count n = 10;
     auto G = Graph(n, weighted(), directed());
