@@ -6,6 +6,8 @@
 #include <tlx/unused.hpp>
 #include <networkit/auxiliary/Timer.hpp>
 #include <networkit/coarsening/ParallelPartitionCoarsening.hpp>
+#include <networkit/community/Coverage.hpp>
+#include <networkit/community/Modularity.hpp>
 #include <networkit/community/ParallelLeiden.hpp>
 
 namespace NetworKit {
@@ -20,13 +22,22 @@ void ParallelLeiden::run() {
     if (VECTOR_OVERSIZE < 1) {
         throw std::invalid_argument("VECTOR_OVERSIZE cant be smaller than 1");
     }
+    if (G->totalEdgeWeight() == 0) { // modularity undefined; nothing to merge
+        hasRun = true;
+        return;
+    }
     auto totalTime = Aux::Timer();
     totalTime.start();
+    // Stop early once an iteration no longer improves modularity (with resolution gamma).
+    // Negative iterations: no upper limit.
+    double quality = resolutionModularity();
+    bool improved;
     do { // Leiden iteration
         INFO(numberOfIterations, "Leiden iteration(s) left");
-        if (numberOfIterations > 0)
-            numberOfIterations--;
-        changed = false;
+        if (numberOfIterations > 0) {  
+            INFO(numberOfIterations, " Leiden iteration(s) left");  
+            --numberOfIterations;  
+        }  
         const Graph *currentGraph = G;
         Graph coarse;
         Partition refined;
@@ -58,8 +69,21 @@ void ParallelLeiden::run() {
         } while (true);
         flattenPartition();
         INFO("Leiden iteration done, took ", totalTime.elapsedTag(), "so far");
-    } while (changed && numberOfIterations != 0); // negative: until no node moved (as igraph)
+        const double newQuality = resolutionModularity();
+        improved = newQuality > quality;
+        quality = newQuality;
+    } while (improved && numberOfIterations != 0);
     hasRun = true;
+}
+
+double ParallelLeiden::resolutionModularity() const {
+    // q1 = coverage - expectedCoverage
+    // -------
+    // gamma * q1 + (1 - gamma) * coverage
+    // gamma * (coverage - expectedCoverage) + (1 - gamma) * coverage
+    // coverage - gamma * expectedCoverage --> modularity
+    const double q1 = Modularity().getQuality(result, *G);
+    return gamma * q1 + (1 - gamma) * Coverage().getQuality(result, *G);
 }
 
 void ParallelLeiden::calculateVolumes(const Graph &graph) {
@@ -270,7 +294,6 @@ void ParallelLeiden::parallelMove(const Graph &graph) {
                     communityVolumes[bestCommunity] += degree;
 #pragma omp atomic
                     communityVolumes[currentCommunity] -= degree;
-                    changed = true;
                     bool expected = true;
                     inQueue[u].compare_exchange_strong(expected, false);
                     assert(expected);
