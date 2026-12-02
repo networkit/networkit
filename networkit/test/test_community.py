@@ -69,6 +69,22 @@ class TestCommunity(unittest.TestCase):
 		self.assertEqual(dense.getValue(0), 0.7)
 		self.assertEqual(dense.getGlobal(), 0.6875)
 	
+	def testIntrapartitionDensityDegeneratePartitions(self):
+		# All-singleton partitions divided 0/0 (NaN); unassigned nodes indexed by none.
+		G = nk.Graph(3)
+		G.addEdge(0, 1)
+		G.addEdge(1, 2)
+		P = nk.Partition(3)
+		P.allToSingletons()
+		dense = nk.community.IntrapartitionDensity(G, P)
+		dense.run()
+		self.assertEqual(dense.getGlobal(), 1.0)
+		Pempty = nk.Partition(3)
+		dense2 = nk.community.IntrapartitionDensity(G, Pempty)
+		dense2.run()
+		self.assertEqual(dense2.getGlobal(), 1.0)
+
+	
 	def testClusteringGenerator(self):
 		G = nk.Graph(20)
 		G.addEdge(1,2)
