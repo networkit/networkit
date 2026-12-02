@@ -2,6 +2,7 @@
 #define NETWORKIT_GRAPH_GRAPH_TOOLS_IMPL_HPP_
 
 #include <algorithm>
+#include <limits>
 #include <queue>
 #include <span>
 #include <stdexcept>
@@ -32,7 +33,14 @@ count computeMaxDegree(const GraphT &G, bool inDegree) {
 
 template <class GraphT>
 typename GraphT::EdgeWeightT computeMaxWeightedDegree(const GraphT &G, bool inDegree) {
-    typename GraphT::EdgeWeightT result = 0;
+    using EdgeWeightT = typename GraphT::EdgeWeightT;
+    if (G.numberOfNodes() == 0) {
+        return 0;
+    }
+    EdgeWeightT result = std::numeric_limits<EdgeWeightT>::lowest();
+    if constexpr (std::numeric_limits<EdgeWeightT>::has_infinity) {
+        result = -std::numeric_limits<EdgeWeightT>::infinity();
+    }
 #ifndef NETWORKIT_OMP2
 #pragma omp parallel for reduction(max : result)
     for (omp_index u = 0; u < static_cast<omp_index>(G.upperNodeIdBound()); ++u) {

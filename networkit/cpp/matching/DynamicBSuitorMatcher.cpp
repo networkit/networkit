@@ -65,7 +65,7 @@ void DynamicBSuitorMatcher::trackUpdatePath(node start) {
     node current = start;
     node partner = suitors[current].min.id;
     edgeweight heaviest = suitors[current].min.weight;
-    edgeweight prev = std::numeric_limits<edgeweight>::max();
+    edgeweight prev = std::numeric_limits<edgeweight>::infinity();
 
     std::vector<MatchingNode> looseEnds;
 

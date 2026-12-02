@@ -67,7 +67,9 @@ public:
     }
 
 private:
-    static constexpr EdgeWeightT infiniteWeight = std::numeric_limits<EdgeWeightT>::max();
+    static constexpr EdgeWeightT infiniteWeight = std::numeric_limits<EdgeWeightT>::has_infinity
+                                                      ? std::numeric_limits<EdgeWeightT>::infinity()
+                                                      : std::numeric_limits<EdgeWeightT>::max();
     edgeweight totalWeight = 0;
 };
 

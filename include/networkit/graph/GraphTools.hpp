@@ -53,7 +53,7 @@ count maxInDegree(const GraphT &G) {
  * Returns the maximum weighted out-degree of the graph.
  *
  * @param G The input graph.
- * @return Maximum weighted degree of the graph.
+ * @return Maximum weighted degree of the graph, or 0 if the graph has no nodes.
  */
 template <class GraphT>
 typename GraphT::EdgeWeightT maxWeightedDegree(const GraphT &G) {
@@ -64,7 +64,7 @@ typename GraphT::EdgeWeightT maxWeightedDegree(const GraphT &G) {
  * Returns the maximum weighted in-degree of the graph.
  *
  * @param G The input graph.
- * @return Maximum weighted in degree of the graph.
+ * @return Maximum weighted in degree of the graph, or 0 if the graph has no nodes.
  */
 template <class GraphT>
 typename GraphT::EdgeWeightT maxWeightedInDegree(const GraphT &G) {
