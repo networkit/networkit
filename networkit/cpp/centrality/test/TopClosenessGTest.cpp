@@ -7,6 +7,7 @@
 
 #include <iomanip>
 #include <iostream>
+#include <set>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -97,6 +98,26 @@ TEST_P(TopClosenessGTest, testTopClosenessWithNodeList) {
     EXPECT_THAT(topCNodes, testing::IsSupersetOf({26, 48, 64}));
     EXPECT_THAT(topCNodes, testing::Not(testing::IsSupersetOf({0, 1, 2, 3, 4, 5})));
     EXPECT_TRUE(std::is_sorted(topCRScores.begin(), topCRScores.end(), std::greater<node>()));
+}
+
+TEST_P(TopClosenessGTest, testTopClosenessInvalidK) {
+    const Graph G(10);
+    EXPECT_THROW(TopCloseness(G, 0, useFirstHeu(), useSecondHeu()), std::runtime_error);
+    EXPECT_THROW(TopCloseness(G, 11, useFirstHeu(), useSecondHeu()), std::runtime_error);
+}
+
+TEST_P(TopClosenessGTest, testTopClosenessEdgelessGraph) {
+    // Issue #1483: results used to be padded with default entries, duplicating node 0
+    // on graphs whose analyzed node set is smaller than k.
+    const Graph G(5);
+    for (count k : {1, 2, 5}) {
+        TopCloseness topC(G, k, useFirstHeu(), useSecondHeu());
+        topC.run();
+        const auto topk = topC.topkNodesList();
+        EXPECT_EQ(topk.size(), k);
+        EXPECT_EQ(topk.size(), topC.topkScoresList().size());
+        EXPECT_EQ(topk.size(), std::set<node>(topk.begin(), topk.end()).size());
+    }
 }
 
 TEST_P(TopHarmonicClosenessGTest, testTopHarmonicCloseness) {
