@@ -76,7 +76,7 @@ void TopCloseness::computelBound1(std::vector<double> &S) {
     count n_finished = 0;
 
     G.forNodes([&](node u) {
-        S[u] = std::numeric_limits<double>::max();
+        S[u] = std::numeric_limits<double>::infinity();
         if (G.degreeOut(u) == 0) {
             finished[u] = true;
             n_finished++;
@@ -360,7 +360,7 @@ void TopCloseness::run() {
     DEBUG("Initializing queue");
     G.forNodes([&](node u) {
         if (G.degreeOut(u) == 0) {
-            farness[u] = std::numeric_limits<double>::max();
+            farness[u] = std::numeric_limits<double>::infinity();
         } else if (first_heu) {
             farness[u] = S[u];
         } else {
@@ -397,8 +397,8 @@ void TopCloseness::run() {
         }
     }
 
-    double kth = std::numeric_limits<double>::max(); // like in Crescenzi
-#pragma omp parallel                                 // Shared variables:
+    double kth = std::numeric_limits<double>::infinity(); // like in Crescenzi
+#pragma omp parallel                                      // Shared variables:
     // cc: synchronized write, read leads to a positive race condition;
     // Q: fully synchronized;
     // top: fully synchronized;
@@ -432,7 +432,7 @@ void TopCloseness::run() {
 
                 omp_set_lock(&lock);
                 toAnalyze[s] = false;
-                farness[s] = std::numeric_limits<double>::max();
+                farness[s] = std::numeric_limits<double>::infinity();
                 omp_unset_lock(&lock);
 
             } else if (sec_heu) {

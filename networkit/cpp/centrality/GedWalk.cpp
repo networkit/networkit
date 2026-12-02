@@ -548,8 +548,8 @@ void GedWalk::run() {
     // do a "fresh start" if it already ran before.
 
     std::ranges::fill(inGroup, static_cast<unsigned char>(0));
-    std::ranges::fill(gainScore, std::numeric_limits<double>::max());
-    std::ranges::fill(gainBound, std::numeric_limits<double>::max());
+    std::ranges::fill(gainScore, std::numeric_limits<double>::infinity());
+    std::ranges::fill(gainBound, std::numeric_limits<double>::infinity());
     std::ranges::fill(pathsHit[0], walks{0});
     std::ranges::fill(pathsMiss[0], walks{1});
 
@@ -634,8 +634,8 @@ void GedWalk::run() {
             if (inGroup[u])
                 continue;
 
-            gainScore[u] = std::numeric_limits<double>::max();
-            gainW[u] = std::numeric_limits<double>::max();
+            gainScore[u] = std::numeric_limits<double>::infinity();
+            gainW[u] = std::numeric_limits<double>::infinity();
         }
 
         scoreQ.update_all();

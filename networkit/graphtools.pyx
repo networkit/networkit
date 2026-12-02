@@ -101,7 +101,8 @@ cdef class GraphTools:
 		Returns
 		-------
 		float
-			The maximum weighted out-degree of the graph.
+			The maximum weighted out-degree of the graph, or 0 if the graph has no nodes.
+			The result is negative if all weighted out-degrees are negative.
 		"""
 		return maxWeightedDegree(G._this)
 
@@ -120,7 +121,8 @@ cdef class GraphTools:
 		Returns
 		-------
 		float
-			The maximum weighted in-degree of the graph.
+			The maximum weighted in-degree of the graph, or 0 if the graph has no nodes.
+			The result is negative if all weighted in-degrees are negative.
 		"""
 		return maxWeightedInDegree(G._this)
 

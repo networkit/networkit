@@ -172,7 +172,7 @@ void SolverLamg<Matrix>::solveCycle(Vector &x, const Vector &b, const int finest
     Vector r = b - hierarchy.at(finest).getLaplacian() * x;
     double residual = r.length();
     double finalResidual = residual * status.desiredResidualReduction;
-    double bestResidual = std::numeric_limits<double>::max();
+    double bestResidual = std::numeric_limits<double>::infinity();
 
     count iterations = 0;
     status.residualHistory.emplace_back(residual);

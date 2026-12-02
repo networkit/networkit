@@ -233,7 +233,7 @@ double HyperbolicSpace::hyperbolicSpaceInEuclideanCircle(double r_c, double d_c,
         assert(result
                <= 2 * std::numbers::pi * (std::cosh(EuclideanRadiusToHyperbolic(r_max)) - 1));
         // correcting integral start to exclude circle
-        min = std::nextafter(d_c - r_c, std::numeric_limits<double>::max());
+        min = std::nextafter(d_c - r_c, std::numeric_limits<double>::infinity());
     }
 
     /**
