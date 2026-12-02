@@ -15,6 +15,7 @@
 #include <networkit/community/CoverF1Similarity.hpp>
 #include <networkit/community/CoverHubDominance.hpp>
 #include <networkit/community/Coverage.hpp>
+#include <networkit/community/Conductance.hpp>
 #include <networkit/community/CutClustering.hpp>
 #include <networkit/community/EdgeCut.hpp>
 #include <networkit/community/GraphClusteringTools.hpp>
@@ -143,6 +144,39 @@ TEST_F(CommunityGTest, testWeightedDegreeWithCluster) {
     // partitons: {0,1} , {2,3}
     auto weightedDeg = GraphClusteringTools::weightedDegreeWithCluster(G, halves, 3, 0);
     EXPECT_EQ(weightedDeg, 2.5);
+}
+
+TEST_F(CommunityGTest, testConductanceSparseSubsetIds) {
+    // vol[2] was indexed by the subset id: ids {0, 5} wrote out of bounds (and the
+    // volume of a subset with id >= 2 was silently dropped, corrupting the assert and
+    // the denominator).
+    Graph G(6);
+    G.addEdge(0, 1);
+    G.addEdge(0, 2);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 4);
+    G.addEdge(4, 5);
+    G.addEdge(3, 5);
+
+    Partition zeta(6);
+    zeta.setUpperBound(6); // allow sparse subset id 5
+    zeta.addToSubset(0, 0);
+    zeta.addToSubset(0, 1);
+    zeta.addToSubset(0, 2);
+    zeta.addToSubset(5, 3);
+    zeta.addToSubset(5, 4);
+    zeta.addToSubset(5, 5);
+
+    Conductance cond;
+    // cut = {2,3}; vol({0,1,2}) = 2+2+3 = 7, vol({3,4,5}) = 3+2+2 = 7 -> 1/7
+    EXPECT_DOUBLE_EQ(1.0 / 7.0, cond.getQuality(zeta, G));
+
+    Partition incomplete(6);
+    incomplete.setUpperBound(2);
+    incomplete.addToSubset(0, 0);
+    incomplete.addToSubset(1, 1);
+    EXPECT_THROW(cond.getQuality(incomplete, G), std::runtime_error);
 }
 
 TEST_F(CommunityGTest, testIsolatedInterpartitionConductance) {
