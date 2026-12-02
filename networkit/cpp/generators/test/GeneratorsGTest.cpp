@@ -1034,6 +1034,23 @@ TEST_F(GeneratorsGTest, testRegularRingLatticeGenerator) {
     testRingLattice(rrlg.generate());
 }
 
+TEST_F(GeneratorsGTest, testRegularRingLatticeGeneratorSmallGraphs) {
+    // nNodes / 2 - 1 underflowed for nNodes < 2, so a 1-node graph got a self-loop.
+    Graph one = RegularRingLatticeGenerator(1, 1).generate();
+    EXPECT_EQ(one.numberOfNodes(), 1);
+    EXPECT_EQ(one.numberOfEdges(), 0);
+
+    Graph two = RegularRingLatticeGenerator(2, 1).generate();
+    EXPECT_EQ(two.numberOfEdges(), 0);
+
+    Graph three = RegularRingLatticeGenerator(3, 1).generate();
+    EXPECT_EQ(three.numberOfEdges(), 0); // the generator caps neighbors at n/2 - 1
+
+    Graph six = RegularRingLatticeGenerator(6, 2).generate();
+    EXPECT_EQ(six.numberOfEdges(), 12); // n * nNeighbors edges, none of them self-loops
+    six.forEdges([&](node u, node v) { EXPECT_NE(u, v); });
+}
+
 TEST_F(GeneratorsGTest, testWattsStrogatzGenerator) {
     int n0 = 10;
     int neighbors = 2;
