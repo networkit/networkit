@@ -974,6 +974,14 @@ TEST_F(GeneratorsGTest, testHavelHakimiGeneratorOnUnrealizableSequence) {
     G.forNodes([&](node u) { EXPECT_EQ(std::min<count>(seq[u], 10), G.degree(u)); });
 }
 
+TEST_F(GeneratorsGTest, testHavelHakimiGeneratorEmptySequenceRealizable) {
+    // isRealizable() computed n - 1 for an empty sequence (unsigned) and read out of
+    // bounds while building the suffix sums.
+    HavelHakimiGenerator hhgen(std::vector<count>{});
+    EXPECT_TRUE(hhgen.isRealizable());
+    EXPECT_TRUE(hhgen.getRealizable());
+}
+
 TEST_F(GeneratorsGTest, testDynamicForestFireGenerator) {
     Graph G1(0);
     GraphUpdater gu1(G1);
