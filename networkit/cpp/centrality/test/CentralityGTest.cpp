@@ -123,6 +123,33 @@ TEST_F(CentralityGTest, testBetweennessCentrality) {
     G.forNodes([&](node u) { EXPECT_NEAR(result[u] / pairs, bc[u], tol); });
 }
 
+TEST_F(CentralityGTest, testBetweennessEmptyAndDeletedSourceGraphs) {
+    // The per-thread placeholder SSSPs used literal source 0, which the validated SSSP
+    // constructor rejects inside the OpenMP region -> std::terminate.
+    Graph empty(0);
+    Betweenness bcEmpty(empty);
+    bcEmpty.run();
+    EXPECT_EQ(bcEmpty.scores().size(), 0);
+
+    ApproxBetweenness abcEmpty(empty, 0.1);
+    abcEmpty.run();
+    EXPECT_EQ(abcEmpty.scores().size(), 0);
+
+    Graph G(5);
+    G.removeNode(0);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+
+    Betweenness bc(G);
+    bc.run();
+    G.forNodes([&](node u) { EXPECT_TRUE(std::isfinite(bc.scores()[u])); });
+    EXPECT_GT(bc.scores()[2], 0.0);
+
+    ApproxBetweenness abc(G, 0.1);
+    abc.run();
+    G.forNodes([&](node u) { EXPECT_TRUE(std::isfinite(abc.scores()[u])); });
+}
+
 TEST_F(CentralityGTest, testBetweenness2Centrality) {
     /* Graph:
           0    3
