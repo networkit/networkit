@@ -70,6 +70,12 @@ void NeighborhoodFunctionHeuristic::run() {
 
     count n = G->numberOfNodes();
     result.resize(dia, 0);
+    if (dia == 0) { // single-node graph: there are no distances to report; without
+        // this guard, end = dia - 1 wraps around and the loop below also writes
+        // result[0]/result.back() on an empty vector
+        hasRun = true;
+        return;
+    }
     count start = 1;
     count end = dia;
     // enhancements to the result
