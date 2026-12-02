@@ -690,6 +690,7 @@ class TestCentrality(unittest.TestCase):
         self.assertNotEqual(SH.DISTRIBUTE_SINKS, SH.NO_SINK_HANDLING)
         with self.assertWarnsRegex(UserWarning, "SinkHandling.L2_NORM is deprecated"):
             self.assertEqual(SH.L2_NORM, SH.DISTRIBUTE_SINKS)
+        self.assertFalse(hasattr(SH, "L1_NORM"))
         # 0 -> 1 -> 2, where 2 is a sink. Both modes end with the same scores, so the test compares
         # iterations: without sink handling the scores on this acyclic graph stop changing after
         # three steps and run() stops at the fourth, while spreading the sink's mass needs more.
