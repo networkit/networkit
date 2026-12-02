@@ -194,6 +194,14 @@ class TestCommunity(unittest.TestCase):
 		NSRM = nk.community.NodeStructuralRandMeasure()
 		self.assertAlmostEqual(NSRM.getDissimilarity(self.LL, PLMLLP, PLPLLP),0.5, delta=0.5 )		
 
+	def testNodeStructuralRandMeasureSingleNode(self):
+		# The divisor n*(n-1) is 0 for a single-node graph (NaN / debug assertion).
+		G = nk.Graph(1)
+		P = nk.Partition(1)
+		P.allToSingletons()
+		NSRM = nk.community.NodeStructuralRandMeasure()
+		self.assertEqual(NSRM.getDissimilarity(G, P, P), 0.0)
+
 	def testModularity(self):
 		PLPLL = nk.community.PLP(self.LL)
 		PLPLL.run()
