@@ -108,6 +108,17 @@ class TestCommunity(unittest.TestCase):
 		self.assertIsInstance(GCT.isProperClustering(self.LL, PLMLLP), bool)
 		self.assertIsInstance(GCT.isSingletonClustering(self.LL, PLPLLP), bool)
 
+	def testGetImbalanceWithoutGraph(self):
+		# The wrapper tested the always-truthy networkit.graph module instead of G, so
+		# the one-arg overload was never used and G=None was passed to the C++ call.
+		G = nk.Graph(3)
+		G.addEdge(0, 1)
+		G.addEdge(1, 2)
+		P = nk.Partition(3)
+		P.allToSingletons()
+		self.assertEqual(nk.community.GraphClusteringTools.getImbalance(P), 1.0)
+		self.assertEqual(nk.community.GraphClusteringTools.getImbalance(P, G), 1.0)
+
 	def testWeightedDegreeWithCluster(self):
 		PLMLL = nk.community.PLM(self.LL)
 		PLMLL.run()
