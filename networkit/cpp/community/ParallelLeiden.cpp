@@ -34,10 +34,10 @@ void ParallelLeiden::run() {
     bool improved;
     do { // Leiden iteration
         INFO(numberOfIterations, "Leiden iteration(s) left");
-        if (numberOfIterations > 0) {  
-            INFO(numberOfIterations, " Leiden iteration(s) left");  
-            --numberOfIterations;  
-        }  
+        if (numberOfIterations > 0) {
+            INFO(numberOfIterations, " Leiden iteration(s) left");
+            --numberOfIterations;
+        }
         const Graph *currentGraph = G;
         Graph coarse;
         Partition refined;
