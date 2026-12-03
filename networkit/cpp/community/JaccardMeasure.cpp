@@ -5,6 +5,8 @@
  *      Author: Christian Staudt
  */
 
+#include <stdexcept>
+
 #include <networkit/community/JaccardMeasure.hpp>
 #include <networkit/community/PartitionIntersection.hpp>
 
@@ -12,6 +14,14 @@ namespace NetworKit {
 
 double JaccardMeasure::getDissimilarity(const Graph &G, const Partition &zeta,
                                         const Partition &eta) {
+    // Partitions that leave nodes unassigned would be indexed with index::none; the
+    // asserts below only fire in debug builds and are out-of-bounds in release builds.
+    G.forNodes([&](node u) {
+        if (!zeta.contains(u) || !eta.contains(u)) {
+            throw std::invalid_argument(
+                "JaccardMeasure: partitions must assign all nodes of the graph");
+        }
+    });
 
     Partition intersection = PartitionIntersection().calculate(zeta, eta);
 
