@@ -17,6 +17,20 @@ double NMIDistance::getDissimilarity(const Graph &G, const Partition &zeta, cons
 
     double n = G.numberOfNodes();
 
+    if (n == 0) { // the only clustering of the empty graph is the empty one; the
+                  // probabilities and entropies below would be 0/0 (NaN)
+        return 0.0;
+    }
+
+    // zeta[u] == none (or eta[u] == none) is caught by asserts only; in NDEBUG
+    // builds it indexes size_zeta/size_eta far out of bounds.
+    G.forNodes([&](node u) {
+        if (!zeta.contains(u) || !eta.contains(u)) {
+            throw std::invalid_argument(
+                "NMIDistance is undefined for partitions that do not assign all nodes.");
+        }
+    });
+
     DEBUG("zeta=", zeta.getVector());
     DEBUG("eta=", eta.getVector());
 
