@@ -1,6 +1,7 @@
 #include <networkit/distance/BFS.hpp>
 #include <networkit/distance/MultiTargetBFS.hpp>
 
+#include <algorithm>
 #include <limits>
 #include <queue>
 #include <unordered_set>
@@ -67,6 +68,11 @@ void MultiTargetBFS::run() {
         targetIdx.emplace(target, distances.size());
         distances.emplace_back(std::numeric_limits<edgeweight>::max());
     }
+
+    // Distance to the closest reachable target (infinity if none is reachable);
+    // getDistance() would otherwise return an uninitialized value.
+    distance = distances.empty() ? std::numeric_limits<edgeweight>::max()
+                                 : *std::min_element(distances.begin(), distances.end());
 
     hasRun = true;
 }

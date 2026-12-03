@@ -9,6 +9,7 @@
 #define NETWORKIT_DISTANCE_STSP_HPP_
 
 #include <algorithm>
+#include <limits>
 #include <unordered_map>
 #include <vector>
 
@@ -91,7 +92,8 @@ public:
 
     /**
      * If the target is a single node: returns the distance from the source node to the target
-     * node.
+     * node. In case of multiple targets: returns the distance to the closest target that is
+     * reachable from the source, or infinity if no target is reachable.
      * @return The distance from source to the target node.
      */
     edgeweight getDistance() const {
@@ -159,7 +161,7 @@ protected:
     const bool storePred;
     std::vector<node> pred, path;
 
-    edgeweight distance;
+    edgeweight distance = std::numeric_limits<edgeweight>::max();
     std::vector<edgeweight> distances;
     std::unordered_map<node, index> targetIdx;
 
