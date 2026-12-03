@@ -823,6 +823,33 @@ TEST_F(IOGTest, testBinaryPartitionWriterAndReader) {
     EXPECT_EQ(Q.upperBound(), P[4] + 1);
 }
 
+TEST_F(IOGTest, testBinaryPartitionWriterAndReaderWidth4WithHoles) {
+    // Width 4 used to truncate index::none (2^64 - 1) to 0xFFFFFFFF, and the reader
+    // turned that into a regular cluster id: the elements became members of cluster
+    // 4294967295 and the upper bound grew to 2^32.
+    Partition P(4);
+    P.setUpperBound(10);
+    P.addToSubset(7, 0);
+    P.addToSubset(7, 2); // elements 1 and 3 stay unassigned
+
+    std::string path = "output/partition_width4.bin";
+
+    BinaryPartitionWriter writer(4);
+    BinaryPartitionReader reader(4);
+
+    writer.write(P, path);
+    Partition Q(reader.read(path));
+
+    EXPECT_EQ(Q.numberOfElements(), 4u);
+    EXPECT_EQ(Q[0], 7u);
+    EXPECT_EQ(Q[1], none);
+    EXPECT_EQ(Q[2], 7u);
+    EXPECT_EQ(Q[3], none);
+    EXPECT_EQ(Q.upperBound(), 8u);
+
+    std::filesystem::remove(path);
+}
+
 TEST_F(IOGTest, testBinaryEdgeListPartitionWriterAndReader) {
     Partition P(5);
     P.setUpperBound((1ull << 32));
