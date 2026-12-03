@@ -33,7 +33,6 @@ void ParallelLeiden::run() {
     double quality = resolutionModularity();
     bool improved;
     do { // Leiden iteration
-        INFO(numberOfIterations, "Leiden iteration(s) left");
         if (numberOfIterations > 0) {
             INFO(numberOfIterations, " Leiden iteration(s) left");
             --numberOfIterations;
