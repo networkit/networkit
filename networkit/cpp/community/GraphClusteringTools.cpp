@@ -1,4 +1,5 @@
 #include <cmath>
+#include <stdexcept>
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/community/GraphClusteringTools.hpp>
 
@@ -15,11 +16,18 @@ float computeMaxClusterSize(const Partition &zeta) {
 
 float getImbalance(const Partition &zeta) {
     // TODO number of nodes and not number of elements
+    if (zeta.numberOfSubsets() == 0) { // computeMaxClusterSize would dereference
+                                       // std::max_element on an empty vector
+        throw std::runtime_error("Partition has no subsets");
+    }
     float avg = std::ceil((float)zeta.numberOfElements() / (float)zeta.numberOfSubsets());
     return computeMaxClusterSize(zeta) / avg;
 }
 
 float getImbalance(const Partition &zeta, const Graph &graph) {
+    if (zeta.numberOfSubsets() == 0) {
+        throw std::runtime_error("Partition has no subsets");
+    }
     float avg = std::ceil((float)graph.numberOfNodes() / (float)zeta.numberOfSubsets());
     return computeMaxClusterSize(zeta) / avg;
 }

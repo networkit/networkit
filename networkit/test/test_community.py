@@ -108,6 +108,12 @@ class TestCommunity(unittest.TestCase):
 		self.assertIsInstance(GCT.isProperClustering(self.LL, PLMLLP), bool)
 		self.assertIsInstance(GCT.isSingletonClustering(self.LL, PLPLLP), bool)
 
+	def testGetImbalanceEmptyPartition(self):
+		# A partition without subsets crashed in std::max_element(end()).
+		G = nk.Graph(4)
+		P = nk.Partition(4)
+		self.assertRaises(RuntimeError, nk.community.GraphClusteringTools.getImbalance, P, G)
+
 	def testWeightedDegreeWithCluster(self):
 		PLMLL = nk.community.PLM(self.LL)
 		PLMLL.run()

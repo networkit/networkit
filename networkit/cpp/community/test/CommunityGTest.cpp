@@ -131,6 +131,15 @@ TEST_F(CommunityGTest, testCommunicationGraph) {
     EXPECT_EQ(cg.totalEdgeWeight(), 5.5);
 }
 
+TEST_F(CommunityGTest, testGetImbalanceEmptyPartition) {
+    // A partition without subsets made getImbalance dereference std::max_element's
+    // end() iterator on an empty vector and crash.
+    Partition zeta(4);
+    Graph G(4);
+    EXPECT_THROW(GraphClusteringTools::getImbalance(zeta), std::runtime_error);
+    EXPECT_THROW(GraphClusteringTools::getImbalance(zeta, G), std::runtime_error);
+}
+
 TEST_F(CommunityGTest, testWeightedDegreeWithCluster) {
     Graph G(4, true);
     G.addEdge(0, 1, 0.5);
