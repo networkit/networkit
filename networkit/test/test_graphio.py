@@ -221,5 +221,23 @@ class TestGraphIO(unittest.TestCase):
             nkmagicbits = f.read(7)
             self.assertEqual(nkmagicbits, b"nkbg004")
 
+    def testEdgeListPartitionReaderDefaultSepChar(self):
+        import os
+        import tempfile
+
+        # The default separator used to be an apostrophe, not a tab, so the default
+        # constructor silently failed to parse tab-separated partition files.
+        fd, path = tempfile.mkstemp(suffix=".dat")
+        os.close(fd)
+        try:
+            with open(path, "w") as f:
+                f.write("1\t2\n2\t3\n")
+            P = nk.graphio.EdgeListPartitionReader().read(path)
+            self.assertEqual(P.numberOfElements(), 2)
+            self.assertEqual(P[0], 2)
+            self.assertEqual(P[1], 3)
+        finally:
+            os.unlink(path)
+
 if __name__ == "__main__":
     unittest.main()
