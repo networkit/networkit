@@ -431,6 +431,47 @@ TEST_F(IOGTest, testEdgeListPartitionReader) {
     EXPECT_EQ(10u, zeta.numberOfElements());
 }
 
+TEST_F(IOGTest, testEdgeListPartitionReaderMalformedInput) {
+    const std::string path = "input/tmp_malformed_community.dat";
+
+    // Blank lines: pre-fix, split[0] was indexed on an empty token vector (UB/crash).
+    {
+        std::ofstream file(path);
+        file << "# comment\n\n1\t2\n2\t3\n";
+        file.close();
+
+        EdgeListPartitionReader reader(1);
+        Partition zeta = reader.read(path);
+        EXPECT_EQ(2u, zeta.numberOfElements());
+        EXPECT_EQ(2u, zeta[0]);
+        EXPECT_EQ(3u, zeta[1]);
+        std::filesystem::remove(path);
+    }
+
+    // Line without the cluster column: pre-fix, split[1] was indexed out of bounds.
+    {
+        std::ofstream file(path);
+        file << "1\t2\n1\n";
+        file.close();
+
+        EdgeListPartitionReader reader(1);
+        EXPECT_THROW(reader.read(path), std::runtime_error);
+        std::filesystem::remove(path);
+    }
+
+    // Node id below firstNode: pre-fix, the unsigned index wrapped around and the
+    // zeta.extend() loop ran (essentially) forever.
+    {
+        std::ofstream file(path);
+        file << "1\t2\n0\t3\n";
+        file.close();
+
+        EdgeListPartitionReader reader(1);
+        EXPECT_THROW(reader.read(path), std::runtime_error);
+        std::filesystem::remove(path);
+    }
+}
+
 TEST_F(IOGTest, testEdgeListCoverReader) {
     EdgeListCoverReader reader(1);
     EdgeListReader gReader('\t', 1);
