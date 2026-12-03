@@ -514,6 +514,17 @@ TEST_F(CommunityGTest, testNodeStructuralRandMeasure) {
     EXPECT_EQ(0.0, r) << "Identical clusterings should compare with a dissimilarity of 0.0";
 }
 
+TEST_F(CommunityGTest, testNodeStructuralRandMeasureSingleNode) {
+    // For n <= 1 the divisor n * (n - 1) is 0: master produced NaN (and fired an
+    // assertion in debug builds).
+    Graph G(1);
+    ClusteringGenerator clusteringGen;
+    Partition one = clusteringGen.makeOneClustering(G);
+
+    NodeStructuralRandMeasure rand;
+    EXPECT_EQ(0.0, rand.getDissimilarity(G, one, one));
+}
+
 TEST_F(CommunityGTest, testGraphStructuralRandMeasure) {
     count n = 100;
     // make complete graph
