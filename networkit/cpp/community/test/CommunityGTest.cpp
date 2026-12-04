@@ -513,8 +513,10 @@ TEST_F(CommunityGTest, testJaccardMeasureUnassignedPartition) {
     partial.addToSubset(0, 2); // node 3 stays unassigned
 
     JaccardMeasure jaccard;
-    EXPECT_THROW(jaccard.getDissimilarity(G, all, partial), std::invalid_argument);
-    EXPECT_THROW(jaccard.getDissimilarity(G, partial, all), std::invalid_argument);
+    const auto throwsUnassigned =
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("assign all nodes"));
+    EXPECT_THAT([&]() -> void { jaccard.getDissimilarity(G, all, partial); }, throwsUnassigned);
+    EXPECT_THAT([&]() -> void { jaccard.getDissimilarity(G, partial, all); }, throwsUnassigned);
 
     partial.setUpperBound(2);
     partial.addToSubset(1, 3);
