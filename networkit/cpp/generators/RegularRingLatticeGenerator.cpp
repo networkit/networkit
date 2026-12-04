@@ -10,8 +10,7 @@
 namespace NetworKit {
 
 RegularRingLatticeGenerator::RegularRingLatticeGenerator(count nNodes, count numberOfNeighbors)
-    : nNodes(nNodes), nNeighbors(std::min(numberOfNeighbors,
-                                          nNodes > 2 ? nNodes / 2 - 1 : 0)) {
+    : nNodes(nNodes), nNeighbors(std::min(numberOfNeighbors, nNodes > 2 ? nNodes / 2 - 1 : 0)) {
     // nNodes / 2 - 1 would underflow for nNodes < 2 and add self-loops for nNodes == 1
 }
 
