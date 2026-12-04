@@ -88,7 +88,10 @@ void Betweenness::run() {
         const double n = static_cast<double>(G.numberOfNodes());
         const double pairs = (n - 2.) * (n - 1.);
         const double edges = n * (n - 1.);
-        G.parallelForNodes([&](node u) { scoreData[u] /= pairs; });
+
+        if (pairs > 0) { // n < 3: no intermediate nodes exist, scores stay zero
+            G.parallelForNodes([&](node u) { scoreData[u] /= pairs; });
+        }
 
         if (computeEdgeCentrality) {
 #pragma omp parallel for

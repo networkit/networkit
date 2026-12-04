@@ -175,6 +175,23 @@ class TestCentrality(unittest.TestCase):
         self.assertAlmostEqual(CLL.centralization(), 1.22, 2)
         self.assertEqual(CLL.maximum(), 28.0)
 
+    def testBetweennessNormalizationSmallN(self):
+        # Normalization divided by (n - 1) * (n - 2), which is 0 for n < 3:
+        # every normalized score was NaN (0/0).
+        s = nk.centrality.Betweenness(nk.Graph(1), True)
+        s.run()
+        self.assertEqual(s.scores(), [0.0])
+
+        p = nk.centrality.Betweenness(nk.Graph(2), True)
+        p.run()
+        self.assertEqual(p.scores(), [0.0, 0.0])
+
+        w = nk.Graph(2, True)
+        w.addEdge(0, 1, 2.0)
+        b = nk.centrality.Betweenness(w, True)
+        b.run()
+        self.assertEqual(b.scores(), [0.0, 0.0])
+
     def testCloseness(self):
         CL = nk.centrality.Closeness(
             self.L, True, nk.centrality.ClosenessVariant.GENERALIZED
