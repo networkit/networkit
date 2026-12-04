@@ -3,6 +3,7 @@ import unittest
 
 import networkit as nk
 from networkit.profiling.profiling import Config, Profile
+from networkit.profiling.stat import Stat
 
 
 class TestProfilingConfig(unittest.TestCase):
@@ -42,6 +43,24 @@ class TestProfileCreate(unittest.TestCase):
 					cfg.setMeasure(measure)
 				profile = Profile.create(G, config=cfg)
 				self.assertEqual(profile.getElapsedTime("Partition.Communities")[3:], (0.0, 0.0))
+
+
+class TestStat(unittest.TestCase):
+	def testRunRejectsEmptySample(self):
+		# Issue #1503: Stat.run used to raise IndexError on an empty sample.
+		for calculatePie in (False, True):
+			with self.subTest(calculatePie=calculatePie):
+				with self.assertRaises(ValueError) as ctx:
+					Stat("measure", ([], [], [], calculatePie)).run()
+				self.assertIn("empty", str(ctx.exception))
+
+	def testRunOnNonEmptySample(self):
+		# Control: a normal sample must still be computed as before.
+		sample = [1.0, 2.0, 3.0]
+		results = Stat("measure", (sample, sorted(sample), [0, 1, 2], False)).run()
+		self.assertEqual(results["Properties"]["Size"], 3)
+		self.assertEqual(results["Location"]["Min"], 1.0)
+		self.assertEqual(results["Location"]["Max"], 3.0)
 
 
 if __name__ == "__main__":
