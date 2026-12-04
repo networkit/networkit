@@ -970,7 +970,7 @@ TEST_F(DistanceGTest, testNeighborhoodFunctionApproximationSingleton) {
     NeighborhoodFunctionApproximation anf(G);
     anf.run();
 
-    EXPECT_TRUE(anf.hasFinished());
+    ASSERT_TRUE(anf.hasFinished());
     // With its own mask initialized, the singleton converges in one round.
     EXPECT_THAT(anf.getNeighborhoodFunction(), testing::SizeIs(1));
 }
