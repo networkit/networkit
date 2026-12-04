@@ -21,6 +21,23 @@ namespace NetworKit {
 
 class DynSSSPGTest : public testing::Test {};
 
+namespace {
+
+void expectBFSAfterInsertion(Graph &G, node u, node v) {
+    DynBFS dbfs(G, 0);
+    dbfs.run();
+    G.addEdge(u, v);
+    dbfs.update(GraphEvent(GraphEvent::EDGE_ADDITION, u, v));
+    BFS bfs(G, 0);
+    bfs.run();
+    G.forNodes([&](node i) -> void {
+        EXPECT_EQ(bfs.distance(i), dbfs.distance(i));
+        EXPECT_EQ(bfs.numberOfPaths(i), dbfs.numberOfPaths(i));
+    });
+}
+
+} // namespace
+
 TEST_F(DynSSSPGTest, testDynDijkstraThrowsForInvalidSource) {
     Graph emptyGraph(0);
     EXPECT_THROW(DynDijkstra(emptyGraph, 0), std::runtime_error);
@@ -81,24 +98,7 @@ TEST_F(DynSSSPGTest, testDynamicBFSInsertionBeyondMaxDistance) {
     G.addEdge(1, 2);
     G.addEdge(2, 3);
 
-    BFS bfs(G, 0);
-    bfs.run();
-    DynBFS dbfs(G, 0);
-    dbfs.run();
-    std::vector<GraphEvent> batch(1);
-    batch[0].type = GraphEvent::EDGE_ADDITION;
-    batch[0].u = 3;
-    batch[0].v = 4;
-    batch[0].w = 1.0;
-    for (GraphEvent edge : batch) {
-        G.addEdge(edge.u, edge.v, edge.w);
-    }
-    dbfs.updateBatch(batch);
-    bfs.run();
-    G.forNodes([&](node i) {
-        EXPECT_EQ(bfs.distance(i), dbfs.distance(i));
-        EXPECT_EQ(bfs.numberOfPaths(i), dbfs.numberOfPaths(i));
-    });
+    expectBFSAfterInsertion(G, 3, 4);
 }
 
 TEST_F(DynSSSPGTest, testDynamicBFSInsertionWithMaxDistanceOne) {
@@ -112,24 +112,7 @@ TEST_F(DynSSSPGTest, testDynamicBFSInsertionWithMaxDistanceOne) {
     G.addEdge(0, 1);
     G.addEdge(2, 3);
 
-    BFS bfs(G, 0);
-    bfs.run();
-    DynBFS dbfs(G, 0);
-    dbfs.run();
-    std::vector<GraphEvent> batch(1);
-    batch[0].type = GraphEvent::EDGE_ADDITION;
-    batch[0].u = 1;
-    batch[0].v = 2;
-    batch[0].w = 1.0;
-    for (GraphEvent edge : batch) {
-        G.addEdge(edge.u, edge.v, edge.w);
-    }
-    dbfs.updateBatch(batch);
-    bfs.run();
-    G.forNodes([&](node i) {
-        EXPECT_EQ(bfs.distance(i), dbfs.distance(i));
-        EXPECT_EQ(bfs.numberOfPaths(i), dbfs.numberOfPaths(i));
-    });
+    expectBFSAfterInsertion(G, 1, 2);
 }
 
 TEST_F(DynSSSPGTest, testDynamicBFSEdgeDeletion) {
