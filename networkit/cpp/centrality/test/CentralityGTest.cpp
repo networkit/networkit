@@ -2287,6 +2287,27 @@ TEST_F(CentralityGTest, testApproxElectricalCloseness) {
     }
 }
 
+TEST_F(CentralityGTest, testApproxElectricalClosenessInvalidParameters) {
+    // epsilon == 0 (or kappa == 1) divides by zero in computeNumberOfUSTs() and an infinite
+    // number of USTs turns run() into an endless loop.
+    Graph G(5);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 4);
+
+    EXPECT_THROW(ApproxElectricalCloseness(G, 0.0), std::invalid_argument);
+    EXPECT_THROW(ApproxElectricalCloseness(G, -0.1), std::invalid_argument);
+    EXPECT_THROW(ApproxElectricalCloseness(G, 0.1, 0.0), std::invalid_argument);
+    EXPECT_THROW(ApproxElectricalCloseness(G, 0.1, 1.0), std::invalid_argument);
+    EXPECT_THROW(ApproxElectricalCloseness(G, 0.1, 1.5), std::invalid_argument);
+
+    // a valid configuration must still work
+    ApproxElectricalCloseness apx(G, 0.5, 0.5);
+    apx.run();
+    EXPECT_EQ(apx.getDiagonal().size(), G.numberOfNodes());
+}
+
 TEST_F(CentralityGTest, testGroupClosenessDirected) {
     // directed graphs are not supported
     Graph G(10, false, true);
