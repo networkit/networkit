@@ -129,25 +129,32 @@ TEST_F(CentralityGTest, testBetweennessEmptyAndDeletedSourceGraphs) {
     Graph empty(0);
     Betweenness bcEmpty(empty);
     bcEmpty.run();
-    EXPECT_EQ(bcEmpty.scores().size(), 0);
+    EXPECT_THAT(bcEmpty.scores(), testing::IsEmpty());
 
     ApproxBetweenness abcEmpty(empty, 0.1);
     abcEmpty.run();
-    EXPECT_EQ(abcEmpty.scores().size(), 0);
+    EXPECT_THAT(abcEmpty.scores(), testing::IsEmpty());
 
-    Graph G(5);
-    G.removeNode(0);
-    G.addEdge(1, 2);
-    G.addEdge(2, 3);
+    // Path 1-2-3-4 without node 0; its diameter of 3 makes ApproxBetweenness sample paths.
+    Graph unweighted(5);
+    unweighted.removeNode(0);
+    unweighted.addEdge(1, 2);
+    unweighted.addEdge(2, 3);
+    unweighted.addEdge(3, 4);
+    const Graph weighted(unweighted, true, false); // Dijkstra instead of BFS
 
-    Betweenness bc(G);
-    bc.run();
-    G.forNodes([&](node u) { EXPECT_TRUE(std::isfinite(bc.scores()[u])); });
-    EXPECT_GT(bc.scores()[2], 0.0);
+    const auto expectScores = [](const Graph &G) -> void {
+        Betweenness bc(G);
+        bc.run();
+        EXPECT_THAT(bc.scores(), testing::ElementsAre(0.0, 0.0, 2.0, 2.0, 0.0));
 
-    ApproxBetweenness abc(G, 0.1);
-    abc.run();
-    G.forNodes([&](node u) { EXPECT_TRUE(std::isfinite(abc.scores()[u])); });
+        ApproxBetweenness abc(G, 0.1);
+        abc.run();
+        EXPECT_THAT(abc.scores(),
+                    testing::ElementsAre(0.0, 0.0, testing::Ge(0.0), testing::Ge(0.0), 0.0));
+    };
+    expectScores(unweighted);
+    expectScores(weighted);
 }
 
 TEST_F(CentralityGTest, testBetweenness2Centrality) {

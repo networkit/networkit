@@ -44,10 +44,11 @@ void Betweenness::run() {
 #pragma omp parallel
     {
         omp_index i = omp_get_thread_num();
-        if (G.isWeighted())
+        if (G.isWeighted()) {
             sssps[i] = std::unique_ptr<SSSP>(new Dijkstra(G, initialSource, true, true));
-        else
+        } else {
             sssps[i] = std::unique_ptr<SSSP>(new BFS(G, initialSource, true, true));
+        }
     }
 
     auto computeDependencies = [&](node s) -> void {

@@ -52,8 +52,8 @@ void ApproxBetweenness::run() {
     const node initialSource = *G.nodeRange().begin();
 #pragma omp parallel
     {
-        auto ssspPtr =
-            G.isWeighted() ? std::unique_ptr<SSSP>(new Dijkstra(G, initialSource, true, false))
+        auto ssspPtr = G.isWeighted()
+                           ? std::unique_ptr<SSSP>(new Dijkstra(G, initialSource, true, false))
                            : std::unique_ptr<SSSP>(new BFS(G, initialSource, true, false));
 
 #pragma omp for

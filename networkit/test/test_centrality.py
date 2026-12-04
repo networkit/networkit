@@ -181,18 +181,19 @@ class TestCentrality(unittest.TestCase):
         # inside an OpenMP region.
         bc = nk.centrality.Betweenness(nk.Graph(0))
         bc.run()
-        self.assertEqual(len(bc.scores()), 0)
+        self.assertEqual(bc.scores(), [])
         abc = nk.centrality.ApproxBetweenness(nk.Graph(0), epsilon=0.1)
         abc.run()
-        self.assertEqual(len(abc.scores()), 0)
+        self.assertEqual(abc.scores(), [])
 
         G = nk.Graph(5)
         G.removeNode(0)
         G.addEdge(1, 2)
         G.addEdge(2, 3)
+        G.addEdge(3, 4)  # diameter 3, so ApproxBetweenness samples paths
         bc = nk.centrality.Betweenness(G)
         bc.run()
-        self.assertTrue(all(math.isfinite(s) for s in bc.scores()))
+        self.assertEqual(bc.scores(), [0.0, 0.0, 2.0, 2.0, 0.0])
         abc = nk.centrality.ApproxBetweenness(G, epsilon=0.1)
         abc.run()
         self.assertTrue(all(math.isfinite(s) for s in abc.scores()))
