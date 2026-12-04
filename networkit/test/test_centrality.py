@@ -175,6 +175,29 @@ class TestCentrality(unittest.TestCase):
         self.assertAlmostEqual(CLL.centralization(), 1.22, 2)
         self.assertEqual(CLL.maximum(), 28.0)
 
+    def testBetweennessDegenerateGraphs(self):
+        # An empty graph or a graph whose node 0 is deleted used to abort the
+        # interpreter: the placeholder SSSP source 0 is validated and throws
+        # inside an OpenMP region.
+        bc = nk.centrality.Betweenness(nk.Graph(0))
+        bc.run()
+        self.assertEqual(bc.scores(), [])
+        abc = nk.centrality.ApproxBetweenness(nk.Graph(0), epsilon=0.1)
+        abc.run()
+        self.assertEqual(abc.scores(), [])
+
+        G = nk.Graph(5)
+        G.removeNode(0)
+        G.addEdge(1, 2)
+        G.addEdge(2, 3)
+        G.addEdge(3, 4)  # diameter 3, so ApproxBetweenness samples paths
+        bc = nk.centrality.Betweenness(G)
+        bc.run()
+        self.assertEqual(bc.scores(), [0.0, 0.0, 2.0, 2.0, 0.0])
+        abc = nk.centrality.ApproxBetweenness(G, epsilon=0.1)
+        abc.run()
+        self.assertTrue(all(math.isfinite(s) for s in abc.scores()))
+
     def testCloseness(self):
         CL = nk.centrality.Closeness(
             self.L, True, nk.centrality.ClosenessVariant.GENERALIZED
