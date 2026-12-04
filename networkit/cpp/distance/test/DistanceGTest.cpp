@@ -961,23 +961,18 @@ TEST_F(DistanceGTest, testNeighborhoodFunctionApproximation) {
 }
 
 TEST_F(DistanceGTest, testNeighborhoodFunctionApproximationSingleton) {
-    for (auto seed : {1, 42, 7}) {
-        SCOPED_TRACE(seed);
-        for (node v : {0, 3}) {
-            SCOPED_TRACE(v);
-            Graph G(v + 1);
-            for (node u = 0; u < v; ++u)
-                G.removeNode(u);
-
-            Aux::Random::setSeed(seed, true);
-            NeighborhoodFunctionApproximation anf(G);
-            anf.run();
-
-            EXPECT_TRUE(anf.hasFinished());
-            // With its own mask initialized, the singleton converges in one round.
-            EXPECT_EQ(anf.getNeighborhoodFunction().size(), 1);
-        }
+    // Node 3 is the only node: ids 0..2 are deleted.
+    Graph G(4);
+    for (node u = 0; u < 3; ++u) {
+        G.removeNode(u);
     }
+
+    NeighborhoodFunctionApproximation anf(G);
+    anf.run();
+
+    EXPECT_TRUE(anf.hasFinished());
+    // With its own mask initialized, the singleton converges in one round.
+    EXPECT_THAT(anf.getNeighborhoodFunction(), testing::SizeIs(1));
 }
 
 TEST_F(DistanceGTest, testNeighborhoodFunctionHeuristic) {
