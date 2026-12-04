@@ -1,30 +1,88 @@
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <condition_variable>
+#include <limits>
 #include <omp.h>
 #include <queue>
-#include <thread>
+#include <shared_mutex>
+#include <stdexcept>
 #include <tlx/unused.hpp>
+#include <networkit/auxiliary/Random.hpp>
 #include <networkit/auxiliary/Timer.hpp>
 #include <networkit/coarsening/ParallelPartitionCoarsening.hpp>
 #include <networkit/community/ParallelLeiden.hpp>
 
 namespace NetworKit {
+namespace {
+
+Partition singletons(const Graph &graph) {
+    Partition partition(graph.upperNodeIdBound());
+    graph.forNodes([&](node u) { partition[u] = u; });
+    partition.setUpperBound(graph.upperNodeIdBound());
+    return partition;
+}
+
+double checkedTotalWeight(const Graph &graph) {
+    if (!graph.isWeighted())
+        return static_cast<double>(graph.numberOfEdges());
+    double total = 0;
+    graph.forEdges([&](node, node, edgeweight weight) {
+        if (!std::isfinite(weight) || weight < 0)
+            throw std::invalid_argument("Leiden requires finite nonnegative weights");
+        total += weight;
+    });
+    if (!std::isfinite(total))
+        throw std::invalid_argument("Leiden requires a finite total edge weight");
+    return total;
+}
+
+template <typename T>
+std::atomic_ref<T> atomicReference(T &value) {
+    static_assert(alignof(T) >= std::atomic_ref<T>::required_alignment);
+    return std::atomic_ref<T>(value);
+}
+
+// Keep references local to each operation so quiescent vector resizing remains valid.
+template <typename T>
+T atomicRead(T &value) {
+    return atomicReference(value).load(std::memory_order_relaxed);
+}
+
+template <typename T>
+void atomicWrite(T &value, T desired) {
+    atomicReference(value).store(desired, std::memory_order_relaxed);
+}
+
+void atomicAdd(double &value, double increment) {
+    atomicReference(value).fetch_add(increment, std::memory_order_relaxed);
+}
+
+} // namespace
+
 ParallelLeiden::ParallelLeiden(const Graph &graph, int iterations, bool randomize, double gamma)
-    : CommunityDetectionAlgorithm(graph), gamma(gamma), numberOfIterations(iterations),
-      random(randomize) {
-    this->result = Partition(graph.numberOfNodes());
-    this->result.allToSingletons();
+    : CommunityDetectionAlgorithm(graph, singletons(graph)), gamma(gamma),
+      numberOfIterations(iterations), random(randomize) {
+    if (!std::isfinite(gamma) || gamma < 0)
+        throw std::invalid_argument("Leiden requires finite nonnegative gamma");
+    totalEdgeWeight = checkedTotalWeight(graph);
 }
 
 void ParallelLeiden::run() {
     if (VECTOR_OVERSIZE < 1) {
         throw std::invalid_argument("VECTOR_OVERSIZE cant be smaller than 1");
     }
+    if (totalEdgeWeight == 0) {
+        result = singletons(*G);
+        hasRun = true;
+        return;
+    }
     auto totalTime = Aux::Timer();
     totalTime.start();
     do { // Leiden iteration
         INFO(numberOfIterations, "Leiden iteration(s) left");
-        numberOfIterations--;
+        if (numberOfIterations > 0)
+            --numberOfIterations;
         changed = false;
         const Graph *currentGraph = G;
         Graph coarse;
@@ -39,6 +97,9 @@ void ParallelLeiden::run() {
             }
             handler.assureRunning();
             refined = parallelRefine(*currentGraph);
+            // Aggregation must contract; otherwise retain the locally moved partition.
+            if (refined.numberOfSubsets() == currentGraph->numberOfNodes())
+                break;
             handler.assureRunning();
             ParallelPartitionCoarsening ppc(*currentGraph, refined); // Aggregate graph
             ppc.run();
@@ -46,14 +107,15 @@ void ParallelLeiden::run() {
             auto map = std::move(ppc.getFineToCoarseNodeMapping());
             // Maintain Partition, add every coarse Node to the community its fine Nodes were in
             //  unlike in louvain, 2 coarse Nodes can belong to the same community
-            Partition p(temp.numberOfNodes());
+            Partition p(temp.upperNodeIdBound());
             p.setUpperBound(result.upperBound());
-            currentGraph->parallelForNodes([&](node u) { p[map[u]] = result[u]; });
+            currentGraph->forNodes([&](node u) { p[map[u]] = result[u]; });
 
             mappings.emplace_back(std::move(map));
             result = std::move(p);
             std::swap(temp, coarse);
             currentGraph = &coarse;
+            calculateVolumes(*currentGraph);
         } while (true);
         flattenPartition();
         INFO("Leiden iteration done, took ", totalTime.elapsedTag(), "so far");
@@ -64,34 +126,31 @@ void ParallelLeiden::run() {
 void ParallelLeiden::calculateVolumes(const Graph &graph) {
     auto timer = Aux::Timer();
     timer.start();
-    // thread safe reduction. Avoid atomic calculation of total graph volume for unweighted graphs.
-    // Vol(G) is then 2*|E|
-    communityVolumes.clear();
-    communityVolumes.resize(result.upperBound() + VECTOR_OVERSIZE);
-    inverseGraphVolume = 0.0; // Reset to 0 before accumulation
-    if (graph.isWeighted()) {
-        std::vector<double> threadVolumes(omp_get_max_threads());
-        graph.parallelForNodes([&](node a) {
-            {
-                edgeweight ew = graph.weightedDegree(a, true);
-#pragma omp atomic
-                communityVolumes[result[a]] += ew;
-                threadVolumes[omp_get_thread_num()] += ew;
-            }
+    const bool directed = graph.isDirected();
+    communityVolumes.assign(result.upperBound() + VECTOR_OVERSIZE, 0);
+    communityInVolumes.assign(directed ? communityVolumes.size() : 0, 0);
+    nodeVolumes.assign(graph.upperNodeIdBound(), 0);
+    nodeInVolumes.assign(directed ? graph.upperNodeIdBound() : 0, 0);
+    if (totalEdgeWeight == 0)
+        return;
+    graph.parallelForNodes([&](node u) {
+        double volume = 0;
+        graph.forNeighborsOf(u, [&](node v, edgeweight weight) {
+            const double mass = normalizedWeight(weight);
+            volume += mass;
+            if (!directed && u == v)
+                volume += mass; // Undirected loops contribute twice to the degree.
         });
-        for (const auto vol : threadVolumes) {
-            inverseGraphVolume += vol;
+        nodeVolumes[u] = volume;
+        atomicAdd(communityVolumes[result[u]], volume);
+        if (directed) {
+            double inVolume = 0;
+            graph.forInNeighborsOf(
+                u, [&](node, edgeweight weight) { inVolume += normalizedWeight(weight); });
+            nodeInVolumes[u] = inVolume;
+            atomicAdd(communityInVolumes[result[u]], inVolume);
         }
-        inverseGraphVolume = 1 / inverseGraphVolume;
-    } else {
-        inverseGraphVolume = 1.0 / (2 * graph.numberOfEdges());
-        graph.parallelForNodes([&](node a) {
-            {
-#pragma omp atomic
-                communityVolumes[result[a]] += graph.weightedDegree(a, true);
-            }
-        });
-    }
+    });
     TRACE("Calculating Volumes took " + timer.elapsedTag());
 }
 
@@ -99,32 +158,32 @@ void ParallelLeiden::flattenPartition() {
     auto timer = Aux::Timer();
     timer.start();
     if (mappings.empty()) {
+        result.compact(true);
         return;
     }
-    // Create a new partition with size |V(G)| (the fine/bigger Graph)
-    Partition flattenedPartition(G->numberOfNodes());
+    Partition flattenedPartition(G->upperNodeIdBound());
     flattenedPartition.setUpperBound(result.upperBound());
-    int i = mappings.size() - 1;
-    std::vector<node> &lower = mappings[i--];
-    while (i >= 0) {
-        // iteratively "resolve" (i.e compose) mappings. Let "lower" be a mapping thats
-        // below "higher" in the hierarchy (i.e. of a later aggregation)
-        // If higher[index] = z and lower[z] = x then set higher[index] = x
-        std::vector<node> &upper = mappings[i--];
+    std::vector<node> lower = std::move(mappings.back());
+    for (size_t i = mappings.size() - 1; i > 0; --i) {
+        auto &upper = mappings[i - 1];
         for (auto &idx : upper) {
-            idx = lower[idx];
+            if (idx != none)
+                idx = lower[idx];
         }
-        lower = upper;
+        lower = std::move(upper);
     }
-    G->parallelForNodes([&](node a) { flattenedPartition[a] = lower[a]; });
+    G->parallelForNodes([&](node u) { flattenedPartition[u] = result[lower[u]]; });
     flattenedPartition.compact(true);
-    result = flattenedPartition;
+    result = std::move(flattenedPartition);
     mappings.clear();
     TRACE("Flattening partition took " + timer.elapsedTag());
 }
 
 void ParallelLeiden::parallelMove(const Graph &graph) {
     DEBUG("Local Moving : ", graph.numberOfNodes(), " Nodes ");
+    if (totalEdgeWeight == 0)
+        return;
+    const bool directed = graph.isDirected();
     std::vector<count> moved(omp_get_max_threads(), 0);
     std::vector<count> totalNodesPerThread(omp_get_max_threads(), 0);
     std::atomic_int singleton(0);
@@ -136,14 +195,13 @@ void ParallelLeiden::parallelMove(const Graph &graph) {
     std::mutex qlock;                      // queue lock
     std::condition_variable workAvailable; // waiting/notifying for new Nodes
 
-    std::atomic_bool resize(false);
-    std::atomic_int waitingForResize(0);
+    // Keep vector storage stable while node operations access its elements atomically.
+    std::shared_mutex communityVolumesMutex;
     std::atomic_int waitingForNodes(0);
 
     std::vector<int> order;
     int tshare;
     int tcount;
-    uint64_t vectorSize = communityVolumes.capacity();
     std::atomic_int upperBound(result.upperBound());
 #pragma omp parallel
     {
@@ -164,7 +222,7 @@ void ParallelLeiden::parallelMove(const Graph &graph) {
         std::vector<node> newNodes;
         newNodes.reserve(WORKING_SIZE);
         // cutWeight[Community] returns cut of Node to Community
-        std::vector<double> cutWeights(communityVolumes.capacity());
+        std::vector<double> cutWeights;
         std::vector<index> pointers;
         int start = tshare * order[omp_get_thread_num()];
         int end = (1 + order[omp_get_thread_num()]) * tshare;
@@ -180,59 +238,52 @@ void ParallelLeiden::parallelMove(const Graph &graph) {
 #pragma omp barrier
         do {
             handler.assureRunning();
+            std::shared_lock<std::shared_mutex> volumeLock(communityVolumesMutex);
             for (node u : currentNodes) {
-                // If a vector resize is needed, yield until done (This will probably never happen)
-                // The causing thread will do so once waitingForResize == tcount (Amount of threads)
-                if (resize) {
-                    waitingForResize++;
-                    while (resize) {
-                        std::this_thread::yield();
-                    }
-                    waitingForResize--;
-                }
-                cutWeights.resize(vectorSize);
+                cutWeights.resize(communityVolumes.size());
                 assert(inQueue[u]);
-                index currentCommunity = result[u];
-                double maxDelta = std::numeric_limits<double>::lowest();
+                index currentCommunity = atomicRead(result[u]);
+                long double maxDelta = std::numeric_limits<long double>::lowest();
                 index bestCommunity = none;
-                double degree = 0;
+                const double degree = nodeVolumes[u];
+                const double inDegree = directed ? nodeInVolumes[u] : 0;
                 for (auto z : pointers) {
                     // Reset the clearlist : Set all cutweights to 0 and clear the pointer vector
                     cutWeights[z] = 0;
                 }
                 pointers.clear();
 
-                graph.forNeighborsOf(u, [&](node neighbor, edgeweight ew) {
-                    index neighborCommunity = result[neighbor];
+                auto addCut = [&](node neighbor, edgeweight ew) {
+                    if (u == neighbor || ew == 0)
+                        return;
+                    index neighborCommunity = atomicRead(result[neighbor]);
                     if (cutWeights[neighborCommunity] == 0) {
                         pointers.push_back(neighborCommunity);
                     }
-                    if (u == neighbor) {
-                        degree += ew;
-                    } else {
-                        cutWeights[neighborCommunity] += ew;
-                    }
-                    degree += ew; // keep track of the nodes degree. Loops count twice
-                });
-
-                if (pointers.empty())
-                    continue;
+                    cutWeights[neighborCommunity] += normalizedWeight(ew);
+                };
+                graph.forNeighborsOf(u, addCut);
+                if (directed)
+                    graph.forInNeighborsOf(u, addCut);
 
                 // Determine Modularity delta for all neighbor communities
                 for (auto community : pointers) {
                     // "Moving" a node to its current community is pointless
                     if (community != currentCommunity) {
-                        double delta;
-                        delta = modularityDelta(cutWeights[community], degree,
-                                                communityVolumes[community]);
+                        const long double delta = modularityDelta(
+                            cutWeights[community], degree, inDegree,
+                            atomicRead(communityVolumes[community]),
+                            directed ? atomicRead(communityInVolumes[community]) : 0);
                         if (delta > maxDelta) {
                             maxDelta = delta;
                             bestCommunity = community;
                         }
                     }
                 }
-                double modThreshold = modularityThreshold(
-                    cutWeights[currentCommunity], communityVolumes[currentCommunity], degree);
+                const long double modThreshold = modularityThreshold(
+                    cutWeights[currentCommunity], degree, inDegree,
+                    atomicRead(communityVolumes[currentCommunity]),
+                    directed ? atomicRead(communityInVolumes[currentCommunity]) : 0);
 
                 if (0 > modThreshold || maxDelta > modThreshold) {
                     moved[omp_get_thread_num()]++;
@@ -240,43 +291,38 @@ void ParallelLeiden::parallelMove(const Graph &graph) {
                         singleton++;
                         bestCommunity = upperBound++;
                         if (bestCommunity >= communityVolumes.size()) {
-                            // Wait until all other threads yielded, then increase vector size
-                            // Chances are this will never happen. Ever. Seriously...
-                            bool expected = false;
-                            if (resize.compare_exchange_strong(expected, true)) {
-                                vectorSize += VECTOR_OVERSIZE;
-                                // this vector is thread-local so resizing is fine whenever.
-                                cutWeights.resize(vectorSize);
-                                while (waitingForResize < tcount - 1) {
-                                    std::this_thread::yield();
+                            volumeLock.unlock();
+                            {
+                                std::unique_lock<std::shared_mutex> resizeLock(
+                                    communityVolumesMutex);
+                                // Another thread may already have grown both vectors.
+                                if (bestCommunity >= communityVolumes.size()) {
+                                    const size_t newSize =
+                                        std::max<size_t>(communityVolumes.size() + VECTOR_OVERSIZE,
+                                                         upperBound.load());
+                                    communityVolumes.resize(newSize);
+                                    if (directed)
+                                        communityInVolumes.resize(newSize);
                                 }
-                                // all other threads are yielding, so resize is fine
-                                communityVolumes.resize(vectorSize);
-                                expected = true;
-                                resize.compare_exchange_strong(expected, false);
-                            } else {
-                                waitingForResize++;
-                                while (resize) {
-                                    std::this_thread::yield();
-                                }
-                                cutWeights.resize(vectorSize);
-                                waitingForResize--;
                             }
+                            volumeLock.lock();
+                            cutWeights.resize(communityVolumes.size());
                         }
                     }
-                    result[u] = bestCommunity;
-#pragma omp atomic
-                    communityVolumes[bestCommunity] += degree;
-#pragma omp atomic
-                    communityVolumes[currentCommunity] -= degree;
-                    changed = true;
+                    atomicWrite(result[u], bestCommunity);
+                    atomicAdd(communityVolumes[bestCommunity], degree);
+                    atomicAdd(communityVolumes[currentCommunity], -degree);
+                    if (directed) {
+                        atomicAdd(communityInVolumes[bestCommunity], inDegree);
+                        atomicAdd(communityInVolumes[currentCommunity], -inDegree);
+                    }
                     bool expected = true;
                     inQueue[u].compare_exchange_strong(expected, false);
                     assert(expected);
-                    graph.forNeighborsOf(u, [&](node neighbor) {
+                    auto invalidate = [&](node neighbor) {
                         // Only add the node to the queue if it's not already
                         // in it, and it's not the Node we're currently moving
-                        if (result[neighbor] != bestCommunity && neighbor != u) {
+                        if (atomicRead(result[neighbor]) != bestCommunity && neighbor != u) {
                             expected = false;
                             if (inQueue[neighbor].compare_exchange_strong(expected, true)) {
                                 newNodes.push_back(neighbor);
@@ -293,9 +339,17 @@ void ParallelLeiden::parallelMove(const Graph &graph) {
                                 assert(!expected);
                             }
                         }
-                    });
+                    };
+                    graph.forNeighborsOf(u, invalidate);
+                    if (directed)
+                        graph.forInNeighborsOf(u, invalidate);
+                } else {
+                    // A later neighbor move must be able to reactivate an unchanged node too.
+                    inQueue[u].store(false);
                 }
             }
+
+            volumeLock.unlock();
 
             // queue check/wait
             // 3 cases : newnodes not empty -> continue, newnodes empty & queue not empty ->  pop
@@ -315,7 +369,6 @@ void ParallelLeiden::parallelMove(const Graph &graph) {
             } else { // queue empty && newNodes empty
                 waitingForNodes++;
                 if (waitingForNodes < tcount) { // Not all nodes are done yet, wait for new work
-                    waitingForResize++;
                     while (queue.empty() && waitingForNodes < tcount) {
                         workAvailable.wait(uniqueLock);
                     }
@@ -324,7 +377,6 @@ void ParallelLeiden::parallelMove(const Graph &graph) {
                         std::swap(currentNodes, queue.front());
                         queue.pop();
                         waitingForNodes--;
-                        waitingForResize--;
                         continue;
                     }
                 }
@@ -338,6 +390,7 @@ void ParallelLeiden::parallelMove(const Graph &graph) {
               moved[omp_get_thread_num()]);
     }
     result.setUpperBound(upperBound);
+    changed = changed || std::any_of(moved.begin(), moved.end(), [](count n) { return n != 0; });
     assert(queue.empty());
     assert(waitingForNodes == tcount);
     if (Aux::Log::isLogLevelEnabled(Aux::Log::LogLevel::DEBUG)) {
@@ -352,194 +405,172 @@ void ParallelLeiden::parallelMove(const Graph &graph) {
 }
 
 Partition ParallelLeiden::parallelRefine(const Graph &graph) {
-    Partition refined(graph.numberOfNodes());
-    refined.allToSingletons();
+    Partition refined = singletons(graph);
+    if (totalEdgeWeight == 0)
+        return refined;
+    const bool directed = graph.isDirected();
     DEBUG("Starting refinement with ", result.numberOfSubsets(), " partitions");
-    std::vector<uint_fast8_t> singleton(refined.upperBound(), true);
+    std::vector<std::atomic_bool> singleton(refined.upperBound());
     std::vector<double> cutCtoSminusC(refined.upperBound());
-    std::vector<double> refinedVolumes(refined.upperBound()); // Community Volumes P_refined
+    std::vector<double> refinedVolumes = nodeVolumes;
+    std::vector<double> refinedInVolumes = nodeInVolumes;
     std::vector<std::mutex> locks(refined.upperBound());
     std::vector<node> nodes(graph.upperNodeIdBound(), none);
 #pragma omp parallel
     {
         std::vector<index> neighComms;
-        // Keeps track of relevant Neighbor communities. Needed to reset the clearlist fast
-        std::vector<double> cutWeights(refined.upperBound()); // cut from Node to Communities
+        // Keep a clearlist of neighboring refined communities.
+        std::vector<double> cutWeights(refined.upperBound());
+        std::vector<node> criticalNodes;
         auto &mt = Aux::Random::getURNG();
 #pragma omp for
         for (omp_index u = 0; u < static_cast<omp_index>(graph.upperNodeIdBound()); u++) {
             if (graph.hasNode(u)) {
                 nodes[u] = u;
-                graph.forNeighborsOf(u, [&](node neighbor, edgeweight ew) {
-                    if (u != neighbor) {
-                        if (result[neighbor] == result[u]) {
-                            // Cut to communities in the refined partition that
-                            // are in the same community in the original partition
-                            cutCtoSminusC[u] += ew;
-                        }
-                    } else {
-                        refinedVolumes[u] += ew;
-                    }
-                    refinedVolumes[u] += ew;
-                });
+                singleton[u].store(true);
+                auto addBoundary = [&](node neighbor, edgeweight weight) {
+                    if (u != neighbor && result[neighbor] == result[u])
+                        cutCtoSminusC[u] += normalizedWeight(weight);
+                };
+                graph.forNeighborsOf(u, addBoundary);
+                if (directed)
+                    graph.forInNeighborsOf(u, addBoundary);
             }
         }
         if (random) {
-            int share = graph.upperNodeIdBound() / omp_get_num_threads();
-            int start = omp_get_thread_num() * share;
-            int end = (omp_get_thread_num() + 1) * share - 1;
-            if (omp_get_thread_num() == omp_get_num_threads() - 1)
-                end = nodes.size() - 1;
-            if (start != end && end > start)
-                std::shuffle(nodes.begin() + start, nodes.begin() + end, mt);
+            const size_t share = nodes.size() / omp_get_num_threads();
+            const size_t start = omp_get_thread_num() * share;
+            const size_t end =
+                omp_get_thread_num() == omp_get_num_threads() - 1 ? nodes.size() : start + share;
+            std::shuffle(nodes.begin() + start, nodes.begin() + end, mt);
 #pragma omp barrier
         }
         handler.assureRunning();
 #pragma omp for schedule(dynamic, WORKING_SIZE)
         for (omp_index i = 0; i < static_cast<omp_index>(nodes.size()); i++) {
-            node u = nodes[i];
-            if (u == none || !singleton[u]) { // only consider singletons
+            const node u = nodes[i];
+            if (u == none || !singleton[u].load())
                 continue;
+            const index S = result[u]; // The parent partition remains fixed during refinement.
+            const double degree = nodeVolumes[u];
+            const double inDegree = directed ? nodeInVolumes[u] : 0;
+            const double parentVolume = communityVolumes[S];
+            const double parentInVolume = directed ? communityInVolumes[S] : 0;
+            if (modularityThreshold(atomicRead(cutCtoSminusC[u]), degree, inDegree, parentVolume,
+                                    parentInVolume)
+                < 0) // R-set condition
+                continue;
+            for (auto C : neighComms) {
+                if (C != none)
+                    cutWeights[C] = 0;
             }
-            index S = result[u];                // Node's community ID in the original partition (S)
-            for (auto neighComm : neighComms) { // Reset the clearlist : Set all cutweights to 0
-                if (neighComm != none)
-                    cutWeights[neighComm] = 0;
-            }
-
             neighComms.clear();
-
-            std::vector<node> criticalNodes;
-            // Nodes whose community ID equals their Node ID. These may be singletons that can
-            // affect the cut which we need to update later
-            double degree = 0;
-
-            graph.forNeighborsOf(u, [&](node neighbor, edgeweight ew) { // Calculate degree and cut
-                degree += ew;
-                if (neighbor != u) {
-                    if (S == result[neighbor]) {
-                        index z = refined[neighbor];
-                        if (z == neighbor) {
-                            criticalNodes.push_back(neighbor);
-                        }
-                        // We don't need to remember the weight of that edge since it's
-                        // already saved in cutWeights
-                        if (cutWeights[z] == 0)
-                            neighComms.push_back(z); // Keep track of neighbor communities
-                        cutWeights[z] += ew;
-                    }
-                } else {
-                    degree += ew;
-                }
-            });
-            if (cutCtoSminusC[u] < this->gamma * degree * (communityVolumes[S] - degree)
-                                       * inverseGraphVolume) { // R-Set Condition
-                continue;
-            }
-
-            if (cutWeights[u] != 0) { // Node has been moved -> not a singleton anymore. Stop.
-                continue;
-            }
-
-            double delta;
-            index bestC = none;
-            double bestDelta = std::numeric_limits<double>::lowest();
-            int idx;
-            // Determine Community that yields highest modularity delta
-            auto bestCommunity = [&] {
-                for (unsigned int j = 0; j < neighComms.size(); j++) {
-                    index C = neighComms[j];
-                    if (C == none) {
-                        continue;
-                    }
-                    delta = modularityDelta(cutWeights[C], degree, refinedVolumes[C]);
-
-                    if (delta < 0) { // modThreshold is 0, since cutw(v,C-) = 0 and volw(C-) = 0
-                        continue;
-                    }
-
-                    auto volC = refinedVolumes[C];
-                    if (delta > bestDelta
-                        && cutCtoSminusC[C] >= this->gamma * volC * (communityVolumes[S] - volC)
-                                                   * inverseGraphVolume) { // T-Set Condition
-                        bestDelta = delta;
-                        bestC = C;
-                        idx = j;
-                    }
-                }
+            criticalNodes.clear();
+            auto addCut = [&](node neighbor, edgeweight weight) {
+                if (neighbor == u || result[neighbor] != S || weight == 0)
+                    return;
+                const index C = atomicRead(refined[neighbor]);
+                if (C == neighbor)
+                    criticalNodes.push_back(neighbor);
+                if (cutWeights[C] == 0)
+                    neighComms.push_back(C);
+                cutWeights[C] += normalizedWeight(weight);
             };
-            // To update cut values in case neighbors of this node have moved in the meantime
+            graph.forNeighborsOf(u, addCut);
+            if (directed)
+                graph.forInNeighborsOf(u, addCut);
+
+            // Only singleton host nodes can change their refined community. Transfer
+            // their incident cuts if they moved after this node scanned its neighbors.
             auto updateCut = [&] {
                 for (node &neighbor : criticalNodes) {
-                    if (neighbor != none) {
-                        index neighborCommunity = refined[neighbor];
-                        if (neighborCommunity != neighbor) {
-                            if (cutWeights[neighborCommunity] == 0) {
-                                // remember to clear the vector, this community was not saved
-                                // initially since the neighbor moved to it later
-                                neighComms.push_back(neighborCommunity);
-                            }
-                            // cutWeights[Neighbor] is the weight of the edge between Node and
-                            // Neighbor, since Neighbor was a singleton
-                            cutWeights[neighborCommunity] += cutWeights[neighbor];
-                            // Clear cutWeights entry beforehand, so we can "erase" bestC
-                            // from the pointers vector by replacing it with "none"
-                            cutWeights[neighbor] = 0;
-                            neighbor = none;
-                        }
+                    if (neighbor == none)
+                        continue;
+                    const index C = atomicRead(refined[neighbor]);
+                    if (C != neighbor) {
+                        if (cutWeights[C] == 0)
+                            neighComms.push_back(C);
+                        cutWeights[C] += cutWeights[neighbor];
+                        cutWeights[neighbor] = 0;
+                        neighbor = none;
                     }
                 }
             };
-            bestCommunity();
-            if (bestC == none) {
-                continue;
-            }
-            lockLowerFirst(u, bestC, locks); // avoid deadlocks
-            // If this node is no longer a singleton, stop.
-            if (singleton[u]) {
-                // Target community still contains its "host" node? If not,this community is
-                // now empty, choose a new one.
-                while (bestC != none && refined[bestC] != bestC) {
-                    locks[bestC].unlock();
-                    // This makes sure it won't be considered in the next bestCommunity() call
-                    neighComms[idx] = none;
-                    bestC = none;
-                    bestDelta = std::numeric_limits<double>::lowest();
-                    updateCut();
-                    bestCommunity();
-                    if (bestC != none) {
-                        if (!locks[bestC].try_lock()) {
-                            if (u < bestC) {
-                                locks[bestC].lock();
-                            } else {
-                                // temporarily release lock on current Node to avoid deadlocks
-                                locks[u].unlock();
-                                lockLowerFirst(u, bestC, locks);
-                            }
-                            if (!singleton[u]) {
-                                locks[u].unlock();
-                                locks[bestC].unlock();
-                                continue;
-                            }
-                        }
+            auto wellConnected = [&](index C, double volume, double inVolume) {
+                return modularityThreshold(atomicRead(cutCtoSminusC[C]), volume, inVolume,
+                                           parentVolume, parentInVolume)
+                       >= 0;
+            };
+            while (true) {
+                updateCut();
+                index bestC = none;
+                long double bestDelta = std::numeric_limits<long double>::lowest();
+                for (index C : neighComms) {
+                    if (C == none || C == u || cutWeights[C] == 0 || atomicRead(refined[C]) != C)
+                        continue;
+                    const double volume = atomicRead(refinedVolumes[C]);
+                    const double inVolume = directed ? atomicRead(refinedInVolumes[C]) : 0;
+                    const long double delta =
+                        modularityDelta(cutWeights[C], degree, inDegree, volume, inVolume);
+                    if (delta >= 0 && (delta > bestDelta || (delta == bestDelta && C < bestC))
+                        && wellConnected(C, volume, inVolume)) { // T-set condition
+                        bestDelta = delta;
+                        bestC = C;
                     }
                 }
-                if (bestC == none) {
-                    locks[u].unlock(); // bestC was already unlocked in the loop above
+                if (bestC == none)
+                    break;
+                lockLowerFirst(u, bestC, locks);
+                if (!singleton[u].load() || atomicRead(refined[u]) != u) {
+                    locks[bestC].unlock();
+                    locks[u].unlock();
+                    break;
+                }
+                if (atomicRead(refined[bestC]) != bestC) {
+                    locks[bestC].unlock();
+                    locks[u].unlock();
                     continue;
                 }
-                singleton[bestC] = false;
-                refined[u] = bestC;
-                refinedVolumes[bestC] += degree;
                 updateCut();
-                cutCtoSminusC[bestC] += cutCtoSminusC[u] - 2 * cutWeights[bestC];
+                // Other singletons may have joined the target while we waited. Recheck
+                // its current volume, boundary, and gain while both communities are locked.
+                const double targetVolume = atomicRead(refinedVolumes[bestC]);
+                const double targetInVolume = directed ? atomicRead(refinedInVolumes[bestC]) : 0;
+                if (modularityDelta(cutWeights[bestC], degree, inDegree, targetVolume,
+                                    targetInVolume)
+                        < 0
+                    || !wellConnected(bestC, targetVolume, targetInVolume)) {
+                    locks[bestC].unlock();
+                    locks[u].unlock();
+                    // This target is no longer admissible for the current singleton.
+                    for (auto &C : neighComms) {
+                        if (C == bestC) {
+                            cutWeights[C] = 0;
+                            C = none;
+                        }
+                    }
+                    continue;
+                }
+                singleton[bestC].store(false);
+                singleton[u].store(false);
+                atomicWrite(refined[u], bestC);
+                atomicAdd(refinedVolumes[bestC], degree);
+                if (directed) {
+                    atomicAdd(refinedInVolumes[bestC], inDegree);
+                }
+                // Both old boundaries included the connection being made internal.
+                const double boundary =
+                    std::max(0.0, atomicRead(cutCtoSminusC[bestC]) - cutWeights[bestC])
+                    + std::max(0.0, atomicRead(cutCtoSminusC[u]) - cutWeights[bestC]);
+                atomicWrite(cutCtoSminusC[bestC], boundary);
+                locks[bestC].unlock();
+                locks[u].unlock();
+                break;
             }
-            locks[bestC].unlock();
-            locks[u].unlock();
         }
     }
-
     DEBUG("Ending refinement with ", refined.numberOfSubsets(), " partitions");
     return refined;
 }
+
 } // namespace NetworKit
