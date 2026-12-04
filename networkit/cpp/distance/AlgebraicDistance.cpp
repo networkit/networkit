@@ -77,10 +77,11 @@ void AlgebraicDistance::preprocess() {
 
     // normalization. Compute min/max over all nodes per system (and per thread)
     std::vector<std::vector<double>> minPerThread(
-        omp_get_max_threads(), std::vector<double>(numSystems, std::numeric_limits<double>::max()));
+        omp_get_max_threads(),
+        std::vector<double>(numSystems, std::numeric_limits<double>::infinity()));
     std::vector<std::vector<double>> maxPerThread(
         omp_get_max_threads(),
-        std::vector<double>(numSystems, std::numeric_limits<double>::lowest()));
+        std::vector<double>(numSystems, -std::numeric_limits<double>::infinity()));
     G->parallelForNodes([&](node u) {
         auto tid = omp_get_thread_num();
         const index startId = u * numSystems;

@@ -32,7 +32,7 @@ edgeweight EdmondsKarp::BFS(std::vector<node> &pred) const {
     std::queue<node> Q;
     Q.push(source);
     pred[source] = source;
-    gain[source] = std::numeric_limits<edgeweight>::max();
+    gain[source] = std::numeric_limits<edgeweight>::infinity();
 
     do {
         node u = Q.front();
@@ -67,12 +67,13 @@ edgeweight EdmondsKarp::directedBFS(const std::vector<count> &reverseEdges,
                                     std::vector<node> &pred) const {
     std::fill(pred.begin(), pred.end(), none);
     pred.resize(graph->upperNodeIdBound(), none);
-    std::vector<edgeweight> gain(graph->upperNodeIdBound(), std::numeric_limits<edgeweight>::max());
+    std::vector<edgeweight> gain(graph->upperNodeIdBound(),
+                                 std::numeric_limits<edgeweight>::infinity());
 
     std::queue<node> Q;
     Q.push(source);
     pred[source] = source;
-    gain[source] = std::numeric_limits<edgeweight>::max();
+    gain[source] = std::numeric_limits<edgeweight>::infinity();
 
     do {
         node u = Q.front();

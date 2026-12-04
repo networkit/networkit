@@ -29,7 +29,7 @@ void PivotMDS::run() {
     std::vector<Triplet> triplets;
     for (index j = 0; j < numPivots; ++j) { // compute distances from pivots to other nodes
         Aux::PrioQueue<edgeweight, node> PQ(n);
-        std::vector<edgeweight> dist(n, std::numeric_limits<edgeweight>::max());
+        std::vector<edgeweight> dist(n, std::numeric_limits<edgeweight>::infinity());
 
         dist[pivots[j]] = 0;
         PQ.insert(0, pivots[j]);

@@ -62,7 +62,7 @@ void TopHarmonicCloseness::init() {
         dijkstraHeaps.reserve(omp_get_max_threads());
         for (int i = 0; i < omp_get_max_threads(); ++i)
             dijkstraHeaps.emplace_back(Aux::LessInVector<edgeweight>{distanceGlobal[i]});
-        minEdgeWeight = std::numeric_limits<edgeweight>::max();
+        minEdgeWeight = std::numeric_limits<edgeweight>::infinity();
         G->forEdges(
             [&](node, node, edgeweight ew) { minEdgeWeight = std::min(minEdgeWeight, ew); });
     } else {
@@ -296,7 +296,7 @@ bool TopHarmonicCloseness::bfscutUnweighted(node source, double kthCloseness) {
 
 bool TopHarmonicCloseness::bfscutWeighted(node source, double kthCloseness) {
     auto &distance = distanceGlobal[omp_get_thread_num()];
-    std::ranges::fill(distance, std::numeric_limits<edgeweight>::max());
+    std::ranges::fill(distance, std::numeric_limits<edgeweight>::infinity());
     distance[source] = 0;
     auto &pq = dijkstraHeaps[omp_get_thread_num()];
     pq.clear();
@@ -453,7 +453,7 @@ double TopHarmonicCloseness::initialBoundNBcutUnweighted(node u) const noexcept 
 double TopHarmonicCloseness::initialBoundNBcutWeighted(node u) const noexcept {
     if (G->degree(u) == 0)
         return 0;
-    edgeweight minOutEdgeWeight = std::numeric_limits<edgeweight>::max();
+    edgeweight minOutEdgeWeight = std::numeric_limits<edgeweight>::infinity();
     G->forNeighborsOf(
         u, [&](node, edgeweight ew) { minOutEdgeWeight = std::min(minOutEdgeWeight, ew); });
     return 1. / minOutEdgeWeight
@@ -516,7 +516,7 @@ void TopHarmonicCloseness::computeNeighborhoodBasedBound() {
         nodesAtKminusOne[u] = degOutU;
         sumHCloseness[u] = degOutU;
         visited[u] = degOutU + 1;
-        hCloseness[u] = std::numeric_limits<double>::max();
+        hCloseness[u] = std::numeric_limits<double>::infinity();
     }
 
     count level = 2;

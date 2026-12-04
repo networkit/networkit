@@ -101,7 +101,7 @@ edgeweight Dinic::computeBlockingPath() {
         // path has been build from target to source, so the parent is on i+1 position of the ith
         // child
         if (v == source) {
-            edgeweight bottleNeckOnPath = std::numeric_limits<edgeweight>::max();
+            edgeweight bottleNeckOnPath = std::numeric_limits<edgeweight>::infinity();
             // determine minimal flow on path
             for (size_t i = 0; i + 1 < path.size(); ++i) {
                 const node parent = path[i + 1];

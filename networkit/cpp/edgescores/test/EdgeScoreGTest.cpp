@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 
 #include <networkit/edgescores/EdgeScore.hpp>
+#include <networkit/edgescores/EdgeScoreLinearizer.hpp>
 #include <networkit/graph/Graph.hpp>
 
 namespace NetworKit {
@@ -178,5 +179,29 @@ TEST_F(EdgeScoreGTest, testCalculateOnDirectedWeightedGraphFromScores) {
         const edgeweight expected = offset + factor * static_cast<edgeweight>(eid + 1);
         EXPECT_DOUBLE_EQ(W.weight(u, v), expected);
     });
+}
+
+TEST_F(EdgeScoreGTest, testEdgeScoreLinearizerWithDeletedEdge) {
+    // Edge ids 0..3; id 1 is deleted, so only ids 0, 2 and 3 get a rank.
+    Graph G(4);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 0);
+    G.indexEdges();
+    G.removeEdge(1, 2);
+    const std::vector<double> attribute{1.0, 5.0, 2.0, 3.0};
+
+    EdgeScoreLinearizer ascending(G, attribute, /*inverse=*/false);
+    ascending.run();
+    EXPECT_DOUBLE_EQ(ascending.score(0), 0.0);
+    EXPECT_DOUBLE_EQ(ascending.score(2), 0.5);
+    EXPECT_DOUBLE_EQ(ascending.score(3), 1.0);
+
+    EdgeScoreLinearizer descending(G, attribute, /*inverse=*/true);
+    descending.run();
+    EXPECT_DOUBLE_EQ(descending.score(0), 1.0);
+    EXPECT_DOUBLE_EQ(descending.score(2), 0.5);
+    EXPECT_DOUBLE_EQ(descending.score(3), 0.0);
 }
 } // namespace NetworKit

@@ -64,7 +64,7 @@ public:
 
         // the upper limit is open, so it needs to be above the points
         for (index d = 0; d < dimension; d++) {
-            upperValue[d] = std::nextafter(upperValue[d], std::numeric_limits<double>::max());
+            upperValue[d] = std::nextafter(upperValue[d], std::numeric_limits<double>::infinity());
         }
         this->lower = Point<double>(lowerValue);
         this->upper = Point<double>(upperValue);

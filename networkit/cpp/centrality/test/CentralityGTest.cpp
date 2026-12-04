@@ -2522,7 +2522,7 @@ TEST_P(CentralityGTest, testGroupHarmonicCloseness) {
     const auto computeOpt = [&](const Graph &G, count k) -> double {
         std::vector<bool> inGroup(G.upperNodeIdBound());
         std::fill(inGroup.begin(), inGroup.begin() + k, true);
-        double opt = -std::numeric_limits<double>::max();
+        double opt = -std::numeric_limits<double>::infinity();
         std::vector<node> group;
         group.reserve(k);
         do {
