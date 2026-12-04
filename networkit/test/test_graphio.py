@@ -221,5 +221,43 @@ class TestGraphIO(unittest.TestCase):
             nkmagicbits = f.read(7)
             self.assertEqual(nkmagicbits, b"nkbg004")
 
+
+class TestMatIO(unittest.TestCase):
+    def testWeightedRoundtrip(self):
+        import tempfile
+
+        import networkit.graphio as g
+
+        G = nk.Graph(4, weighted=True)
+        G.addEdge(0, 1, 1.5)
+        G.addEdge(2, 3, 2.5)
+
+        for key in ("G", "X"):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = os.path.join(tmp, "graph.mat")
+                g.MatWriter(key=key).write(G, path)
+                H = g.MatReader(key=key).read(path)
+                self.assertEqual(H.numberOfNodes(), 4)
+                self.assertEqual(H.numberOfEdges(), 2)
+                self.assertTrue(H.isWeighted())
+                self.assertAlmostEqual(H.weight(0, 1), 1.5)
+                self.assertAlmostEqual(H.weight(2, 3), 2.5)
+
+    def testUnweightedRoundtrip(self):
+        import tempfile
+
+        import networkit.graphio as g
+
+        G = nk.Graph(3)
+        G.addEdge(0, 1)
+        G.addEdge(1, 2)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "graph.mat")
+            g.MatWriter().write(G, path)
+            H = g.MatReader().read(path)
+            self.assertFalse(H.isWeighted())
+            self.assertEqual(H.numberOfEdges(), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
