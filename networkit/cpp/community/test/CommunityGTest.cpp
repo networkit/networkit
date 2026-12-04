@@ -428,6 +428,29 @@ TEST_F(CommunityGTest, testCoverage) {
     EXPECT_GE(0.0, covSingleton) << "singleton clustering should have coverage of 0.0";
 }
 
+TEST_F(CommunityGTest, testCoverageUnassignedPartition) {
+    Graph G(5);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    Coverage coverage;
+
+    // Unassigned elements made the intra-cluster accumulation write far out of bounds
+    // (index::none == numeric_limits<index>::max()).
+    Partition empty(G.upperNodeIdBound());
+    EXPECT_THROW(coverage.getQuality(empty, G), std::invalid_argument);
+
+    Partition partial(G.upperNodeIdBound());
+    partial[0] = 0;
+    partial[1] = 0;
+    partial[2] = 0;
+    EXPECT_THROW(coverage.getQuality(partial, G), std::invalid_argument);
+
+    // complete partitions still work
+    ClusteringGenerator clusteringGenerator;
+    EXPECT_DOUBLE_EQ(1.0, coverage.getQuality(clusteringGenerator.makeOneClustering(G), G));
+}
+
 // TODO necessary testcase? move equals to some class ?
 TEST_F(CommunityGTest, testClusteringEquality) {
     count n = 100;

@@ -373,5 +373,20 @@ class TestCommunity(unittest.TestCase):
 		Cov = nk.community.Coverage()
 		self.assertAlmostEqual(Cov.getQuality(PLMLLP, self.LL), 0.929, 3)
 
+	def testCoverageUnassignedPartition(self):
+		# Unassigned partition elements made the accumulation index out of bounds.
+		G = nk.Graph(5)
+		G.addEdge(0, 1)
+		G.addEdge(1, 2)
+		G.addEdge(2, 3)
+		Cov = nk.community.Coverage()
+		with self.assertRaises(ValueError):
+			Cov.getQuality(nk.Partition(5), G)
+		partial = nk.Partition(5)
+		for u in range(4):
+			partial[u] = 0
+		with self.assertRaises(ValueError):
+			Cov.getQuality(partial, G)
+
 if __name__ == "__main__":
 	unittest.main()
