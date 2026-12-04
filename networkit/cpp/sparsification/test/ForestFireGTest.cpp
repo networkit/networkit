@@ -29,5 +29,21 @@ TEST_F(ForestFireGTest, testForestFireScore) {
     EXPECT_EQ(res.size(), G.numberOfEdges());
 }
 
+TEST_F(ForestFireGTest, testForestFireScoreEdgelessGraph) {
+    // max_element was dereferenced on the empty "burnt" vector of an edge-less graph,
+    // which segfaulted in debug builds and was undefined behavior otherwise.
+    Graph G(0);
+    G.indexEdges();
+    ForestFireScore ff(G, 0.5, 1);
+    ff.run();
+    EXPECT_EQ(ff.scores().size(), 0u);
+
+    Graph H(4);
+    H.indexEdges();
+    ForestFireScore ff2(H, 0.5, 1);
+    ff2.run();
+    EXPECT_EQ(ff2.scores().size(), 0u);
+}
+
 } // namespace NetworKit
 /* namespace NetworKit */
