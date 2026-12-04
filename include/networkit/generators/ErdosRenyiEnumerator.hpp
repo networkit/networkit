@@ -159,6 +159,21 @@ private:
     const double prob;   //< probability p
     const bool directed; //< true if a directed graph should be generated
 
+    // SplitMix64 PRNG seeded per row by enumerate_(). It is declared at class scope because
+    // clang-14 reports its result_type as an unused local typedef inside a function template.
+    struct RowPRNG {
+        using result_type = uint64_t;
+        result_type state;
+        static constexpr result_type min() { return 0; }
+        static constexpr result_type max() { return std::numeric_limits<result_type>::max(); }
+        result_type operator()() {
+            result_type z = (state += 0x9e3779b97f4a7c15ULL);
+            z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
+            z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
+            return z ^ (z >> 31);
+        }
+    };
+
     // In the undirected case we only traverse the lower triangle (excluding the
     // diagonal) of the adjacency matrix
     template <bool Directed, typename Handle>
@@ -215,19 +230,6 @@ private:
         // so that the generated graph is independent of the number of threads. The geometric
         // skip stream is memoryless, hence restarting it per row yields the same distribution
         // as one stream traversing the (lower) adjacency matrix.
-        struct RowPRNG {
-            using result_type = uint64_t;
-            result_type state;
-            static constexpr result_type min() { return 0; }
-            static constexpr result_type max() { return std::numeric_limits<result_type>::max(); }
-            result_type operator()() {
-                result_type z = (state += 0x9e3779b97f4a7c15ULL);
-                z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
-                z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
-                return z ^ (z >> 31);
-            }
-        };
-
         count curr = node_begin;
         if (!Directed && !curr)
             curr = 1;

@@ -702,8 +702,7 @@ TEST_F(GeneratorsGTest, testErdosRenyiGeneratorIndependentOfThreadCount) {
     Aux::setNumberOfThreads(previousNumThreads);
 
     ASSERT_EQ(serial.numberOfEdges(), parallel.numberOfEdges());
-    serial.forEdges(
-        [&](node u, node v) { EXPECT_TRUE(parallel.hasEdge(u, v)) << u << " " << v; });
+    serial.forEdges([&](node u, node v) { EXPECT_TRUE(parallel.hasEdge(u, v)) << u << " " << v; });
 }
 
 TEST_F(GeneratorsGTest, testRmatGeneratorException) {
