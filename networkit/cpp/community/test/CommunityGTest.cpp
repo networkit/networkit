@@ -775,6 +775,30 @@ TEST_F(CommunityGTest, testIntrapartitionDensity) {
     EXPECT_PRED_FORMAT2(::testing::DoubleLE, den.getMinimumValue(), den.getUnweightedAverage());
 }
 
+TEST_F(CommunityGTest, testIntrapartitionDensityDegeneratePartitions) {
+    // All-singleton clustering: the sum of possible intra-cluster edges is 0 and the
+    // global value divided 0 by 0 (NaN).
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    ClusteringGenerator clusteringGen;
+    Partition singletons = clusteringGen.makeSingletonClustering(G);
+    IntrapartitionDensity den(G, singletons);
+    den.run();
+    EXPECT_DOUBLE_EQ(1.0, den.getGlobal());
+    EXPECT_DOUBLE_EQ(1.0, den.getUnweightedAverage());
+
+    // Unassigned nodes: their subset id is none and indexed clusterSizes/intraEdges
+    // out of bounds.
+    Graph G2(2);
+    G2.addEdge(0, 1);
+    Partition empty(2);
+    IntrapartitionDensity den2(G2, empty);
+    den2.run();
+    EXPECT_DOUBLE_EQ(1.0, den2.getGlobal());
+    EXPECT_DOUBLE_EQ(0.0, den2.getUnweightedAverage());
+}
+
 TEST_F(CommunityGTest, testPartitionFragmentation) {
     ClusteringGenerator generator;
     count n = 100;
