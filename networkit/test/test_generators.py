@@ -62,6 +62,12 @@ class TestGraph(unittest.TestCase):
 
         self.assertLess(smallEdges, largeEdges // 4)
 
+        # With moveEachStep=0, nodes never move, so only TIME_STEP events are emitted.
+        static = nk.generators.DynamicHyperbolicGenerator(1000, moveEachStep=0)
+        events = static.generate(3)
+        timeStep = nk.dynamics.GraphEventType.TIME_STEP
+        self.assertEqual([event.type for event in events], [timeStep] * 3)
+
     def testDynamicPubWebGenerator(self):
         n = 100
         gen = nk.generators.DynamicPubWebGenerator(n, 8, 0.1, 4)
