@@ -2,6 +2,7 @@
 import numpy as np
 import random
 import math
+import sys
 import unittest
 
 import networkit as nk
@@ -289,6 +290,22 @@ class TestDistance(unittest.TestCase):
 				if g.isWeighted():
 					self.assertLessEqual(len(algo.getNodesSortedByDistance()), g.numberOfNodes())
 				self.assertLessEqual(1.0, algo.numberOfPaths(targets[nTargets-1]))
+
+	def testMultiTargetGetDistance(self):
+		# STSP::getDistance() returned an uninitialized value for multi-target
+		# searches: always 0.0, even when no target was reachable.
+		G = nk.Graph(4)
+		G.addEdge(0, 1)
+		G.addEdge(1, 2)
+		b = nk.distance.MultiTargetBFS(G, 0, [3])
+		b.run()
+		self.assertEqual(b.getDistance(), sys.float_info.max)
+		d = nk.distance.MultiTargetDijkstra(G, 0, [3])
+		d.run()
+		self.assertEqual(d.getDistance(), sys.float_info.max)
+		c = nk.distance.MultiTargetBFS(G, 0, [2])
+		c.run()
+		self.assertEqual(c.getDistance(), 2.0)
 
 	def testDynSSSP(self):
 		for g in self.genERGraphs():
