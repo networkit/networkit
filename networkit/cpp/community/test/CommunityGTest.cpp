@@ -324,6 +324,34 @@ TEST_F(CommunityGTest, testParallelLeiden) {
     EXPECT_TRUE(GraphClusteringTools::isProperClustering(G, zeta2));
 }
 
+TEST_F(CommunityGTest, testParallelLeidenUntilStable) {
+    // One Leiden iteration is not enough on this graph; -1 iterates until modularity is stable.
+    // Single thread so the result is deterministic.
+    Aux::setNumberOfThreads(1);
+    const std::vector<std::pair<node, node>> edges = {
+        {3, 0},   {4, 0},  {4, 1},   {6, 3},   {6, 5},   {7, 0},   {7, 6},   {8, 3},
+        {8, 4},   {8, 7},  {9, 1},   {9, 2},   {9, 8},   {10, 4},  {11, 3},  {11, 6},
+        {11, 10}, {12, 4}, {13, 1},  {13, 6},  {13, 12}, {14, 10}, {14, 12}, {14, 13},
+        {15, 4},  {15, 7}, {15, 10}, {15, 11}, {16, 2},  {16, 6},  {16, 8},  {16, 13}};
+    Graph G(17);
+    for (const auto &e : edges)
+        G.addEdge(e.first, e.second);
+
+    ParallelLeiden fixed(G, 1, false);
+    fixed.run();
+    ParallelLeiden stable(G, -1, false);
+    stable.run();
+
+    EXPECT_EQ(fixed.getPartition().getVector(),
+              (std::vector<index>{0, 1, 1, 0, 2, 0, 0, 0, 1, 1, 2, 2, 3, 3, 3, 2, 1}));
+    EXPECT_EQ(stable.getPartition().getVector(),
+              (std::vector<index>{0, 1, 2, 0, 3, 0, 0, 0, 2, 2, 3, 3, 1, 1, 1, 3, 2}));
+
+    Modularity modularity;
+    EXPECT_GT(modularity.getQuality(stable.getPartition(), G),
+              modularity.getQuality(fixed.getPartition(), G));
+}
+
 TEST_F(CommunityGTest, testDeletedNodesPLM) {
     METISGraphReader reader;
     Modularity modularity;
