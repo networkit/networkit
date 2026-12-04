@@ -5,6 +5,7 @@
  *      Author: Angus Petholz
  */
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/sparsification/ForestFireScore.hpp>
@@ -27,6 +28,22 @@ TEST_F(ForestFireGTest, testForestFireScore) {
     ff.run();
     auto res = ff.scores();
     EXPECT_EQ(res.size(), G.numberOfEdges());
+}
+
+TEST_F(ForestFireGTest, testForestFireScoreEdgelessGraph) {
+    // max_element was dereferenced on the empty "burnt" vector of an edge-less graph,
+    // which segfaulted in debug builds and was undefined behavior otherwise.
+    Graph G(0);
+    G.indexEdges();
+    ForestFireScore ff(G, 0.5, 1);
+    ff.run();
+    EXPECT_THAT(ff.scores(), testing::IsEmpty());
+
+    Graph H(4);
+    H.indexEdges();
+    ForestFireScore ff2(H, 0.5, 1);
+    ff2.run();
+    EXPECT_THAT(ff2.scores(), testing::IsEmpty());
 }
 
 } // namespace NetworKit

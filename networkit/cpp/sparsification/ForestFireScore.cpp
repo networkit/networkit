@@ -79,7 +79,12 @@ void ForestFireScore::run() {
     }
 
     std::vector<double> burntNormalized(G->upperEdgeIdBound(), 0.0);
-    double maxv = (double)*Aux::Parallel::max_element(std::begin(burnt), std::end(burnt));
+
+    // max_element must not be dereferenced on an empty vector (edge-less graph)
+    double maxv = 0.0;
+    if (!burnt.empty()) {
+        maxv = (double)*Aux::Parallel::max_element(std::begin(burnt), std::end(burnt));
+    }
 
     if (maxv > 0) {
 #pragma omp parallel for

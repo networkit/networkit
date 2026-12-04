@@ -132,5 +132,16 @@ class TestSparsification(unittest.TestCase):
 
 		self.assertAlmostEqual(simrank.score(G.edgeId(1, 2)), 0.4, delta=1e-12)
 
+	def testForestFireScoreEdgelessGraph(self):
+		# max_element was dereferenced on the empty score vector of an edge-less graph,
+		# which crashed the process.
+		for nodes in (0, 4):
+			with self.subTest(nodes=nodes):
+				G = Graph(nodes)
+				G.indexEdges()
+				score = sparsification.ForestFireScore(G, 0.5, 1.0)
+				score.run()
+				self.assertEqual(len(score.scores()), 0)
+
 if __name__ == "__main__":
 	unittest.main()
