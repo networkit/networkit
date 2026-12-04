@@ -8,6 +8,11 @@ on:
     branches:
       - master
 
+# A new push to a PR or branch cancels its older runs; every push to master still runs in full.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/master' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 # Default parameters for all builds
 env:
   ARTIFACT_RETENTION: '1'
