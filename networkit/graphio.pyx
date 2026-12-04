@@ -1461,11 +1461,22 @@ def readMat(path, key="G"):
 		raise Exception("this ({0}x{1}) matrix is not square".format(n, n2))
 #	if not numpy.array_equal(A, A.transpose): # FIXME this is slow and doesn't work as expected, seems to be False for valid inputs
 #		logging.warning("the adjacency matrix is not symmetric")
-	G = __Graph(n)
-	nz = A.nonzero()
-	for (u,v) in zip(nz[0], nz[1]):
+	if hasattr(A, "tocoo"):
+		coo = A.tocoo()
+		nz_rows, nz_cols = coo.row, coo.col
+		nz_data = numpy.asarray(coo.data)
+	else:
+		nz = A.nonzero()
+		nz_rows, nz_cols = nz[0], nz[1]
+		nz_data = numpy.asarray(A[nz]).ravel()
+	weighted = bool(nz_data.size > 0 and not numpy.allclose(nz_data, 1.0))
+	G = __Graph(n, weighted)
+	for (u, v, w) in zip(nz_rows, nz_cols, nz_data):
 		if not G.hasEdge(u, v):
-			G.addEdge(u, v)
+			if weighted:
+				G.addEdge(u, v, w)
+			else:
+				G.addEdge(u, v)
 	return G
 
 class MatWriter:
@@ -1482,9 +1493,9 @@ class MatWriter:
 	def __init__(self, key="G"):
 		self.key = key
 
-	def write(self, G, path, key="G"):
+	def write(self, G, path, key=None):
 		"""
-		write(G, path, key='G')
+		write(G, path, key=None)
 		
 		Writes a graph to a file.
 
@@ -1495,8 +1506,10 @@ class MatWriter:
 		path : str
 			The output path.
 		key : str, optional
-			Key to identify graph. Default: 'G'
+			Key to identify graph. Default: key of the writer.
 		"""
+		if key is None:
+			key = self.key
 		writeMat(G, path, key)
 
 def writeMat(G, path, key="G"):
