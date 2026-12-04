@@ -518,7 +518,8 @@ TEST_F(CommunityGTest, testJaccardMeasureUnassignedPartition) {
 
     partial.setUpperBound(2);
     partial.addToSubset(1, 3);
-    EXPECT_NO_THROW(jaccard.getDissimilarity(G, all, partial));}
+    EXPECT_NO_THROW(jaccard.getDissimilarity(G, all, partial));
+}
 
 TEST_F(CommunityGTest, testNodeStructuralRandMeasure) {
     count n = 100;
