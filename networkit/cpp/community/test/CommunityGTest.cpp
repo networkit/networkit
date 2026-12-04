@@ -12,10 +12,10 @@
 #include <networkit/auxiliary/Parallelism.hpp>
 #include <networkit/community/AdjustedRandMeasure.hpp>
 #include <networkit/community/ClusteringGenerator.hpp>
+#include <networkit/community/Conductance.hpp>
 #include <networkit/community/CoverF1Similarity.hpp>
 #include <networkit/community/CoverHubDominance.hpp>
 #include <networkit/community/Coverage.hpp>
-#include <networkit/community/Conductance.hpp>
 #include <networkit/community/CutClustering.hpp>
 #include <networkit/community/EdgeCut.hpp>
 #include <networkit/community/GraphClusteringTools.hpp>

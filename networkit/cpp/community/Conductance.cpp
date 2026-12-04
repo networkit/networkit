@@ -19,7 +19,8 @@ double Conductance::getQuality(const Partition &zeta, const Graph &G) {
     double denom = 0.0;
 
     if (zeta.numberOfSubsets() != 2) {
-        throw std::runtime_error("Conductance::getQuality requires a partition with exactly two subsets");
+        throw std::runtime_error(
+            "Conductance::getQuality requires a partition with exactly two subsets");
     }
 
     if (G.isWeighted()) {
@@ -28,13 +29,15 @@ double Conductance::getQuality(const Partition &zeta, const Graph &G) {
 
         G.forNodes([&](node v) {
             if (zeta[v] == none) {
-                throw std::runtime_error("Conductance::getQuality requires all nodes to be assigned to a subset");
+                throw std::runtime_error(
+                    "Conductance::getQuality requires all nodes to be assigned to a subset");
             }
             vol[zeta[v]] += G.weightedDegree(v);
         });
 
         if (vol.size() != 2) {
-            throw std::runtime_error("Conductance::getQuality requires both subsets to contain at least one node");
+            throw std::runtime_error(
+                "Conductance::getQuality requires both subsets to contain at least one node");
         }
 
         auto it = vol.begin();
@@ -51,13 +54,15 @@ double Conductance::getQuality(const Partition &zeta, const Graph &G) {
 
         G.forNodes([&](node v) {
             if (zeta[v] == none) {
-                throw std::runtime_error("Conductance::getQuality requires all nodes to be assigned to a subset");
+                throw std::runtime_error(
+                    "Conductance::getQuality requires all nodes to be assigned to a subset");
             }
             vol[zeta[v]] += G.degree(v);
         });
 
         if (vol.size() != 2) {
-            throw std::runtime_error("Conductance::getQuality requires both subsets to contain at least one node");
+            throw std::runtime_error(
+                "Conductance::getQuality requires both subsets to contain at least one node");
         }
 
         auto it = vol.begin();
