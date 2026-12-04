@@ -851,5 +851,28 @@ class TestCentrality(unittest.TestCase):
                 self.assertAlmostEqual(score_thc, score, delta=tol)
 
 
+class TestCentralityParameterValidation(unittest.TestCase):
+    def testInvalidSamplingParameters(self):
+        # ApproxBetweenness/DynApproxBetweenness with epsilon == 0 sampled forever
+        # (the number of samples is proportional to 1/epsilon^2); EstimateBetweenness
+        # and ApproxCloseness with zero samples divided by zero.
+        G = nk.Graph(6)
+        for u, v in [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5)]:
+            G.addEdge(u, v)
+
+        with self.assertRaises(ValueError):
+            nk.centrality.ApproxBetweenness(G, 0.0, 0.1)
+        with self.assertRaises(ValueError):
+            nk.centrality.ApproxBetweenness(G, 0.01, 0.0)
+        with self.assertRaises(ValueError):
+            nk.centrality.DynApproxBetweenness(G, 0.0, 0.1)
+        with self.assertRaises(ValueError):
+            nk.centrality.EstimateBetweenness(G, 0)
+        with self.assertRaises(ValueError):
+            nk.centrality.ApproxCloseness(G, 0)
+        with self.assertRaises(ValueError):
+            nk.centrality.ApproxCloseness(G, 6, -1.0)
+
+
 if __name__ == "__main__":
     unittest.main()

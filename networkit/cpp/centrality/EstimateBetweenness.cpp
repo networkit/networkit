@@ -15,12 +15,17 @@
 
 #include <memory>
 #include <omp.h>
+#include <stdexcept>
 
 namespace NetworKit {
 
 EstimateBetweenness::EstimateBetweenness(const Graph &G, count nSamples, bool normalized,
                                          bool parallel_flag)
-    : Centrality(G, normalized), nSamples(nSamples), parallel_flag(parallel_flag) {}
+    : Centrality(G, normalized), nSamples(nSamples), parallel_flag(parallel_flag) {
+    if (nSamples == 0) {
+        throw std::invalid_argument("EstimateBetweenness: at least one sample is required");
+    }
+}
 
 void EstimateBetweenness::run() {
     hasRun = false;
