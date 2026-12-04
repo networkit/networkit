@@ -828,6 +828,26 @@ class TestCentrality(unittest.TestCase):
         testTopKRanking(False)
         testTopKRanking(True)
 
+    def testTopClosenessDegenerateInputs(self):
+        # Issue #1483: results were padded with default entries when fewer than k
+        # nodes were analyzed, returning duplicate node ids with closeness 0.
+        G1 = nk.Graph(5)
+        G1.addEdge(0, 1)
+        for G in (nk.Graph(3), G1):
+            for k in (1, 2, G.numberOfNodes()):
+                TC = nk.centrality.TopCloseness(G, k)
+                TC.run()
+                topk = TC.topkNodesList()
+                self.assertEqual(len(topk), k)
+                self.assertEqual(len(topk), len(TC.topkScoresList()))
+                self.assertEqual(len(topk), len(set(topk)))
+        self.assertEqual(nk.centrality.TopCloseness(nk.Graph(3), 2).run().topkNodesList(), [0, 1])
+
+        with self.assertRaises(RuntimeError):
+            nk.centrality.TopCloseness(nk.Graph(5), 6)
+        with self.assertRaises(RuntimeError):
+            nk.centrality.TopCloseness(nk.Graph(5), 0)
+
     def testTopHarmonicCloseness(self):
         CC = nk.centrality.HarmonicCloseness(self.L, False)
         CC.run()
