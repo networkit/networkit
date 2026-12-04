@@ -48,6 +48,20 @@ class TestGraph(unittest.TestCase):
         self.assertEqual(res.numberOfNodes(), 100)
         self.assertEqual(len(coords), 100)
 
+    def testDynamicHyperbolicGeneratorParameters(self):
+        # __cinit__ used to pass hard-coded defaults (6, 3, 0, ...) to the C++
+        # constructor instead of the user's arguments, so avgDegree et al. were
+        # silently ignored.
+        small = nk.generators.DynamicHyperbolicGenerator(1000, avgDegree=2)
+        small.generate(1)
+        smallEdges = small.getGraph().numberOfEdges()
+
+        large = nk.generators.DynamicHyperbolicGenerator(1000, avgDegree=30)
+        large.generate(1)
+        largeEdges = large.getGraph().numberOfEdges()
+
+        self.assertLess(smallEdges, largeEdges // 4)
+
     def testDynamicPubWebGenerator(self):
         n = 100
         gen = nk.generators.DynamicPubWebGenerator(n, 8, 0.1, 4)
