@@ -978,7 +978,15 @@ TEST_F(DistanceGTest, testNeighborhoodFunctionHeuristicSingleNode) {
     Graph G(1);
     NeighborhoodFunctionHeuristic nfh(G);
     nfh.run();
-    EXPECT_TRUE(nfh.getNeighborhoodFunction().empty());
+    EXPECT_THAT(nfh.getNeighborhoodFunction(), testing::IsEmpty());
+}
+
+TEST_F(DistanceGTest, testNeighborhoodFunctionHeuristicEmptyGraph) {
+    // An empty graph has zero samples, so split() divided by zero.
+    Graph G(0);
+    NeighborhoodFunctionHeuristic nfh(G);
+    nfh.run();
+    EXPECT_THAT(nfh.getNeighborhoodFunction(), testing::IsEmpty());
 }
 
 TEST_P(DistanceGTest, testAPSPWithRemovedNodeZero) {
