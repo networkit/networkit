@@ -985,8 +985,12 @@ TEST_F(CentralityGTest, testApproxClosenessInvalidParameters) {
     G.addEdge(3, 5);
     G.addEdge(4, 5);
 
-    EXPECT_THROW(ApproxCloseness(G, 0, 0.1, false), std::invalid_argument);
-    EXPECT_THROW(ApproxCloseness(G, 6, -1.0, false), std::invalid_argument);
+    EXPECT_THAT([&]() -> void { ApproxCloseness(G, 0, 0.1, false); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("at least one sample is required")));
+    EXPECT_THAT([&]() -> void { ApproxCloseness(G, 6, -1.0, false); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("epsilon must not be negative")));
 }
 
 TEST_F(CentralityGTest, testEstimateBetweennessInvalidSampleCount) {
@@ -999,7 +1003,9 @@ TEST_F(CentralityGTest, testEstimateBetweennessInvalidSampleCount) {
     G.addEdge(3, 5);
     G.addEdge(4, 5);
 
-    EXPECT_THROW(EstimateBetweenness(G, 0), std::invalid_argument);
+    EXPECT_THAT([&]() -> void { EstimateBetweenness(G, 0); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("at least one sample is required")));
 }
 
 TEST_F(CentralityGTest, testApproxClosenessCentralityOnDirectedToyGraph) {
