@@ -121,6 +121,12 @@ class TestGraph(unittest.TestCase):
         self.assertEqual(six.numberOfEdges(), 12)  # n * nNeighbors edges
         self.assertEqual([(u, v) for (u, v) in six.iterEdges() if u == v], [])
 
+    def testHavelHakimiGeneratorEmptySequence(self):
+        # An empty degree sequence made isRealizable() read out of bounds.
+        g = nk.generators.HavelHakimiGenerator([])
+        self.assertTrue(g.isRealizable())
+        self.assertTrue(g.getRealizable())
+
     def testHyperbolicGenerator(self):
         g = nk.generators.HyperbolicGenerator(100)
         g.setLeafCapacity(5)

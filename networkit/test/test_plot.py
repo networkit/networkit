@@ -17,6 +17,18 @@ class TestPlot(unittest.TestCase):
 			plt=mock.DEFAULT,
 		)
 
+	def testNodeAttributesWithoutAttributeRaises(self):
+		G = nk.Graph(2)
+		with self.mockPlotting(), self.assertRaises(TypeError) as ctx:
+			nk.plot.nodeAttributes(G)
+		self.assertIn("no attribute given", str(ctx.exception))
+
+	def testNodeAttributesWrongTypeRaises(self):
+		G = nk.Graph(2)
+		with self.mockPlotting(), self.assertRaises(TypeError) as ctx:
+			nk.plot.nodeAttributes(G, [1, 2])
+		self.assertIn("wrong type", str(ctx.exception))
+
 	def testConnectedComponentsSizesPlotsComponents(self):
 		G = nk.Graph(5)
 		G.addEdge(0, 1)
