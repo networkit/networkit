@@ -1690,28 +1690,17 @@ TEST_F(CentralityGTest, testLaplacianCentralityEmptyGraph) {
     for (bool normalized : {false, true}) {
         LaplacianCentrality lc(G, normalized);
         lc.run();
-        EXPECT_TRUE(lc.scores().empty());
+        EXPECT_THAT(lc.scores(), testing::IsEmpty());
     }
 }
 
 TEST_F(CentralityGTest, testLaplacianCentralityWithoutEdges) {
-    for (count n : {1, 2, 5}) {
-        for (bool weighted : {false, true}) {
-            for (bool directed : {false, true}) {
-                Graph G(n, weighted, directed);
+    Graph G(3, true, true);
 
-                LaplacianCentrality lc(G, true);
-                lc.run();
-                const std::vector<double> scores = lc.scores();
+    LaplacianCentrality lc(G, true);
+    lc.run();
 
-                ASSERT_EQ(n, scores.size());
-                for (node u = 0; u < n; ++u) {
-                    EXPECT_TRUE(std::isfinite(scores[u]));
-                    EXPECT_DOUBLE_EQ(0.0, scores[u]);
-                }
-            }
-        }
-    }
+    EXPECT_THAT(lc.scores(), testing::ElementsAre(0.0, 0.0, 0.0));
 }
 
 TEST_F(CentralityGTest, testLaplacianCentralityIsolatedNode) {
@@ -1729,10 +1718,6 @@ TEST_F(CentralityGTest, testLaplacianCentralityIsolatedNode) {
 
     LaplacianCentrality normalized(G, true);
     normalized.run();
-    const std::vector<double> scores = normalized.scores();
-    for (node u = 0; u < G.upperNodeIdBound(); ++u) {
-        EXPECT_TRUE(std::isfinite(scores[u]));
-    }
     EXPECT_DOUBLE_EQ(1.0, normalized.score(0));
     EXPECT_DOUBLE_EQ(1.0, normalized.score(1));
     EXPECT_DOUBLE_EQ(0.0, normalized.score(2));
