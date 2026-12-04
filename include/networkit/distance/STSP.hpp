@@ -93,8 +93,9 @@ public:
     /**
      * If the target is a single node: returns the distance from the source node to the target
      * node. In case of multiple targets: returns the distance to the closest target that is
-     * reachable from the source, or infinity if no target is reachable.
-     * @return The distance from source to the target node.
+     * reachable from the source, or std::numeric_limits<edgeweight>::max() if no target is
+     * reachable (also if the target set is empty).
+     * @return The distance from the source to the (closest reachable) target node.
      */
     edgeweight getDistance() const {
         assureFinished();

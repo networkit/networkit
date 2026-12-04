@@ -2,6 +2,7 @@
 import numpy as np
 import random
 import math
+import sys
 import unittest
 
 import networkit as nk
@@ -298,10 +299,10 @@ class TestDistance(unittest.TestCase):
 		G.addEdge(1, 2)
 		b = nk.distance.MultiTargetBFS(G, 0, [3])
 		b.run()
-		self.assertGreater(b.getDistance(), 1e300)
+		self.assertEqual(b.getDistance(), sys.float_info.max)
 		d = nk.distance.MultiTargetDijkstra(G, 0, [3])
 		d.run()
-		self.assertGreater(d.getDistance(), 1e300)
+		self.assertEqual(d.getDistance(), sys.float_info.max)
 		c = nk.distance.MultiTargetBFS(G, 0, [2])
 		c.run()
 		self.assertEqual(c.getDistance(), 2.0)

@@ -48,10 +48,10 @@ void MultiTargetDijkstra::run() {
         distances.emplace_back(std::numeric_limits<edgeweight>::max());
     }
 
-    // Distance to the closest reachable target (infinity if none is reachable);
+    // Distance to the closest reachable target (max() if none is reachable);
     // getDistance() would otherwise return an uninitialized value.
-    distance = distances.empty() ? std::numeric_limits<edgeweight>::max()
-                                 : *std::min_element(distances.begin(), distances.end());
+    distance =
+        distances.empty() ? std::numeric_limits<edgeweight>::max() : std::ranges::min(distances);
 
     hasRun = true;
 }
