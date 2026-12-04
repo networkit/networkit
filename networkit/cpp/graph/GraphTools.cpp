@@ -82,7 +82,8 @@ std::vector<node> randomNodes(const Graph &G, count n) {
                                  // complement loop underflows `numberOfNodes() - n` and
                                  // loops forever, and randomNode returns none for an
                                  // empty graph, indexing alreadySelected out of bounds
-        throw std::runtime_error("GraphTools::randomNodes: n must not exceed the number of nodes in the graph");
+        throw std::runtime_error(
+            "GraphTools::randomNodes: n must not exceed the number of nodes in the graph");
     }
     std::vector<node> selectedNodes;
     std::vector<bool> alreadySelected(G.numberOfNodes(), false);
