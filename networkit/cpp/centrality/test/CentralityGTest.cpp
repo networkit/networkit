@@ -2296,11 +2296,15 @@ TEST_F(CentralityGTest, testApproxElectricalClosenessInvalidParameters) {
     G.addEdge(2, 3);
     G.addEdge(3, 4);
 
-    EXPECT_THROW(ApproxElectricalCloseness(G, 0.0), std::invalid_argument);
-    EXPECT_THROW(ApproxElectricalCloseness(G, -0.1), std::invalid_argument);
-    EXPECT_THROW(ApproxElectricalCloseness(G, 0.1, 0.0), std::invalid_argument);
-    EXPECT_THROW(ApproxElectricalCloseness(G, 0.1, 1.0), std::invalid_argument);
-    EXPECT_THROW(ApproxElectricalCloseness(G, 0.1, 1.5), std::invalid_argument);
+    const auto throwsEpsilon = testing::ThrowsMessage<std::invalid_argument>(
+        testing::HasSubstr("epsilon must be positive"));
+    const auto throwsKappa = testing::ThrowsMessage<std::invalid_argument>(
+        testing::HasSubstr("kappa must be in (0, 1)"));
+    EXPECT_THAT([&]() -> void { ApproxElectricalCloseness(G, 0.0); }, throwsEpsilon);
+    EXPECT_THAT([&]() -> void { ApproxElectricalCloseness(G, -0.1); }, throwsEpsilon);
+    EXPECT_THAT([&]() -> void { ApproxElectricalCloseness(G, 0.1, 0.0); }, throwsKappa);
+    EXPECT_THAT([&]() -> void { ApproxElectricalCloseness(G, 0.1, 1.0); }, throwsKappa);
+    EXPECT_THAT([&]() -> void { ApproxElectricalCloseness(G, 0.1, 1.5); }, throwsKappa);
 
     // a valid configuration must still work
     ApproxElectricalCloseness apx(G, 0.5, 0.5);

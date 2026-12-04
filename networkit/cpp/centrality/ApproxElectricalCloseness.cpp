@@ -38,13 +38,13 @@ ApproxElectricalCloseness::ApproxElectricalCloseness(const Graph &G, double epsi
         throw std::runtime_error("Error, graph is not compact. Use getCompactedGraph in GraphTools "
                                  "before using this algorithm.");
 
+    // epsilon == 0 or kappa == 1 make computeNumberOfUSTs() divide by zero and the
+    // resulting (infinite) number of USTs turns run() into an infinite loop.
     if (!(epsilon > 0.0)) {
         throw std::invalid_argument("ApproxElectricalCloseness: epsilon must be positive");
     }
 
     if (!(kappa > 0.0 && kappa < 1.0)) {
-        // epsilon == 0 or kappa == 1 make computeNumberOfUSTs() divide by zero and the
-        // resulting (infinite) number of USTs turns run() into an infinite loop.
         throw std::invalid_argument("ApproxElectricalCloseness: kappa must be in (0, 1)");
     }
 
