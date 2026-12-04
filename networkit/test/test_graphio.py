@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-import unittest
 import os
+import tempfile
+import unittest
+
 import networkit as nk
 
 
@@ -222,9 +224,6 @@ class TestGraphIO(unittest.TestCase):
             self.assertEqual(nkmagicbits, b"nkbg004")
 
     def testEdgeListPartitionReaderDefaultSepChar(self):
-        import os
-        import tempfile
-
         # The default separator used to be an apostrophe, not a tab, so the default
         # constructor silently failed to parse tab-separated partition files.
         fd, path = tempfile.mkstemp(suffix=".dat")
