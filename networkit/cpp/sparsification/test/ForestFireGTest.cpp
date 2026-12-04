@@ -5,6 +5,7 @@
  *      Author: Angus Petholz
  */
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/sparsification/ForestFireScore.hpp>
@@ -36,13 +37,13 @@ TEST_F(ForestFireGTest, testForestFireScoreEdgelessGraph) {
     G.indexEdges();
     ForestFireScore ff(G, 0.5, 1);
     ff.run();
-    EXPECT_EQ(ff.scores().size(), 0u);
+    EXPECT_THAT(ff.scores(), testing::IsEmpty());
 
     Graph H(4);
     H.indexEdges();
     ForestFireScore ff2(H, 0.5, 1);
     ff2.run();
-    EXPECT_EQ(ff2.scores().size(), 0u);
+    EXPECT_THAT(ff2.scores(), testing::IsEmpty());
 }
 
 } // namespace NetworKit
