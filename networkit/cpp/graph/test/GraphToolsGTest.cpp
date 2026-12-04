@@ -8,6 +8,7 @@
 #include <array>
 #include <unordered_map>
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/auxiliary/Random.hpp>
@@ -247,12 +248,15 @@ TEST_F(GraphToolsGTest, testRandomNodesTooMany) {
     // n > numberOfNodes() was only guarded by an assert; in release builds the
     // complement-sampling branch underflows numberOfNodes() - n and loops forever, and
     // on an empty graph randomNode returns none, indexing out of bounds.
+    const auto throwsTooMany =
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("must not exceed"));
+
     Graph G(2);
     G.addEdge(0, 1);
-    EXPECT_THROW(GraphTools::randomNodes(G, 3), std::runtime_error);
+    EXPECT_THAT([&]() -> void { GraphTools::randomNodes(G, 3); }, throwsTooMany);
 
     Graph E(0);
-    EXPECT_THROW(GraphTools::randomNodes(E, 1), std::runtime_error);
+    EXPECT_THAT([&]() -> void { GraphTools::randomNodes(E, 1); }, throwsTooMany);
 }
 
 TEST_P(GraphToolsGTest, testRandomNeighbor) {

@@ -248,8 +248,8 @@ class TestGraphTools(unittest.TestCase):
 		# n > numberOfNodes() was guarded only by an assert (hang/OOB in release).
 		G = nk.Graph(2)
 		G.addEdge(0, 1)
-		self.assertRaises(RuntimeError, nk.graphtools.randomNodes, G, 3)
-		self.assertRaises(RuntimeError, nk.graphtools.randomNodes, nk.Graph(0), 1)
+		self.assertRaises(ValueError, nk.graphtools.randomNodes, G, 3)
+		self.assertRaises(ValueError, nk.graphtools.randomNodes, nk.Graph(0), 1)
 
 	def testRandomNeighbor(self):
 		for directed in [True, False]:
