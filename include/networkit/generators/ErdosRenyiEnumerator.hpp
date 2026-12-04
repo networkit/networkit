@@ -216,12 +216,12 @@ private:
         // skip stream is memoryless, hence restarting it per row yields the same distribution
         // as one stream traversing the (lower) adjacency matrix.
         struct RowPRNG {
-            uint64_t state;
             using result_type = uint64_t;
-            static constexpr uint64_t min() { return 0; }
-            static constexpr uint64_t max() { return std::numeric_limits<uint64_t>::max(); }
-            uint64_t operator()() {
-                uint64_t z = (state += 0x9e3779b97f4a7c15ULL);
+            result_type state;
+            static constexpr result_type min() { return 0; }
+            static constexpr result_type max() { return std::numeric_limits<result_type>::max(); }
+            result_type operator()() {
+                result_type z = (state += 0x9e3779b97f4a7c15ULL);
                 z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
                 z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
                 return z ^ (z >> 31);
