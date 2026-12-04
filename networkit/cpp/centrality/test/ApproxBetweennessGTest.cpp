@@ -5,12 +5,14 @@
  *      Author: moritzl
  */
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/centrality/ApproxBetweenness.hpp>
 #include <networkit/distance/Diameter.hpp>
 #include <networkit/generators/ErdosRenyiGenerator.hpp>
 
+#include <limits>
 #include <stdexcept>
 
 namespace NetworKit {
@@ -31,11 +33,20 @@ TEST_F(ApproxBetweennessGTest, testInvalidParameters) {
     G.addEdge(0, 1);
     G.addEdge(1, 2);
 
-    EXPECT_THROW(ApproxBetweenness(G, 0.0, 0.1), std::invalid_argument);
-    EXPECT_THROW(ApproxBetweenness(G, -1.0, 0.1), std::invalid_argument);
-    EXPECT_THROW(ApproxBetweenness(G, 0.01, 0.0), std::invalid_argument);
-    EXPECT_THROW(ApproxBetweenness(G, 0.01, 1.0), std::invalid_argument);
-    EXPECT_THROW(ApproxBetweenness(G, 0.01, 0.1, 0.0), std::invalid_argument);
+    constexpr double nan = std::numeric_limits<double>::quiet_NaN();
+    constexpr double inf = std::numeric_limits<double>::infinity();
+    const auto throwsInvalid = testing::ThrowsMessage<std::invalid_argument>(
+        testing::HasSubstr("ApproxBetweenness: epsilon and universalConstant must be positive"));
+
+    EXPECT_THAT([&]() -> void { ApproxBetweenness(G, 0.0, 0.1); }, throwsInvalid);
+    EXPECT_THAT([&]() -> void { ApproxBetweenness(G, -1.0, 0.1); }, throwsInvalid);
+    EXPECT_THAT([&]() -> void { ApproxBetweenness(G, nan, 0.1); }, throwsInvalid);
+    EXPECT_THAT([&]() -> void { ApproxBetweenness(G, 0.01, 0.0); }, throwsInvalid);
+    EXPECT_THAT([&]() -> void { ApproxBetweenness(G, 0.01, 1.0); }, throwsInvalid);
+    EXPECT_THAT([&]() -> void { ApproxBetweenness(G, 0.01, nan); }, throwsInvalid);
+    EXPECT_THAT([&]() -> void { ApproxBetweenness(G, 0.01, 0.1, 0.0); }, throwsInvalid);
+    EXPECT_THAT([&]() -> void { ApproxBetweenness(G, 0.01, 0.1, nan); }, throwsInvalid);
+    EXPECT_THAT([&]() -> void { ApproxBetweenness(G, 0.01, 0.1, inf); }, throwsInvalid);
 
     // valid parameters must still work
     ApproxBetweenness approx(G, 0.01, 0.1);

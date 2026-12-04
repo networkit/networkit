@@ -5,9 +5,11 @@
  *      Author: ebergamini, cls
  */
 
+#include <limits>
 #include <span>
 #include <stdexcept>
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/auxiliary/Log.hpp>
@@ -110,9 +112,18 @@ TEST_P(DynBetweennessGTest, runDynApproxBetweennessInvalidParameters) {
     G.addEdge(1, 2);
     G.addEdge(2, 3);
 
-    EXPECT_THROW(DynApproxBetweenness(G, 0.0, 0.1), std::invalid_argument);
-    EXPECT_THROW(DynApproxBetweenness(G, 0.01, 0.0), std::invalid_argument);
-    EXPECT_THROW(DynApproxBetweenness(G, 0.01, 1.0), std::invalid_argument);
+    constexpr double nan = std::numeric_limits<double>::quiet_NaN();
+    constexpr double inf = std::numeric_limits<double>::infinity();
+    const auto throwsInvalid = testing::ThrowsMessage<std::invalid_argument>(
+        testing::HasSubstr("DynApproxBetweenness: epsilon and universalConstant must be positive"));
+
+    EXPECT_THAT([&]() -> void { DynApproxBetweenness(G, 0.0, 0.1); }, throwsInvalid);
+    EXPECT_THAT([&]() -> void { DynApproxBetweenness(G, nan, 0.1); }, throwsInvalid);
+    EXPECT_THAT([&]() -> void { DynApproxBetweenness(G, 0.01, 0.0); }, throwsInvalid);
+    EXPECT_THAT([&]() -> void { DynApproxBetweenness(G, 0.01, 1.0); }, throwsInvalid);
+    EXPECT_THAT([&]() -> void { DynApproxBetweenness(G, 0.01, nan); }, throwsInvalid);
+    EXPECT_THAT([&]() -> void { DynApproxBetweenness(G, 0.01, 0.1, false, nan); }, throwsInvalid);
+    EXPECT_THAT([&]() -> void { DynApproxBetweenness(G, 0.01, 0.1, false, inf); }, throwsInvalid);
 }
 
 TEST_P(DynBetweennessGTest, runDynApproxBetweennessSmallGraphEdgeDeletion) {
