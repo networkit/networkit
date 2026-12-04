@@ -88,7 +88,7 @@ class ThreadPool():
 			self.__workers = [Worker(self.__tasks, self.__results) for i in range(self.__numberOfWorkers)]
 			count = 0
 			for w in self.__workers:
-				w.deamon = True
+				w.daemon = True
 				try:
 					w.start()
 					count += 1

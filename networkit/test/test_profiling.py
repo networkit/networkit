@@ -1,8 +1,27 @@
 #!/usr/bin/env python3
+import multiprocessing
 import unittest
 
 import networkit as nk
+from networkit.profiling.multiprocessing_helper import ThreadPool
 from networkit.profiling.profiling import Config, Profile
+
+
+class TestThreadPoolWorkers(unittest.TestCase):
+	def testWorkersAreDaemonicWhenStarted(self):
+		before = set(multiprocessing.active_children())
+		pool = ThreadPool(2)
+		workers = [p for p in multiprocessing.active_children() if p not in before]
+		try:
+			self.assertIs(pool.isParallel(), True)
+			self.assertEqual(pool.numberOfWorkers(), 2)
+			self.assertEqual(len(workers), 2)
+			self.assertEqual([worker.daemon for worker in workers], [True, True])
+		finally:
+			pool.join()
+			for worker in workers:
+				worker.join(timeout=30)
+		self.assertEqual([worker.is_alive() for worker in workers], [False, False])
 
 
 class TestProfilingConfig(unittest.TestCase):
