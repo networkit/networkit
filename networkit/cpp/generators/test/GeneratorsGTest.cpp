@@ -41,6 +41,7 @@
 
 #include <networkit/auxiliary/MissingMath.hpp>
 #include <networkit/auxiliary/Parallel.hpp>
+#include <networkit/auxiliary/Parallelism.hpp>
 #include <networkit/auxiliary/Random.hpp>
 #include <networkit/community/ClusteringGenerator.hpp>
 #include <networkit/community/Modularity.hpp>
@@ -682,6 +683,27 @@ TEST_F(GeneratorsGTest, testErdosRenyiGenerator) {
     DEBUG("Number of edges with probability ", p, " (actual/expected): ", nEdges, " / ",
           (nPairs * p));
     EXPECT_TRUE(G.checkConsistency());
+}
+
+TEST_F(GeneratorsGTest, testErdosRenyiGeneratorIndependentOfThreadCount) {
+    constexpr count n = 200;
+    constexpr double p = 0.08;
+    constexpr uint64_t seed = 4815162342;
+    const int previousNumThreads = Aux::getMaxNumberOfThreads();
+
+    Aux::setNumberOfThreads(1);
+    Aux::Random::setSeed(seed, false);
+    const Graph serial = ErdosRenyiGenerator(n, p).generate();
+
+    Aux::setNumberOfThreads(4);
+    Aux::Random::setSeed(seed, false);
+    const Graph parallel = ErdosRenyiGenerator(n, p).generate();
+
+    Aux::setNumberOfThreads(previousNumThreads);
+
+    ASSERT_EQ(serial.numberOfEdges(), parallel.numberOfEdges());
+    serial.forEdges(
+        [&](node u, node v) { EXPECT_TRUE(parallel.hasEdge(u, v)) << u << " " << v; });
 }
 
 TEST_F(GeneratorsGTest, testRmatGeneratorException) {
