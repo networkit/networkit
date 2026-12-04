@@ -972,6 +972,23 @@ TEST_F(DistanceGTest, testNeighborhoodFunctionHeuristic) {
     EXPECT_EQ(exact.size(), heuristic.size());
 }
 
+TEST_F(DistanceGTest, testNeighborhoodFunctionHeuristicSingleNode) {
+    // A diameter of 0 made end = dia - 1 wrap around, so run() never terminated for
+    // Graph(1) (and result[0]/result.back() were written on an empty vector).
+    Graph G(1);
+    NeighborhoodFunctionHeuristic nfh(G);
+    nfh.run();
+    EXPECT_THAT(nfh.getNeighborhoodFunction(), testing::IsEmpty());
+}
+
+TEST_F(DistanceGTest, testNeighborhoodFunctionHeuristicEmptyGraph) {
+    // An empty graph has zero samples, so split() divided by zero.
+    Graph G(0);
+    NeighborhoodFunctionHeuristic nfh(G);
+    nfh.run();
+    EXPECT_THAT(nfh.getNeighborhoodFunction(), testing::IsEmpty());
+}
+
 TEST_P(DistanceGTest, testAPSPWithRemovedNodeZero) {
     const auto G = generatePathGraphWithoutNodeZero();
 
