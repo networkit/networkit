@@ -11,14 +11,17 @@
 #include <networkit/community/NMIDistance.hpp>
 #include <networkit/community/PartitionIntersection.hpp>
 
+#include <stdexcept>
+
 namespace NetworKit {
 
 double NMIDistance::getDissimilarity(const Graph &G, const Partition &zeta, const Partition &eta) {
 
     double n = G.numberOfNodes();
 
-    if (n == 0) { // the only clustering of the empty graph is the empty one; the
-                  // probabilities and entropies below would be 0/0 (NaN)
+    // The only clustering of the empty graph is the empty one; the probabilities and
+    // entropies below would be 0/0 (NaN).
+    if (n == 0) {
         return 0.0;
     }
 

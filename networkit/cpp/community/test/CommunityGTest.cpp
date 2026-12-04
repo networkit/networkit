@@ -579,7 +579,9 @@ TEST_F(CommunityGTest, testNMIDistanceEmptyGraph) {
     Graph G3(3);
     Partition incomplete(3);
     incomplete.addToSubset(0, 0);
-    EXPECT_THROW(NMIDistance().getDissimilarity(G3, incomplete, incomplete), std::invalid_argument);
+    EXPECT_THAT([&]() -> void { NMIDistance().getDissimilarity(G3, incomplete, incomplete); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("do not assign all nodes")));
 }
 
 TEST_F(CommunityGTest, testSampledRandMeasures) {
