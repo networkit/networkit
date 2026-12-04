@@ -14,8 +14,8 @@
 #include <networkit/graph/GraphTools.hpp>
 
 #include <memory>
-#include <stdexcept>
 #include <omp.h>
+#include <stdexcept>
 
 namespace NetworKit {
 

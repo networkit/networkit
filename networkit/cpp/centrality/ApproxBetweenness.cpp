@@ -18,8 +18,8 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
-#include <stdexcept>
 #include <omp.h>
+#include <stdexcept>
 
 namespace NetworKit {
 
