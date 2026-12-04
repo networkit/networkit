@@ -545,5 +545,26 @@ class TestDistance(unittest.TestCase):
 		self.assertAlmostEqual(d[1][0], 2.0)
 		self.assertAlmostEqual(d[0][0], 0.0)
 
+	def testDynBFSEdgeInsertionBeyondMaxDistance(self):
+		# Nodes queued at levels >= the previously reached maximum distance used to be
+		# dropped, leaving nodes reachable via the new edge at infinity.
+		ev_type = nk.dynamics.GraphEventType
+
+		for edges, new_edge in ((((0, 1), (1, 2), (2, 3)), (3, 4)),
+		                        (((0, 1), (2, 3)), (1, 2))):
+			with self.subTest(edges=edges, new_edge=new_edge):
+				G = nk.Graph(5)
+				for u, v in edges:
+					G.addEdge(u, v)
+				dyn = nk.distance.DynBFS(G, 0)
+				dyn.run()
+				u, v = new_edge
+				G.addEdge(u, v)
+				dyn.update(nk.dynamics.GraphEvent(ev_type.EDGE_ADDITION, u, v, 1.0))
+				bfs = nk.distance.BFS(G, 0)
+				bfs.run()
+				self.assertEqual(dyn.getDistances(), bfs.getDistances())
+
+
 if __name__ == "__main__":
 	unittest.main()

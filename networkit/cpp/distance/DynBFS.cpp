@@ -79,25 +79,35 @@ void DynBFS::updateBatch(std::span<const GraphEvent> batch) {
     std::vector<std::queue<node>> queues(maxDistance + 2);
     mod = false;
 
+    auto enqueue = [&](count level, node x) {
+        if (level >= queues.size()) {
+            queues.resize(level + 2);
+        }
+        if (level > maxDistance) {
+            maxDistance = level;
+        }
+        queues[level].push(x);
+    };
+
     // insert nodes from the batch whose distance has changed (affected nodes) into the queues
     for (const GraphEvent &edge : batch) {
         if (edge.type == GraphEvent::EDGE_ADDITION) {
             if (distances[edge.u] == infDist && (G->isDirected() || distances[edge.v] == infDist))
                 continue;
             if (!G->isDirected() && distances[edge.u] > distances[edge.v]) {
-                queues[distances[edge.v] + 1].push(edge.u);
+                enqueue(static_cast<count>(distances[edge.v] + 1), edge.u);
             }
             if (distances[edge.v] > distances[edge.u]) {
-                queues[distances[edge.u] + 1].push(edge.v);
+                enqueue(static_cast<count>(distances[edge.u] + 1), edge.v);
             }
         } else if (edge.type == GraphEvent::EDGE_REMOVAL) { // edge deletion.
             if (distances[edge.u] == infDist || distances[edge.v] == infDist)
                 continue;
             if (!G->isDirected() && distances[edge.u] > distances[edge.v]) {
-                queues[distances[edge.v] + 1].push(edge.u);
+                enqueue(static_cast<count>(distances[edge.v] + 1), edge.u);
             }
             if (distances[edge.v] > distances[edge.u]) {
-                queues[distances[edge.u] + 1].push(edge.v);
+                enqueue(static_cast<count>(distances[edge.u] + 1), edge.v);
             }
         } else
             throw std::runtime_error(
@@ -106,11 +116,9 @@ void DynBFS::updateBatch(std::span<const GraphEvent> batch) {
     // extract nodes from the queues and scan incident edges
     std::queue<node> visited;
 
-    for (count m = 1; m < maxDistance; ++m) {
-        if (m >= maxDistance - 1 && (!queues[m].empty() || !queues[m + 1].empty())) {
-            ++maxDistance;
-            queues.emplace_back();
-        }
+    // maxDistance is updated by enqueue whenever a node is queued beyond it, so that
+    // levels at (and beyond) the previous maximum are not dropped
+    for (count m = 1; m <= maxDistance; ++m) {
         mod = mod || (!queues[m].empty());
         while (!queues[m].empty()) {
             node w = queues[m].front();
@@ -138,7 +146,7 @@ void DynBFS::updateBatch(std::span<const GraphEvent> batch) {
                 G->forNeighborsOf(w, [&](node z) {
                     // w is a predecessor for z
                     if (distances[w] == infDist || distances[z] >= double(m) + 1.0) {
-                        queues[m + 1].push(z);
+                        enqueue(m + 1, z);
                         color[z] = GRAY;
                     }
                 });
@@ -150,17 +158,13 @@ void DynBFS::updateBatch(std::span<const GraphEvent> batch) {
                     G->forNeighborsOf(w, [&](node z) {
                         // w was a predecessor for z
                         if (distances[z] > m && distances[z] < infDist) {
-                            queues[m + 1].push(z);
+                            enqueue(m + 1, z);
                             color[z] = GRAY;
                         }
                     });
                 }
                 if (con != infDist) {
-                    if (con > maxDistance) {
-                        queues.resize(con + 1);
-                        maxDistance = con;
-                    }
-                    queues[con].push(w);
+                    enqueue(static_cast<count>(con), w);
                 }
             }
         }
