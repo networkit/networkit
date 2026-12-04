@@ -6,6 +6,7 @@
  */
 
 #include <span>
+#include <stdexcept>
 
 #include <gtest/gtest.h>
 
@@ -99,6 +100,19 @@ TEST_P(DynBetweennessGTest, runDynApproxBetweennessSmallGraph) {
     bc.run();
     dynbc.update(event);
     compareAgainstBaseline(G, dynbc.scores(), bc.scores(), true);
+}
+
+TEST_P(DynBetweennessGTest, runDynApproxBetweennessInvalidParameters) {
+    // Same formula as ApproxBetweenness: epsilon == 0 makes the number of samples
+    // infinite and run() never returns.
+    Graph G(10, isWeighted(), isDirected());
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+
+    EXPECT_THROW(DynApproxBetweenness(G, 0.0, 0.1), std::invalid_argument);
+    EXPECT_THROW(DynApproxBetweenness(G, 0.01, 0.0), std::invalid_argument);
+    EXPECT_THROW(DynApproxBetweenness(G, 0.01, 1.0), std::invalid_argument);
 }
 
 TEST_P(DynBetweennessGTest, runDynApproxBetweennessSmallGraphEdgeDeletion) {

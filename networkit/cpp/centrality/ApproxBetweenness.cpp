@@ -18,13 +18,20 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <stdexcept>
 #include <omp.h>
 
 namespace NetworKit {
 
 ApproxBetweenness::ApproxBetweenness(const Graph &G, double epsilon, double delta,
                                      double universalConstant)
-    : Centrality(G, true), epsilon(epsilon), delta(delta), universalConstant(universalConstant) {}
+    : Centrality(G, true), epsilon(epsilon), delta(delta), universalConstant(universalConstant) {
+    if (epsilon <= 0.0 || delta <= 0.0 || delta >= 1.0 || universalConstant <= 0.0) {
+        throw std::invalid_argument(
+            "ApproxBetweenness: epsilon and universalConstant must be positive and delta must "
+            "lie in (0, 1)");
+    }
+}
 
 void ApproxBetweenness::run() {
     Aux::SignalHandler handler;

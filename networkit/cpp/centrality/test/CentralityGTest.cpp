@@ -974,6 +974,34 @@ TEST_F(CentralityGTest, testApproxClosenessCentralityOnToyGraph) {
     EXPECT_NEAR(0.2, maximum2, tol);
 }
 
+TEST_F(CentralityGTest, testApproxClosenessInvalidParameters) {
+    // Zero samples were only guarded by an assert; in release builds the score
+    // normalization divides by zero.
+    Graph G(6, false, false);
+    G.addEdge(0, 2);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(2, 4);
+    G.addEdge(3, 5);
+    G.addEdge(4, 5);
+
+    EXPECT_THROW(ApproxCloseness(G, 0, 0.1, false), std::invalid_argument);
+    EXPECT_THROW(ApproxCloseness(G, 6, -1.0, false), std::invalid_argument);
+}
+
+TEST_F(CentralityGTest, testEstimateBetweennessInvalidSampleCount) {
+    // Zero samples made the normalization divide by zero, yielding NaN scores.
+    Graph G(6, false, false);
+    G.addEdge(0, 2);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(2, 4);
+    G.addEdge(3, 5);
+    G.addEdge(4, 5);
+
+    EXPECT_THROW(EstimateBetweenness(G, 0), std::invalid_argument);
+}
+
 TEST_F(CentralityGTest, testApproxClosenessCentralityOnDirectedToyGraph) {
     /* Graph:
      0 -> 3
