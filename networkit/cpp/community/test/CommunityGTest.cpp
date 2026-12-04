@@ -176,7 +176,9 @@ TEST_F(CommunityGTest, testConductanceSparseSubsetIds) {
     incomplete.setUpperBound(2);
     incomplete.addToSubset(0, 0);
     incomplete.addToSubset(1, 1);
-    EXPECT_THROW(cond.getQuality(incomplete, G), std::runtime_error);
+    EXPECT_THAT([&]() -> void { cond.getQuality(incomplete, G); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("all nodes to be assigned")));
 }
 
 TEST_F(CommunityGTest, testIsolatedInterpartitionConductance) {
