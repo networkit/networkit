@@ -154,6 +154,21 @@ class TestCommunity(unittest.TestCase):
 		JM = nk.community.JaccardMeasure()
 		self.assertIsInstance(JM.getDissimilarity(self.LL, PLMLLP, PLPLLP),float)
 
+	def testJaccardMeasureUnassignedPartition(self):
+		# Partitions with unassigned nodes used to be indexed with index::none
+		# (assert in debug builds, out-of-bounds write in release builds).
+		G = nk.Graph(4)
+		G.addEdge(0, 1)
+		G.addEdge(2, 3)
+		full = nk.Partition(4)
+		full.allToSingletons()
+		partial = nk.Partition(4)
+		for u in range(3):
+			partial.addToSubset(0, u)  # node 3 stays unassigned
+		JM = nk.community.JaccardMeasure()
+		self.assertRaises(ValueError, JM.getDissimilarity, G, full, partial)
+		self.assertRaises(ValueError, JM.getDissimilarity, G, partial, full)
+
 	def testLPDegreeOrdered(self):
 		CL = nk.community.LPDegreeOrdered(self.L)
 		CLL = nk.community.LPDegreeOrdered(self.LL)
