@@ -5,6 +5,8 @@
  *      Author: Christian Staudt (christian.staudt@kit.edu)
  */
 
+#include <algorithm>
+
 #include <gtest/gtest.h>
 
 #include <networkit/auxiliary/Log.hpp>
@@ -69,6 +71,23 @@ TEST_F(IndependentSetGTest, debugLubyWithSelfLoops) {
         }
     }
     INFO("independent set size: ", size, "/", n);
+}
+
+TEST_F(IndependentSetGTest, testLubyWithDeletedNodes) {
+    // The internal vectors used to be sized after numberOfNodes() while being indexed by
+    // node id, which accessed memory out of bounds on graphs with deleted nodes.
+    Graph G(10);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 4);
+    for (node u = 5; u < 10; ++u) {
+        G.removeNode(u);
+    }
+    Luby luby;
+    std::vector<bool> independentSet = luby.run(G);
+    ASSERT_EQ(independentSet.size(), G.upperNodeIdBound());
+    EXPECT_TRUE(Luby().isIndependentSet(independentSet, G));
+    EXPECT_GE(std::count(independentSet.begin(), independentSet.end(), true), 1);
 }
 
 } /* namespace NetworKit */
