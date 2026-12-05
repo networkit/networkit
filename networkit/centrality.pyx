@@ -3009,7 +3009,7 @@ cdef extern from "<networkit/centrality/ComplexPaths.hpp>":
 		vector[double] getPLci() except +
 		void normalize() except +
 		vector[node] getAdopters() except +
-		_Graph &getComplexGraph() except +
+		_Graph getComplexGraph() except +
 
 cdef class ComplexPaths(Algorithm):
 	""" 
