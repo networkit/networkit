@@ -324,6 +324,35 @@ TEST_F(CommunityGTest, testParallelLeiden) {
     EXPECT_TRUE(GraphClusteringTools::isProperClustering(G, zeta2));
 }
 
+TEST_F(CommunityGTest, testParallelLeidenDeletedNodes) {
+    // Graphs with deleted nodes are not supported by the internal level bookkeeping of
+    // ParallelLeiden and used to result in out-of-bounds accesses (crashes) or endless
+    // refinement loops (hangs), e.g. a 5-cycle with one node deleted.
+    Graph G(5);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 4);
+    G.addEdge(4, 0);
+    G.removeNode(2);
+    ParallelLeiden pl(G);
+    pl.run();
+    EXPECT_TRUE(GraphClusteringTools::isProperClustering(G, pl.getPartition()));
+
+    Graph G2(20);
+    for (node u = 0; u < 20; ++u) {
+        for (node v = u + 1; v < std::min<node>(u + 4, 20); ++v) {
+            G2.addEdge(u, v);
+        }
+    }
+    G2.removeNode(3);
+    G2.removeNode(11);
+    G2.removeNode(15);
+    ParallelLeiden pl2(G2);
+    pl2.run();
+    EXPECT_TRUE(GraphClusteringTools::isProperClustering(G2, pl2.getPartition()));
+}
+
 TEST_F(CommunityGTest, testDeletedNodesPLM) {
     METISGraphReader reader;
     Modularity modularity;

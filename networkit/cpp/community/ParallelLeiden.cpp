@@ -1,10 +1,14 @@
+#include <algorithm>
 #include <atomic>
 #include <condition_variable>
+#include <memory>
+#include <unordered_map>
 #include <omp.h>
 #include <queue>
 #include <thread>
 #include <tlx/unused.hpp>
 #include <networkit/auxiliary/Timer.hpp>
+#include <networkit/graph/GraphTools.hpp>
 #include <networkit/coarsening/ParallelPartitionCoarsening.hpp>
 #include <networkit/community/ParallelLeiden.hpp>
 
@@ -12,7 +16,10 @@ namespace NetworKit {
 ParallelLeiden::ParallelLeiden(const Graph &graph, int iterations, bool randomize, double gamma)
     : CommunityDetectionAlgorithm(graph), gamma(gamma), numberOfIterations(iterations),
       random(randomize) {
-    this->result = Partition(graph.numberOfNodes());
+    // result is indexed by node ids; on graphs with deleted nodes the number of nodes
+    // is smaller than the upper node id bound, so the partition must be sized after
+    // the node id bound to keep result[u] in bounds.
+    this->result = Partition(graph.upperNodeIdBound());
     this->result.allToSingletons();
 }
 
@@ -20,6 +27,20 @@ void ParallelLeiden::run() {
     if (VECTOR_OVERSIZE < 1) {
         throw std::invalid_argument("VECTOR_OVERSIZE cant be smaller than 1");
     }
+
+    const Graph *const original = G;
+    std::unordered_map<node, node> nodeIdMap;
+    std::unique_ptr<Graph> compacted;
+    if (G->numberOfNodes() != G->upperNodeIdBound()) {
+        // The hierarchical bookkeeping of this algorithm assumes continuous node ids:
+        // on graphs with deleted nodes, communities can never shrink to the node count
+        // (and partitions get indexed out of bounds). Run on a compacted copy of the
+        // graph and map the resulting partition back afterwards.
+        nodeIdMap = GraphTools::getContinuousNodeIds(*G);
+        compacted = std::make_unique<Graph>(GraphTools::getCompactedGraph(*G, nodeIdMap));
+        G = compacted.get();
+    }
+
     auto totalTime = Aux::Timer();
     totalTime.start();
     do { // Leiden iteration
@@ -42,12 +63,17 @@ void ParallelLeiden::run() {
             handler.assureRunning();
             ParallelPartitionCoarsening ppc(*currentGraph, refined); // Aggregate graph
             ppc.run();
+
             auto temp = std::move(ppc.getCoarseGraph());
             auto map = std::move(ppc.getFineToCoarseNodeMapping());
             // Maintain Partition, add every coarse Node to the community its fine Nodes were in
             //  unlike in louvain, 2 coarse Nodes can belong to the same community
             Partition p(temp.numberOfNodes());
-            p.setUpperBound(result.upperBound());
+            // Coarse node ids (i.e. map[u]) enumerate the communities of the refined
+            // partition. The refinement may create more communities than result has
+            // subsets (this happens, e.g., on graphs with deleted nodes), so using
+            // result.upperBound() here would make p[map[u]] write out of bounds.
+            p.setUpperBound(std::max(result.upperBound(), temp.upperNodeIdBound()));
             currentGraph->parallelForNodes([&](node u) { p[map[u]] = result[u]; });
 
             mappings.emplace_back(std::move(map));
@@ -58,6 +84,14 @@ void ParallelLeiden::run() {
         flattenPartition();
         INFO("Leiden iteration done, took ", totalTime.elapsedTag(), "so far");
     } while (changed && numberOfIterations > 0);
+
+    if (compacted) {
+        Partition mapped(original->upperNodeIdBound());
+        mapped.setUpperBound(std::max(result.upperBound(), mapped.upperBound()));
+        original->forNodes([&](node u) { mapped[u] = result[nodeIdMap[u]]; });
+        result = std::move(mapped);
+        G = original;
+    }
     hasRun = true;
 }
 
@@ -167,7 +201,11 @@ void ParallelLeiden::parallelMove(const Graph &graph) {
         std::vector<double> cutWeights(communityVolumes.capacity());
         std::vector<index> pointers;
         int start = tshare * order[omp_get_thread_num()];
-        int end = (1 + order[omp_get_thread_num()]) * tshare;
+        // upperNodeIdBound() may not be divisible by tshare: the last thread's range
+        // must not exceed the graph's node id bound, otherwise graph.hasNode(i) reads
+        // out of bounds and invalid nodes are pushed into currentNodes.
+        int end = std::min((1 + order[omp_get_thread_num()]) * tshare,
+                           static_cast<int>(graph.upperNodeIdBound()));
 
         for (int i = start; i < end; i++) {
             if (graph.hasNode(i)) {
@@ -352,7 +390,11 @@ void ParallelLeiden::parallelMove(const Graph &graph) {
 }
 
 Partition ParallelLeiden::parallelRefine(const Graph &graph) {
-    Partition refined(graph.numberOfNodes());
+    // The partition is indexed by node ids, not by number of nodes: on graphs with
+    // deleted nodes graph.numberOfNodes() < graph.upperNodeIdBound(), so the former
+    // would make refined[u] (and the arrays sized after refined.upperBound()) write
+    // out of bounds.
+    Partition refined(graph.upperNodeIdBound());
     refined.allToSingletons();
     DEBUG("Starting refinement with ", result.numberOfSubsets(), " partitions");
     std::vector<uint_fast8_t> singleton(refined.upperBound(), true);
