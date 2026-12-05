@@ -578,6 +578,23 @@ TEST_F(CommunityGTest, testNMIDistance) {
     EXPECT_LE(0.0, distSingleIntersection) << "NMID always needs to be 0 or positive";
 }
 
+TEST_F(CommunityGTest, testNMIDistanceEmptyGraph) {
+    // n == 0: the cluster probabilities are 0/0 (NaN) and the entropy asserts fire.
+    Graph G(0);
+    Partition zeta(0);
+    Partition eta(0);
+    EXPECT_DOUBLE_EQ(0.0, NMIDistance().getDissimilarity(G, zeta, eta));
+
+    // Unassigned elements have id index::none, which indexes size_* out of bounds in
+    // NDEBUG builds.
+    Graph G3(3);
+    Partition incomplete(3);
+    incomplete.addToSubset(0, 0);
+    EXPECT_THAT([&]() -> void { NMIDistance().getDissimilarity(G3, incomplete, incomplete); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("do not assign all nodes")));
+}
+
 TEST_F(CommunityGTest, testSampledRandMeasures) {
     count n = 42;
     // make complete graph
