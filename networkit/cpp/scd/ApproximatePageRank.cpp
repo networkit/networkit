@@ -6,6 +6,8 @@
  */
 
 #include <queue>
+#include <stdexcept>
+#include <string>
 
 #include <networkit/scd/ApproximatePageRank.hpp>
 
@@ -15,6 +17,13 @@ ApproximatePageRank::ApproximatePageRank(const Graph &g, double alpha, double ep
     : g(&g), alpha(alpha), eps(epsilon) {}
 
 std::vector<std::pair<node, double>> ApproximatePageRank::run(const std::set<node> &seeds) {
+    for (node s : seeds) {
+        if (!g->hasNode(s)) {
+            throw std::invalid_argument("ApproximatePageRank: seed " + std::to_string(s)
+                                        + " is not a node of the graph");
+        }
+    }
+
     double initRes = 1.0 / seeds.size();
     std::queue<node> activeNodes;
     for (node s : seeds) {

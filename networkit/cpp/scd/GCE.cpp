@@ -113,6 +113,7 @@ std::set<node> expandseedInternal(const Graph &g, const std::set<node> &seeds) {
 }
 
 std::set<node> GCE::expandOneCommunity(const std::set<node> &s) {
+    checkSeeds(s);
     if (objective == "M") {
         return expandseedInternal<true>(*g, s);
     } else if (objective == "L") {

@@ -70,6 +70,12 @@ public:
 
 protected:
     const Graph *g;
+
+    /**
+     * Throws std::invalid_argument if any seed is not a node of the graph.
+     * Derived classes should call this at the beginning of expandOneCommunity.
+     */
+    void checkSeeds(const std::set<node> &seeds) const;
 };
 
 } /* namespace NetworKit */
