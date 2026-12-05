@@ -692,5 +692,19 @@ class TestGraphTools(unittest.TestCase):
 		G = nk.readGraph("input/hep-th.graph", nk.Format.METIS)
 		self.assertFalse(nk.graphtools.isBipartite(G))
 
+	def testRandomNodesDeletedNodes(self):
+		# alreadySelected used to be sized after the number of nodes while being indexed
+		# by node id, which accessed memory out of bounds on graphs with deleted nodes.
+		G = nk.Graph(300)
+		for u in range(149):
+			G.removeNode(u)
+		for u, v in [(200, 201), (250, 251), (260, 261), (290, 291), (150, 151), (151, 152)]:
+			G.addEdge(u, v)
+		for _ in range(200):
+			nodes = nk.graphtools.randomNodes(G, 5)
+			self.assertEqual(len(nodes), 5)
+			self.assertEqual(len(set(nodes)), 5)
+			self.assertTrue(all(G.hasNode(u) for u in nodes))
+
 if __name__ == "__main__":
 	unittest.main()
