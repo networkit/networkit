@@ -13,6 +13,8 @@
 #include <atomic>
 #include <cassert>
 #include <cmath>
+#include <cstdint>
+#include <limits>
 #include <random>
 
 #include <networkit/Globals.hpp>
@@ -83,6 +85,9 @@ public:
     template <typename Handle>
     count forEdgesParallel(Handle handle) {
         std::atomic<count> numEdges{0};
+        // Draw the base seed once (sequentially) so that the graph only depends on
+        // the global random stream and on @a curr, but not on the number of threads.
+        const uint64_t baseSeed = Aux::Random::integer();
         if (directed) {
 #pragma omp parallel
             {
@@ -94,7 +99,7 @@ public:
                 const node last_node = std::min<node>(n, (tid + 1) * chunk_size);
 
                 const auto localNumEdges =
-                    enumerate<true>(handle, tid, prob, first_node, last_node);
+                    enumerate<true>(handle, tid, prob, first_node, last_node, baseSeed);
                 numEdges.fetch_add(localNumEdges, std::memory_order_relaxed);
             }
         } else {
@@ -121,7 +126,7 @@ public:
 
                 if (first_node < last_node) {
                     const auto localNumEdges =
-                        enumerate<false>(handle, tid, prob, first_node, last_node);
+                        enumerate<false>(handle, tid, prob, first_node, last_node, baseSeed);
                     numEdges.fetch_add(localNumEdges, std::memory_order_relaxed);
                 }
             }
@@ -136,10 +141,11 @@ public:
      */
     template <typename Handle>
     count forEdges(Handle handle) {
+        const uint64_t baseSeed = Aux::Random::integer();
         if (directed) {
-            return enumerate<true>(handle, 0, prob, 0, n);
+            return enumerate<true>(handle, 0, prob, 0, n, baseSeed);
         } else {
-            return enumerate<false>(handle, 0, prob, 0, n);
+            return enumerate<false>(handle, 0, prob, 0, n, baseSeed);
         }
     }
 
@@ -153,11 +159,26 @@ private:
     const double prob;   //< probability p
     const bool directed; //< true if a directed graph should be generated
 
+    // SplitMix64 PRNG seeded per row by enumerate_(). It is declared at class scope because
+    // clang-14 reports its result_type as an unused local typedef inside a function template.
+    struct RowPRNG {
+        using result_type = uint64_t;
+        result_type state;
+        static constexpr result_type min() { return 0; }
+        static constexpr result_type max() { return std::numeric_limits<result_type>::max(); }
+        result_type operator()() {
+            result_type z = (state += 0x9e3779b97f4a7c15ULL);
+            z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
+            z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
+            return z ^ (z >> 31);
+        }
+    };
+
     // In the undirected case we only traverse the lower triangle (excluding the
     // diagonal) of the adjacency matrix
     template <bool Directed, typename Handle>
     count enumerate(Handle handle, unsigned tid, double prob, const node node_begin,
-                    const node node_end) const {
+                    const node node_end, uint64_t baseSeed) const {
         if (prob > 0.9) {
             // for p > 0.5 we invert the generator and draw the edges NOT in the graph.
             // While this does not change the asymptotical work, it decrease the
@@ -182,18 +203,18 @@ private:
                 }
             };
 
-            enumerate_<Directed>(complement_graph, tid, 1.0 - prob, node_begin, node_end);
+            enumerate_<Directed>(complement_graph, tid, 1.0 - prob, node_begin, node_end, baseSeed);
             complement_graph(tid, node_end, 0);
 
             return num_edges;
         }
 
-        return enumerate_<Directed>(handle, tid, prob, node_begin, node_end);
+        return enumerate_<Directed>(handle, tid, prob, node_begin, node_end, baseSeed);
     }
 
     template <bool Directed, typename Handle>
     count enumerate_(Handle handle, unsigned tid, double prob, const node node_begin,
-                     const node node_end) const {
+                     const node node_end, uint64_t baseSeed) const {
         Aux::SignalHandler handler;
 
         if (prob < std::pow(n, -3.0)) {
@@ -203,40 +224,37 @@ private:
 
         const double inv_log2_cp = 1.0 / std::log2(1.0 - prob);
 
-        // random source
-        auto &prng = Aux::Random::getURNG(); // this is thread local
         auto distr = get_distribution<UseFixedPoint>();
 
+        // Each row is generated from an independent PRNG seeded by @a baseSeed and @a curr,
+        // so that the generated graph is independent of the number of threads. The geometric
+        // skip stream is memoryless, hence restarting it per row yields the same distribution
+        // as one stream traversing the (lower) adjacency matrix.
         count curr = node_begin;
         if (!Directed && !curr)
             curr = 1;
-        node next = -1;
 
-        node max_skip = 0;
         count numEdges = 0;
 
         while (curr < node_end) {
             handler.assureRunning();
-            // compute new step length
-            auto skip = skip_distance(distr(prng), inv_log2_cp);
-            next += skip;
-            if (skip > max_skip)
-                max_skip = skip;
 
-            // check if at end of row (assuming an average degree of 1,
-            // its typically faster to repeatedly subtract than to
-            // divide; it is in any case easier easier ...)
-            while (next >= (Directed ? n : curr)) {
-                // adapt to next row
-                next = next - (Directed ? n : curr);
-                curr++;
-            }
+            RowPRNG prng{baseSeed ^ (0x9e3779b97f4a7c15ULL * (static_cast<uint64_t>(curr) + 1ULL))};
+            const count rowLength = (Directed ? n : static_cast<count>(curr));
+            node next = -1;
 
-            // insert edge
-            if (curr < node_end) {
+            while (true) {
+                // compute new step length
+                auto skip = skip_distance(distr(prng), inv_log2_cp);
+                next += skip;
+                if (next >= rowLength)
+                    break;
+
                 numEdges++;
                 callHandle(handle, tid, curr, next);
             }
+
+            ++curr;
         }
 
         return numEdges;
