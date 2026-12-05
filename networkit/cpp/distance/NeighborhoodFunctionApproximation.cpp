@@ -53,7 +53,6 @@ void NeighborhoodFunctionApproximation::run() {
     std::vector<unsigned int> bitmasks(k, 0);
     Aux::Random::setSeed(Aux::Random::getSeed(), true);
     G->parallelForNodes([&](node v) {
-        mCurr[v] = bitmasks;
         mPrev[v] = bitmasks;
         activeNodes[v] = 1;
         // set one bit in each bitmask with probability P(bit i=1) = 0.5^(i+1), i=0,..
@@ -67,6 +66,8 @@ void NeighborhoodFunctionApproximation::run() {
             // add the current bit to the maximum-bitmask
             localHighest[omp_get_thread_num()][j] |= mPrev[v][j];
         }
+        // Every node reaches itself at distance zero, including isolated nodes.
+        mCurr[v] = mPrev[v];
     });
 #pragma omp parallel for
     for (omp_index i = 0; i < static_cast<omp_index>(k); ++i) {

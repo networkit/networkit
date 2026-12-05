@@ -960,6 +960,21 @@ TEST_F(DistanceGTest, testNeighborhoodFunctionApproximation) {
     EXPECT_EQ(exact.size(), approximated.size());
 }
 
+TEST_F(DistanceGTest, testNeighborhoodFunctionApproximationSingleton) {
+    // Node 3 is the only node: ids 0..2 are deleted.
+    Graph G(4);
+    for (node u = 0; u < 3; ++u) {
+        G.removeNode(u);
+    }
+
+    NeighborhoodFunctionApproximation anf(G);
+    anf.run();
+
+    ASSERT_TRUE(anf.hasFinished());
+    // With its own mask initialized, the singleton converges in one round.
+    EXPECT_THAT(anf.getNeighborhoodFunction(), testing::SizeIs(1));
+}
+
 TEST_F(DistanceGTest, testNeighborhoodFunctionHeuristic) {
     METISGraphReader reader;
     Graph G = GraphTools::toUnweighted(reader.read("input/lesmis.graph"));
