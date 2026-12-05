@@ -1684,6 +1684,46 @@ TEST_F(CentralityGTest, testLaplacianCentralityNormalized) {
     EXPECT_EQ(0.04, scores[5]);
 }
 
+TEST_F(CentralityGTest, testLaplacianCentralityEmptyGraph) {
+    Graph G(0);
+
+    for (bool normalized : {false, true}) {
+        LaplacianCentrality lc(G, normalized);
+        lc.run();
+        EXPECT_THAT(lc.scores(), testing::IsEmpty());
+    }
+}
+
+TEST_F(CentralityGTest, testLaplacianCentralityWithoutEdges) {
+    Graph G(3, true, true);
+
+    LaplacianCentrality lc(G, true);
+    lc.run();
+
+    EXPECT_THAT(lc.scores(), testing::ElementsAre(0.0, 0.0, 0.0));
+}
+
+TEST_F(CentralityGTest, testLaplacianCentralityIsolatedNode) {
+    // Node 2 is isolated and node 3 has been deleted: both have zero energy, so
+    // normalizing must not produce nan.
+    Graph G(4, true);
+    G.addEdge(0, 1, 2.0);
+    G.removeNode(3);
+
+    LaplacianCentrality unnormalized(G, false);
+    unnormalized.run();
+    EXPECT_DOUBLE_EQ(16.0, unnormalized.score(0));
+    EXPECT_DOUBLE_EQ(16.0, unnormalized.score(1));
+    EXPECT_DOUBLE_EQ(0.0, unnormalized.score(2));
+
+    LaplacianCentrality normalized(G, true);
+    normalized.run();
+    EXPECT_DOUBLE_EQ(1.0, normalized.score(0));
+    EXPECT_DOUBLE_EQ(1.0, normalized.score(1));
+    EXPECT_DOUBLE_EQ(0.0, normalized.score(2));
+    EXPECT_DOUBLE_EQ(0.0, normalized.score(3));
+}
+
 TEST_F(CentralityGTest, testLaplacianCentralityUnweighted) {
     Graph G(6);
 
