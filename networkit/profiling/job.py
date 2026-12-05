@@ -22,4 +22,4 @@ class Job:
 		
 	def run(self):
 		""" computation """
-		raise Error("abstract class: overwrite this method")
+		raise NotImplementedError("abstract class: overwrite this method")

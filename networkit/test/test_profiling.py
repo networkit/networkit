@@ -3,6 +3,7 @@ import multiprocessing
 import unittest
 
 import networkit as nk
+from networkit.profiling.job import Job
 from networkit.profiling.multiprocessing_helper import ThreadPool
 from networkit.profiling.profiling import Config, Profile
 
@@ -22,6 +23,13 @@ class TestThreadPoolWorkers(unittest.TestCase):
 			for worker in workers:
 				worker.join(timeout=30)
 		self.assertEqual([worker.is_alive() for worker in workers], [False, False])
+
+
+class TestJob(unittest.TestCase):
+	def testRunRaisesNotImplementedError(self):
+		with self.assertRaises(NotImplementedError) as ctx:
+			Job("type", "name").run()
+		self.assertIn("overwrite this method", str(ctx.exception))
 
 
 class TestProfilingConfig(unittest.TestCase):
