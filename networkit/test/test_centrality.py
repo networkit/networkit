@@ -851,5 +851,22 @@ class TestCentrality(unittest.TestCase):
                 self.assertAlmostEqual(score_thc, score, delta=tol)
 
 
+    def testApproxClosenessDisconnected(self):
+        # On disconnected graphs ApproxCloseness used to abort (assertion in the Dijkstra
+        # ordering) and silently computed wrong scores without it.
+        G = nk.Graph(5, weighted=True)
+        G.addEdge(0, 4, 0.5)
+        G.addEdge(0, 2, 1.0)
+        G.addEdge(1, 3, 1.0)
+        scores = nk.centrality.ApproxCloseness(G, 20).run().scores()
+        self.assertEqual(len(scores), 5)
+
+        GW = nk.Graph(4, weighted=True)
+        GW.addEdge(0, 1, 0.5)
+        GW.addEdge(2, 3, 0.5)
+        scores = nk.centrality.ApproxCloseness(GW, 20).run().scores()
+        self.assertEqual(len(scores), 4)
+
+
 if __name__ == "__main__":
     unittest.main()
