@@ -404,4 +404,27 @@ TEST_F(SelectiveCDGTest, debugLTE) {
     INFO(community);
 }
 
+TEST_F(SelectiveCDGTest, testLocalTTriangleFreeGraph) {
+    // LocalT's sanity check compared a local id against the result set of global ids and
+    // aborted on small graphs (e.g. a triangle-free cycle) where the local index of a
+    // shell node numerically equals a global node id already in the result.
+    Graph G(10);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 0);
+    G.addEdge(4, 5);
+    G.addEdge(5, 6);
+    G.addEdge(6, 7);
+    G.addEdge(7, 8);
+    G.addEdge(8, 4);
+
+    LocalT localT(G);
+    auto com0 = localT.expandOneCommunity(0);
+    EXPECT_EQ(com0, (std::set<node>{0, 1, 2, 3}));
+
+    auto com4 = localT.expandOneCommunity(4);
+    EXPECT_EQ(com4, (std::set<node>{4, 5, 6, 7, 8}));
+}
+
 } /* namespace NetworKit */
