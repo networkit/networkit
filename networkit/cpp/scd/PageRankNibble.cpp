@@ -82,6 +82,7 @@ std::set<node> PageRankNibble::bestSweepSet(std::vector<std::pair<node, double>>
 }
 
 std::set<node> PageRankNibble::expandOneCommunity(const std::set<node> &seeds) {
+    checkSeeds(seeds);
     DEBUG("APR(g, ", alpha, ", ", epsilon, ")");
     ApproximatePageRank apr(*g, alpha, epsilon);
     std::vector<std::pair<node, double>> pr = apr.run(seeds);
