@@ -269,6 +269,30 @@ class TestCentrality(unittest.TestCase):
         res = CP.getAdopters()
         self.assertListEqual(res, [0, 2])
 
+    def testComplexPathsGetComplexGraph(self):
+        # Regression test: the Cython declaration used a reference return
+        # (_Graph &getComplexGraph()) while the C++ method returns by value.
+        # This wrote through a null reference (undefined behavior/crash).
+        G = nk.Graph(8)
+        G.addEdge(0, 2)
+        G.addEdge(1, 2)
+        G.addEdge(2, 3)
+        G.addEdge(2, 4)
+        G.addEdge(3, 5)
+        G.addEdge(4, 5)
+        G.addEdge(4, 7)
+        G.addEdge(5, 6)
+        G.addEdge(6, 7)
+
+        CP = nk.centrality.ComplexPaths(G, 2, "singleNode", 0)
+        CP.run()
+        resG = CP.getComplexGraph()
+        self.assertEqual(resG.numberOfNodes(), 8)
+        self.assertEqual(resG.numberOfEdges(), 4)
+        del resG
+        import gc
+        gc.collect()
+
     def testDegreeCentrality(self):
         g = nk.Graph(8, False, False)
 
