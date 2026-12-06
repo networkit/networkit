@@ -291,6 +291,7 @@ cdef class SSSP(Algorithm):
 
 		For this functionality to be available, storeNodesSortedByDistance has to be set to true in the constructor.
 		There are no guarantees regarding the ordering of two nodes with the same distance to the source.
+		If a target node is set and reached, it is the last element of the returned list.
 
 		Returns
 		-------
@@ -1398,7 +1399,7 @@ cdef class Dijkstra(SSSP):
 	storePaths : bool, optional
 		Controls whether to store paths and number of paths. Default: True
 	storeNodesSortedByDistance : bool, optional
-		Controls whether to store nodes sorted by distance. Default: False
+		Controls whether to store nodes sorted by distance. When `target` is set and reached, it is the last element of the list. Default: False
 	target: int or None, optional
 		Terminate search when the target has been reached. In default-mode, this target is set to None.
 	"""
