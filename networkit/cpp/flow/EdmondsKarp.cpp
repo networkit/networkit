@@ -80,7 +80,9 @@ edgeweight EdmondsKarp::directedBFS(const std::vector<count> &reverseEdges,
         bool sinkReached = false;
 
         graph->forNeighborsOf(u, [&](node, node v, edgeweight weight, edgeid eid) {
-            if (!sinkReached && pred[v] == none && flow[eid] < weight) {
+            const edgeweight reverseFlow = reverseEdges[eid] == none ? 0.0 : flow[reverseEdges[eid]];
+            const edgeweight residualCapacity = weight - flow[eid] + reverseFlow;
+            if (!sinkReached && pred[v] == none && residualCapacity > 0) {
                 pred[v] = u;
                 if (v != sink && !sinkReached) {
                     Q.push(v);
@@ -88,9 +90,7 @@ edgeweight EdmondsKarp::directedBFS(const std::vector<count> &reverseEdges,
                     sinkReached = true;
                 }
 
-                auto residCapa =
-                    weight - flow[eid] + (reverseEdges[eid] == none ? 0 : flow[reverseEdges[eid]]);
-                gain[v] = std::min(gain[u], residCapa);
+                gain[v] = std::min(gain[u], residualCapacity);
             }
         });
 
@@ -155,10 +155,10 @@ void EdmondsKarp::runDirected() {
                 edgeid eid = graph->edgeId(u, v);
                 auto reverseId = reverseEdges[eid];
                 if (reverseId != none) {
-                    auto reverseFlow = flow[reverseId];
-                    assert(!((reverseFlow > 0) && (flow[eid] > 0)));
-                    flow[reverseId] = std::max(reverseFlow - gain, 0.);
-                    flow[eid] += gain - reverseFlow;
+                    assert(!((flow[reverseId] > 0) && (flow[eid] > 0)));
+                    const edgeweight cancelled = std::min(flow[reverseId], gain);
+                    flow[reverseId] -= cancelled;
+                    flow[eid] += gain - cancelled;
                 } else {
                     flow[eid] += gain;
                     assert(flow[eid] <= graph->weight(u, v));
