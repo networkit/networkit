@@ -265,7 +265,9 @@ TEST_P(GraphToolsGTest, testRandomNeighbor) {
     ASSERT_EQ(6u, GraphTools::randomNeighbor(G, 5));
 
     if (G.isDirected()) {
-        ASSERT_EQ(none, GraphTools::randomNeighbor(G, 1));
+        {
+            ASSERT_EQ(none, GraphTools::randomNeighbor(G, 1));
+        }
     } else {
         ASSERT_EQ(2u, GraphTools::randomNeighbor(G, 1));
     }
@@ -425,8 +427,9 @@ TYPED_TEST(GraphToolsTypedGTest, testRandomizeWeightsDefault) {
                 EXPECT_LE(weight, 1);
                 minimum = std::min(minimum, weight);
                 maximum = std::max(maximum, weight);
-                if (!directed)
+                if (!directed) {
                     EXPECT_EQ(G.weight(v, u), weight);
+                }
             });
             EXPECT_LT(minimum, maximum);
             if (directed) {
@@ -552,8 +555,9 @@ TYPED_TEST(GraphToolsTypedGTest, testRestoreGraphRoundTrip) {
                     for (const NodeT v : G.nodeRange()) {
                         ASSERT_TRUE(restored.hasNode(v));
                         ASSERT_EQ(restored.hasEdge(u, v), G.hasEdge(u, v));
-                        if (G.hasEdge(u, v))
+                        if (G.hasEdge(u, v)) {
                             EXPECT_EQ(restored.weight(u, v), G.weight(u, v));
+                        }
                     }
                 }
             }
@@ -858,8 +862,9 @@ TYPED_TEST(GraphToolsTypedGTest, testRemappedGraph) {
                 for (const auto &[u, mappedU] : mapping) {
                     for (const auto &[v, mappedV] : mapping) {
                         ASSERT_EQ(remapped.hasEdge(mappedU, mappedV), G.hasEdge(u, v));
-                        if (G.hasEdge(u, v))
+                        if (G.hasEdge(u, v)) {
                             EXPECT_EQ(remapped.weight(mappedU, mappedV), G.weight(u, v));
+                        }
                     }
                 }
             }
@@ -923,8 +928,9 @@ TYPED_TEST(GraphToolsTypedGTest, testCompactedGraph) {
             for (const auto &[u, mappedU] : mapping) {
                 for (const auto &[v, mappedV] : mapping) {
                     ASSERT_EQ(compacted.hasEdge(mappedU, mappedV), G.hasEdge(u, v));
-                    if (G.hasEdge(u, v))
+                    if (G.hasEdge(u, v)) {
                         EXPECT_EQ(compacted.weight(mappedU, mappedV), G.weight(u, v));
+                    }
                 }
             }
         }
@@ -1023,17 +1029,23 @@ TYPED_TEST(GraphToolsTypedGTest, testSubgraphAndNeighborsFromNodes) {
                     }
                     EXPECT_EQ(S.weight(2, 5), G.weight(2, 5));
                     EXPECT_EQ(S.weight(2, 2), G.weight(2, 2));
-                    if (has3)
+                    if (has3) {
                         EXPECT_EQ(S.weight(2, 3), G.weight(2, 3));
-                    if (has4)
-                        EXPECT_EQ(S.weight(4, 2), G.weight(4, 2));
-                    if (neighbors) {
-                        EXPECT_EQ(S.weight(2, 6), G.weight(2, 6));
-                        if (directed)
-                            EXPECT_EQ(S.weight(6, 2), G.weight(6, 2));
                     }
-                    if (has3 && has4)
+                    if (has4) {
+                        EXPECT_EQ(S.weight(4, 2), G.weight(4, 2));
+                    }
+                    if (neighbors) {
+                        {
+                            EXPECT_EQ(S.weight(2, 6), G.weight(2, 6));
+                        }
+                        if (directed) {
+                            EXPECT_EQ(S.weight(6, 2), G.weight(6, 2));
+                        }
+                    }
+                    if (has3 && has4) {
                         EXPECT_FALSE(S.hasEdge(3, 4));
+                    }
                 }
             }
             const auto defaults = GraphTools::subgraphAndNeighborsFromNodes(G, selected);
@@ -1460,8 +1472,9 @@ TYPED_TEST(GraphToolsTypedGTest, testRandomEdgesUniformWithDeletedNodesAndSelfLo
             std::array<count, 4> draws{};
             for (const auto &[u, v] : edges) {
                 ASSERT_TRUE(G.hasEdge(u, v));
-                if (!directed)
+                if (!directed) {
                     EXPECT_LE(u, v);
+                }
                 const Edge canonical{std::min(u, v), std::max(u, v)};
                 const auto it = std::ranges::find(canonicalEdges, canonical);
                 ASSERT_NE(it, canonicalEdges.end());
@@ -1975,7 +1988,9 @@ TEST_P(GraphToolsGTest, testSubgraphFromNodesDirected) {
         EXPECT_EQ(res.numberOfEdges(), 0);
 
         if (compact) {
-            EXPECT_EQ(res.upperNodeIdBound(), 1);
+            {
+                EXPECT_EQ(res.upperNodeIdBound(), 1);
+            }
         } else {
             EXPECT_EQ(res.upperNodeIdBound(), G.upperNodeIdBound());
         }
@@ -2033,7 +2048,9 @@ TEST_P(GraphToolsGTest, testTranspose) {
 
     // expect throw error when G is undirected
     if (!G.isDirected()) {
-        EXPECT_ANY_THROW(GraphTools::transpose(G));
+        {
+            EXPECT_ANY_THROW(GraphTools::transpose(G));
+        }
     } else {
         Graph Gtrans = GraphTools::transpose(G);
         // check summation statistics
@@ -2112,7 +2129,9 @@ TEST_P(GraphToolsGTest, testToUnWeighted) {
         G.forEdges([&](node u, node v) {
             EXPECT_TRUE(G1.hasEdge(u, v));
             if (G1.isWeighted()) {
-                EXPECT_EQ(G1.weight(u, v), defaultEdgeWeight);
+                {
+                    EXPECT_EQ(G1.weight(u, v), defaultEdgeWeight);
+                }
             }
         });
     };
@@ -2193,7 +2212,9 @@ TEST_P(GraphToolsGTest, testMerge) {
 
         Gmerge.forEdges([&](node u, node v, edgeweight w) {
             if (Gorig.hasNode(u) && Gorig.hasNode(v) && Gorig.hasEdge(u, v)) {
-                EXPECT_EQ(Gorig.weight(u, v), w);
+                {
+                    EXPECT_EQ(Gorig.weight(u, v), w);
+                }
             } else {
                 EXPECT_EQ(G1.weight(u, v), w);
             }
