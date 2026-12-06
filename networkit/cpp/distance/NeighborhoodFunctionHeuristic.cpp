@@ -52,6 +52,15 @@ void NeighborhoodFunctionHeuristic::run() {
         dia = diam.getDiameter().first;
     }
 
+    // Empty or single-node graph: there are no distances to report. Without this guard,
+    // split() divides by nSamples == 0 on an empty graph, and end = dia - 1 below wraps
+    // around.
+    if (dia == 0) {
+        result.clear();
+        hasRun = true;
+        return;
+    }
+
     std::vector<node> start_nodes(nSamples);
     if (strategy == SPLIT) {
         start_nodes = split(*G, nSamples);
