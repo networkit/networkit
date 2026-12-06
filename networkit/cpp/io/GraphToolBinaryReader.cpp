@@ -59,24 +59,27 @@ bool GraphToolBinaryReader::checkHeader(std::ifstream &file) {
 std::string GraphToolBinaryReader::readComment(std::ifstream &file) {
     // get length of comment
     auto length = readType<uint64_t>(file, 8);
-    char *comment = new char[length];
-    // read comment to char array
-    file.read((char *)comment, length);
-    std::string s(comment, length);
-    delete[] comment;
-    return s;
+    std::vector<char> comment(length);
+    // read comment
+    file.read(comment.data(), static_cast<std::streamsize>(length));
+    if (static_cast<uint64_t>(file.gcount()) != length) {
+        throw std::runtime_error("Unexpected end of file while reading graph-tool binary file");
+    }
+    return std::string(comment.data(), length);
 }
 
 bool GraphToolBinaryReader::getDirected(std::ifstream &file) {
     char c;
-    bool directed = false;
     file.read(&c, sizeof(char));
+    if (file.gcount() != static_cast<std::streamsize>(sizeof(char))) {
+        throw std::runtime_error("Unexpected end of file while reading graph-tool binary file");
+    }
     if (c == 0x00) {
-        directed = false;
+        return false;
     } else if (c == 0x01) {
-        directed = true;
-    } // optional else case: error handling
-    return directed;
+        return true;
+    }
+    throw std::runtime_error("File contains invalid value for the directed flag");
 }
 
 uint64_t GraphToolBinaryReader::getNumNodes(std::ifstream &file) {
@@ -108,6 +111,11 @@ std::vector<std::vector<uint64_t>> GraphToolBinaryReader::getOutNeighbours(std::
         for (uint64_t v = 0; v < numOutNeighbours; ++v) {
             // read current adjacency and add it to the adjacency list
             uint64_t node = readType<uint64_t>(file, width);
+            if (node >= numNodes) {
+                throw std::runtime_error("File contains neighbor id " + std::to_string(node)
+                                         + " which is not smaller than the number of nodes ("
+                                         + std::to_string(numNodes) + ")");
+            }
             adjacencies[u].push_back(node);
         }
     }
@@ -124,6 +132,11 @@ void GraphToolBinaryReader::addOutNeighbours(std::ifstream &file, uint64_t numNo
         for (uint64_t v = 0; v < numOutNeighbours; ++v) {
             // read current adjacency and add edge
             uint64_t node = readType<uint64_t>(file, width);
+            if (node >= numNodes) {
+                throw std::runtime_error("File contains neighbor id " + std::to_string(node)
+                                         + " which is not smaller than the number of nodes ("
+                                         + std::to_string(numNodes) + ")");
+            }
             if (!G.addEdge(u, node, defaultEdgeWeight, true))
                 WARN("Not adding edge ", u, "-", node, " since it is already present.");
         }

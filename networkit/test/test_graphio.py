@@ -221,5 +221,49 @@ class TestGraphIO(unittest.TestCase):
             nkmagicbits = f.read(7)
             self.assertEqual(nkmagicbits, b"nkbg004")
 
+class TestGraphToolBinaryReader(unittest.TestCase):
+
+    HEADER = b"\xe2\x9b\xbe\x20\x67\x74\x01\x00" + b"\x00" * 8
+
+    def _write(self, path, payload):
+        with open(path, "wb") as f:
+            f.write(self.HEADER + payload)
+
+    def test_malformed_files_raise(self):
+        import struct
+        import tempfile
+        reader = nk.graphio.GraphToolBinaryReader()
+        u64 = lambda v: struct.pack("<Q", v)
+        undirected = lambda: b"\x00"
+        cases = [
+            ("neighbor id out of range", undirected() + u64(3) + u64(1) + bytes([99])),
+            ("truncated adjacency list", undirected() + u64(3) + u64(2) + bytes([1])),
+            ("truncated adjacency lists", undirected() + u64(3) + u64(0)),
+            ("invalid directed flag", b"\x42" + u64(3) + u64(0) + u64(0) + u64(0)),
+        ]
+        for name, payload in cases:
+            with self.subTest(name=name):
+                with tempfile.NamedTemporaryFile() as f:
+                    self._write(f.name, payload)
+                    with self.assertRaises(RuntimeError):
+                        reader.read(f.name)
+
+    def test_roundtrip(self):
+        import tempfile
+        writer = nk.graphio.GraphToolBinaryWriter()
+        reader = nk.graphio.GraphToolBinaryReader()
+        G = nk.Graph(10, directed=True)
+        for u in range(9):
+            G.addEdge(u, u + 1)
+        G.addEdge(3, 3)
+        G.removeNode(4)
+        with tempfile.NamedTemporaryFile() as f:
+            writer.write(G, f.name)
+            H = reader.read(f.name)
+            self.assertEqual(G.numberOfNodes(), H.numberOfNodes())
+            self.assertEqual(G.numberOfEdges(), H.numberOfEdges())
+            self.assertEqual(G.isDirected(), H.isDirected())
+
+
 if __name__ == "__main__":
     unittest.main()
