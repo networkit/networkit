@@ -47,10 +47,14 @@ void ApproxBetweenness::run() {
 
     INFO("taking ", r, " path samples");
     handler.assureRunning();
+    // Placeholder source for the per-thread SSSP objects; it must be an existing node
+    // because the SSSP constructor validates it (the real source is set per sample).
+    const node initialSource = *G.nodeRange().begin();
 #pragma omp parallel
     {
-        auto ssspPtr = G.isWeighted() ? std::unique_ptr<SSSP>(new Dijkstra(G, 0, true, false))
-                                      : std::unique_ptr<SSSP>(new BFS(G, 0, true, false));
+        auto ssspPtr = G.isWeighted()
+                           ? std::unique_ptr<SSSP>(new Dijkstra(G, initialSource, true, false))
+                           : std::unique_ptr<SSSP>(new BFS(G, initialSource, true, false));
 
 #pragma omp for
         for (omp_index i = 1; i <= static_cast<omp_index>(r); i++) {
