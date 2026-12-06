@@ -9,7 +9,9 @@
 #define NETWORKIT_IO_GRAPH_TOOL_BINARY_READER_HPP_
 
 #include <fstream>
+#include <stdexcept>
 #include <string>
+#include <vector>
 
 #include <networkit/io/GraphReader.hpp>
 
@@ -53,6 +55,10 @@ private:
         Type val = 0;
         uint8_t *bytes = new uint8_t[width];
         file.read((char *)bytes, width);
+        if (file.gcount() != static_cast<std::streamsize>(width)) {
+            delete[] bytes;
+            throw std::runtime_error("Unexpected end of file while reading graph-tool binary file");
+        }
         if (this->littleEndianness) {
             for (int i = 0; i < width; ++i) {
                 val |= ((Type)bytes[i] << (i * 8));
