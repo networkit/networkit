@@ -542,14 +542,18 @@ GraphT getRemappedGraph(const GraphT &graph, count numNodes, UnaryIdMapper &&old
  * @param	graph	The graph of which the node id map is wanted.
  * @return			Returns the node id map.
  */
-std::unordered_map<node, node> getContinuousNodeIds(const Graph &graph);
+template <typename GraphT>
+std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT>
+getContinuousNodeIds(const GraphT &graph);
 
 /**
  * Computes a map of random node ids
  * @param	graph	The graph of which the node id map is wanted.
  * @return		Returns the node id map.
  */
-std::unordered_map<node, node> getRandomContinuousNodeIds(const Graph &graph);
+template <typename GraphT>
+std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT>
+getRandomContinuousNodeIds(const GraphT &graph);
 
 /**
  * Inverts a given mapping of node ids from a graph with deleted nodes to continuous node ids.
@@ -559,8 +563,10 @@ std::unordered_map<node, node> getRandomContinuousNodeIds(const Graph &graph);
  * @return 				A vector of nodes id where the index is the node id of the compacted graph
  * and the value is the node id of the noncontinuous graph.
  */
-std::vector<node> invertContinuousNodeIds(const std::unordered_map<node, node> &nodeIdMap,
-                                          const Graph &G);
+template <typename GraphT>
+std::vector<typename GraphT::NodeT> invertContinuousNodeIds(
+    const std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT> &nodeIdMap,
+    const GraphT &G);
 
 /**
  * Constructs a new graph that has the same node ids as before it was compacted.
@@ -568,19 +574,22 @@ std::vector<node> invertContinuousNodeIds(const std::unordered_map<node, node> &
  * @param  G             The compacted graph.
  * @return               The original graph.
  */
-Graph restoreGraph(std::span<const node> invertedIdMap, const Graph &G);
+template <typename GraphT>
+GraphT restoreGraph(std::span<const typename GraphT::NodeT> invertedIdMap, const GraphT &G);
 
 /**
  * Augments the input graph in-place as required by ForestCentrality. With respect to the input
  * graph G, the augmented graph has a new root node connected to all the other nodes in the graph.
  */
-node augmentGraph(Graph &G);
+template <typename GraphT>
+typename GraphT::NodeT augmentGraph(GraphT &G);
 
 /**
  * Constructs an augmented graph as required by ForestCentrality. With respect to the input graph G,
  * the augmented graph has a new root node connected to all the other nodes in the graph.
  */
-std::pair<Graph, node> createAugmentedGraph(const Graph &G);
+template <typename GraphT>
+std::pair<GraphT, typename GraphT::NodeT> createAugmentedGraph(const GraphT &G);
 
 /**
  * Sorts the adjacency arrays by increasing or decreasing edge weight. Edge ids are used
@@ -591,7 +600,8 @@ std::pair<Graph, node> createAugmentedGraph(const Graph &G);
  * false, the adjacency arrays are sorted by non-decreasing edge weights. Ties are broken by
  * using node ids.
  */
-void sortEdgesByWeight(Graph &G, bool decreasing = false);
+template <typename GraphT>
+void sortEdgesByWeight(GraphT &G, bool decreasing = false);
 
 /**
  * Given a directed graph G, the topology sort algorithm creates one valid topology order of nodes.
@@ -604,7 +614,8 @@ void sortEdgesByWeight(Graph &G, bool decreasing = false);
  * @param   G               Directed input graph
  * @return                  A vector of node-ids sorted according to their topology.
  */
-std::vector<node> topologicalSort(const Graph &G);
+template <typename GraphT>
+std::vector<typename GraphT::NodeT> topologicalSort(const GraphT &G);
 
 /**
  * Given a directed graph G, the topology sort algorithm creates one valid topology order of nodes.
@@ -619,9 +630,16 @@ std::vector<node> topologicalSort(const Graph &G);
  * @param   checkMapping    Check whether the given node id map is continuous.
  * @return                  A vector of node-ids sorted according to their topology.
  */
-std::vector<node> topologicalSort(const Graph &G,
-                                  const std::unordered_map<node, node> &nodeIdMapping,
-                                  bool checkMapping = false);
+template <typename GraphT>
+std::vector<typename GraphT::NodeT> topologicalSort(
+    const GraphT &G,
+    const typename GenericTopologicalSort<GraphT>::NodeIdMapping &nodeIdMapping,
+    bool checkMapping = false);
+
+[[deprecated("Use topologicalSort<Graph>(...) instead.")]]
+std::vector<node> topologicalSort(
+    const Graph &G, const std::unordered_map<node, node> &nodeIdMapping,
+    bool checkMapping = false);
 
 /**
  * Randomizes the weights of the given graph. The weights are uniformly distributed in
@@ -701,7 +719,8 @@ void randomizeWeights(Graph &G, Distribution distr = std::uniform_real_distribut
  *         typically defined for undirected graphs.
  * @returns true if the graph is bipartite, else false
  */
-bool isBipartite(const Graph &graph);
+template <typename GraphT>
+bool isBipartite(const GraphT &graph);
 
 } // namespace GraphTools
 
