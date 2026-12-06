@@ -875,6 +875,62 @@ TEST_F(IOGTest, testNetworkitBinaryTiny01) {
     G.forNodes([&](node u) { G.forEdgesOf(u, [&](node v) { ASSERT_TRUE(G2.hasEdge(u, v)); }); });
 }
 
+TEST_F(IOGTest, testNetworkitBinaryUndirectedRoundTrip) {
+    // Undirected graphs store every edge in the adjacency list of both endpoints and
+    // additionally in the transpose lists. The reader must insert each edge once
+    // (issue #1192: it used to (try to) add every edge twice).
+    Graph G(6, true, false);
+    G.addEdge(0, 1, 1.5);
+    G.addEdge(1, 2, 2.0);
+    G.addEdge(2, 2, 3.0); // self-loop
+    G.addEdge(3, 4, 4.0);
+    G.addEdge(4, 0, 0.5);
+    G.indexEdges();
+
+    NetworkitBinaryWriter writer;
+    writer.write(G, "output/binary_undirected_roundtrip");
+
+    NetworkitBinaryReader reader;
+    Graph G2 = reader.read("output/binary_undirected_roundtrip");
+
+    EXPECT_EQ(G2.isDirected(), false);
+    EXPECT_TRUE(G2.isWeighted());
+    EXPECT_EQ(G2.numberOfNodes(), G.numberOfNodes());
+    EXPECT_EQ(G2.numberOfEdges(), G.numberOfEdges());
+    EXPECT_EQ(G2.numberOfSelfLoops(), G.numberOfSelfLoops());
+    EXPECT_EQ(G2.upperEdgeIdBound(), G.upperEdgeIdBound());
+
+    G.forEdges([&](node u, node v, edgeweight w) {
+        ASSERT_TRUE(G2.hasEdge(u, v));
+        EXPECT_DOUBLE_EQ(w, G2.weight(u, v));
+    });
+    G.forNodes([&](node u) { EXPECT_EQ(G.degree(u), G2.degree(u)); });
+
+    std::filesystem::remove("output/binary_undirected_roundtrip");
+
+    // Directed indexed graph: the edge id bound and the ids themselves must survive.
+    Graph D(5, true, true);
+    D.addEdge(0, 1, 1.0);
+    D.addEdge(1, 2, -2.5);
+    D.addEdge(1, 3, 3.0);
+    D.addEdge(3, 4, 4.0);
+    D.indexEdges();
+
+    writer.write(D, "output/binary_directed_roundtrip");
+    Graph D2 = reader.read("output/binary_directed_roundtrip");
+
+    EXPECT_TRUE(D2.isDirected());
+    EXPECT_EQ(D2.numberOfEdges(), D.numberOfEdges());
+    EXPECT_EQ(D2.upperEdgeIdBound(), D.upperEdgeIdBound());
+    D.forEdges([&](node u, node v, edgeweight w) {
+        ASSERT_TRUE(D2.hasEdge(u, v));
+        EXPECT_DOUBLE_EQ(w, D2.weight(u, v));
+        EXPECT_EQ(D.edgeId(u, v), D2.edgeId(u, v));
+    });
+
+    std::filesystem::remove("output/binary_directed_roundtrip");
+}
+
 TEST_F(IOGTest, testNetworkitBinaryTiny01InMemory) {
     METISGraphReader reader2;
     Graph G = reader2.read("input/tiny_01.graph");

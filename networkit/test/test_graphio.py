@@ -221,5 +221,28 @@ class TestGraphIO(unittest.TestCase):
             nkmagicbits = f.read(7)
             self.assertEqual(nkmagicbits, b"nkbg004")
 
+    def testNetworkitBinaryIndexedEdgeIdBound(self):
+        import os
+        import tempfile
+
+        # The reader used to set upperEdgeIdBound to the largest edge id instead of
+        # one past it, so read graphs had an edge id bound that was too small by one.
+        fd, path = tempfile.mkstemp(suffix=".nkbg")
+        os.close(fd)
+        try:
+            for directed in (False, True):
+                G = nk.Graph(6, True, directed)
+                for (u, v, w) in [(0, 1, 1.5), (1, 2, 2.0), (2, 2, 3.0), (3, 4, 4.0)]:
+                    G.addEdge(u, v, w)
+                G.indexEdges()
+                nk.graphio.NetworkitBinaryWriter().write(G, path)
+                G2 = nk.graphio.NetworkitBinaryReader().read(path)
+                self.assertEqual(G2.upperEdgeIdBound(), G.upperEdgeIdBound())
+                self.assertEqual(G2.numberOfEdges(), G.numberOfEdges())
+                for (u, v) in G.iterEdges():
+                    self.assertEqual(G2.edgeId(u, v), G.edgeId(u, v))
+        finally:
+            os.unlink(path)
+
 if __name__ == "__main__":
     unittest.main()
