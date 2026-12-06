@@ -80,7 +80,8 @@ edgeweight EdmondsKarp::directedBFS(const std::vector<count> &reverseEdges,
         bool sinkReached = false;
 
         graph->forNeighborsOf(u, [&](node, node v, edgeweight weight, edgeid eid) {
-            const edgeweight reverseFlow = reverseEdges[eid] == none ? 0.0 : flow[reverseEdges[eid]];
+            const edgeweight reverseFlow =
+                reverseEdges[eid] == none ? 0.0 : flow[reverseEdges[eid]];
             const edgeweight residualCapacity = weight - flow[eid] + reverseFlow;
             if (!sinkReached && pred[v] == none && residualCapacity > 0) {
                 pred[v] = u;
