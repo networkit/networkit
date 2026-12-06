@@ -498,6 +498,31 @@ TEST_F(CommunityGTest, testJaccardMeasure) {
         << "The singleton clustering and any other clustering compare with a dissimilarity of 1.0";
 }
 
+TEST_F(CommunityGTest, testJaccardMeasureUnassignedPartition) {
+    // Partitions with unassigned nodes used to index the size vectors with
+    // index::none (assert in debug, out-of-bounds write in release).
+    Graph G(4);
+    G.addEdge(0, 1);
+    G.addEdge(2, 3);
+
+    Partition all = ClusteringGenerator().makeSingletonClustering(G);
+
+    Partition partial(4);
+    partial.addToSubset(0, 0);
+    partial.addToSubset(0, 1);
+    partial.addToSubset(0, 2); // node 3 stays unassigned
+
+    JaccardMeasure jaccard;
+    const auto throwsUnassigned =
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("assign all nodes"));
+    EXPECT_THAT([&]() -> void { jaccard.getDissimilarity(G, all, partial); }, throwsUnassigned);
+    EXPECT_THAT([&]() -> void { jaccard.getDissimilarity(G, partial, all); }, throwsUnassigned);
+
+    partial.setUpperBound(2);
+    partial.addToSubset(1, 3);
+    EXPECT_NO_THROW(jaccard.getDissimilarity(G, all, partial));
+}
+
 TEST_F(CommunityGTest, testNodeStructuralRandMeasure) {
     count n = 100;
     // make complete graph
