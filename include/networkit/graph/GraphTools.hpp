@@ -388,9 +388,11 @@ GraphT subgraphFromNodes(const GraphT &G, const std::unordered_set<typename Grap
  *
  * @return Induced subgraph.
  */
-Graph subgraphAndNeighborsFromNodes(const Graph &G, const std::unordered_set<node> &nodes,
-                                    bool includeOutNeighbors = false,
-                                    bool includeInNeighbors = false);
+template <class GraphT>
+GraphT subgraphAndNeighborsFromNodes(const GraphT &G,
+                                     const std::unordered_set<typename GraphT::NodeT> &nodes,
+                                     bool includeOutNeighbors = false,
+                                     bool includeInNeighbors = false);
 
 /**
  * Returns an undirected copy of the input graph.
@@ -475,7 +477,65 @@ void merge(GraphT &G, const GraphT &G1);
  * @param  nodeIdMap The map providing the information about the node ids.
  * @return           Returns a compacted Graph.
  */
-Graph getCompactedGraph(const Graph &graph, const std::unordered_map<node, node> &nodeIdMap);
+template <typename GraphT>
+GraphT getCompactedGraph(const GraphT &graph, const std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT> &nodeIdMap);
+
+/**
+ * Rename nodes in a graph using a callback which translates each old id to a new one.
+ * For each node u in input graph, oldIdToNew(u) < numNodes.
+ *
+ * @param graph Input graph.
+ * @param numNodes    Number of nodes in the output graph.
+ * @param oldIdToNew  Translate old id to new ones. Must be thread-safe
+ * @param skipNode    Skip all nodes (and incident edges) for old node
+ *                    ids u where deleteNode(u) == true, Must be thread-safe
+ * @param preallocate Preallocates memory before adding neighbors
+ *                    (Preallocation does not account for deleted nodes
+ *                    and hence may need more memory)
+ *
+ * @node preallocate is currently not implemented
+ */
+template <typename UnaryIdMapper, typename SkipEdgePredicate, typename GraphT>
+GraphT getRemappedGraph(const GraphT &graph, count numNodes, UnaryIdMapper &&oldIdToNew,
+                       SkipEdgePredicate &&skipNode, bool preallocate = true) {
+    using NodeT = GraphT::NodeT;
+    using EdgeWeightT = GraphT::EdgeWeightT;
+    tlx::unused(preallocate); // TODO: Add perallocate as soon as Graph supports it
+
+#ifndef NDEBUG
+    graph.forNodes([&](NodeT u) { assert(skipNode(u) || oldIdToNew(u) < numNodes); });
+#endif // NDEBUG
+
+    const auto directed = graph.isDirected();
+    GraphT Gnew(numNodes, graph.isWeighted(), directed);
+
+    graph.forNodes([&](const NodeT u) { // TODO: Make parallel when graph support addHalfEdge
+        if (skipNode(u))
+            return;
+
+        const NodeT mapped_u = oldIdToNew(u);
+        graph.forNeighborsOf(u, [&](NodeT, NodeT v, EdgeWeightT ew, edgeid) {
+            if (!directed && v < u)
+                return;
+            if (skipNode(v))
+                return;
+
+            const NodeT mapped_v = oldIdToNew(v);
+            Gnew.addEdge(mapped_u, mapped_v, ew);
+        });
+    });
+
+    return Gnew;
+}
+
+template <typename GraphT, typename UnaryIdMapper>
+GraphT getRemappedGraph(const GraphT &graph, count numNodes, UnaryIdMapper &&oldIdToNew,
+                       bool preallocate = true) {
+    using NodeT = GraphT::NodeT;
+    return getRemappedGraph(
+        graph, numNodes, std::forward<UnaryIdMapper>(oldIdToNew), [](NodeT) { return false; },
+        preallocate);
+}
 
 /**
  * Computes a map of node ids.
@@ -621,60 +681,6 @@ void randomizeWeights(Graph &G, Distribution distr = std::uniform_real_distribut
             });
         }
     }
-}
-
-/**
- * Rename nodes in a graph using a callback which translates each old id to a new one.
- * For each node u in input graph, oldIdToNew(u) < numNodes.
- *
- * @param graph Input graph.
- * @param numNodes    Number of nodes in the output graph.
- * @param oldIdToNew  Translate old id to new ones. Must be thread-safe
- * @param skipNode    Skip all nodes (and incident edges) for old node
- *                    ids u where deleteNode(u) == true, Must be thread-safe
- * @param preallocate Preallocates memory before adding neighbors
- *                    (Preallocation does not account for deleted nodes
- *                    and hence may need more memory)
- *
- * @node preallocate is currently not implemented
- */
-template <typename UnaryIdMapper, typename SkipEdgePredicate>
-Graph getRemappedGraph(const Graph &graph, count numNodes, UnaryIdMapper &&oldIdToNew,
-                       SkipEdgePredicate &&skipNode, bool preallocate = true) {
-    tlx::unused(preallocate); // TODO: Add perallocate as soon as Graph supports it
-
-#ifndef NDEBUG
-    graph.forNodes([&](node u) { assert(skipNode(u) || oldIdToNew(u) < numNodes); });
-#endif // NDEBUG
-
-    const auto directed = graph.isDirected();
-    Graph Gnew(numNodes, graph.isWeighted(), directed);
-
-    graph.forNodes([&](const node u) { // TODO: Make parallel when graph support addHalfEdge
-        if (skipNode(u))
-            return;
-
-        const node mapped_u = oldIdToNew(u);
-        graph.forNeighborsOf(u, [&](node, node v, edgeweight ew) {
-            if (!directed && v < u)
-                return;
-            if (skipNode(v))
-                return;
-
-            const node mapped_v = oldIdToNew(v);
-            Gnew.addEdge(mapped_u, mapped_v, ew);
-        });
-    });
-
-    return Gnew;
-}
-
-template <typename UnaryIdMapper>
-Graph getRemappedGraph(const Graph &graph, count numNodes, UnaryIdMapper &&oldIdToNew,
-                       bool preallocate = true) {
-    return getRemappedGraph(
-        graph, numNodes, std::forward<UnaryIdMapper>(oldIdToNew), [](node) { return false; },
-        preallocate);
 }
 
 /**

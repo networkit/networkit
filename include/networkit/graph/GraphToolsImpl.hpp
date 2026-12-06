@@ -294,5 +294,73 @@ void merge(GraphT &G, const GraphT &G1) {
     });
 }
 
+template <class GraphT>
+GraphT subgraphAndNeighborsFromNodes(const GraphT &G,
+                                     const std::unordered_set<typename GraphT::NodeT> &nodes,
+                                     bool includeOutNeighbors, bool includeInNeighbors) {
+    using NodeT = typename GraphT::NodeT;
+    using EdgeWeightT = typename GraphT::EdgeWeightT;
+
+    const auto neighbors = [&] {
+        std::unordered_set<NodeT> neighbors;
+
+        if (!includeOutNeighbors && !includeInNeighbors)
+            return neighbors;
+
+        for (NodeT u : nodes) {
+            if (includeOutNeighbors)
+                G.forNeighborsOf(u, [&](NodeT v) { neighbors.insert(v); });
+
+            if (includeInNeighbors)
+                G.forInNeighborsOf(u, [&](NodeT v) { neighbors.insert(v); });
+        }
+
+        return neighbors;
+    }();
+
+    /*
+     * returns one of three different relevance scores:
+     * 2: Is in the original nodes set
+     * 1: Is a relevant neighbor (i.e., respective include*Neighbor was set)
+     * 0: Neither of both
+     */
+    auto isRelevantNode = [&](const NodeT u) {
+        if (nodes.find(u) != nodes.end())
+            return 2;
+        if (!neighbors.empty() && neighbors.find(u) != neighbors.end())
+            return 1;
+        return 0;
+    };
+
+    GraphT S(G.upperNodeIdBound(), G.isWeighted(), G.isDirected());
+    // Delete nodes outside the selected set and its included neighbors.
+    S.forNodes([&](NodeT u) {
+        if (!isRelevantNode(u)) {
+            S.removeNode(u);
+        }
+    });
+
+    G.forEdges([&](NodeT u, NodeT v, EdgeWeightT w, edgeid) {
+        // only include edges if at least one endpoint is in nodes (relevance 2),
+        // and the other is either in nodes or in neighbors (relevance >= 1)
+        if (isRelevantNode(u) + isRelevantNode(v) > 2) {
+            S.addEdge(u, v, w);
+        }
+    });
+
+    return S;
+}
+
+template<typename GraphT>
+GraphT getCompactedGraph(const GraphT &graph, const std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT> &nodeIdMap) {
+    using NodeT = GraphT::NodeT;
+    return getRemappedGraph(graph, nodeIdMap.size(), [&](NodeT u) {
+        const auto it = nodeIdMap.find(u);
+        assert(it != nodeIdMap.cend());
+        return it->second;
+    });
+}
+
+
 } // namespace NetworKit::GraphTools
 #endif // NETWORKIT_GRAPHTOOLSIMPL_HPP
