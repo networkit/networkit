@@ -150,7 +150,7 @@ TEST_P(GraphToolsGTest, testMaxDegree) {
     };
 
     auto computeMaxWeightedDeg = [&](const Graph &G, bool inDegree) {
-        edgeweight maxDeg = std::numeric_limits<edgeweight>::min();
+        edgeweight maxDeg = -std::numeric_limits<edgeweight>::infinity();
         G.forNodes([&](const node u) {
             maxDeg = std::max(maxDeg, inDegree ? G.weightedDegreeIn(u) : G.weightedDegree(u));
         });
@@ -190,6 +190,32 @@ TEST_P(GraphToolsGTest, testMaxDegree) {
             doTest(G);
         }
     }
+}
+
+TEST_P(GraphToolsGTest, testMaxWeightedDegreeNegativeWeights) {
+    // Triangle with negative weights, plus a deleted node that must not count as degree 0.
+    Graph G(4, true, directed());
+    G.addEdge(0, 1, -2.);
+    G.addEdge(1, 2, -3.);
+    G.addEdge(2, 0, -4.);
+    G.removeNode(3);
+
+    if (directed()) {
+        // Out-degrees: -2, -3, -4; in-degrees: -4, -2, -3.
+        EXPECT_DOUBLE_EQ(GraphTools::maxWeightedDegree(G), -2.);
+        EXPECT_DOUBLE_EQ(GraphTools::maxWeightedInDegree(G), -2.);
+    } else {
+        // Degrees: -6, -5, -7.
+        EXPECT_DOUBLE_EQ(GraphTools::maxWeightedDegree(G), -5.);
+        EXPECT_DOUBLE_EQ(GraphTools::maxWeightedInDegree(G), -5.);
+    }
+}
+
+TEST_P(GraphToolsGTest, testMaxWeightedDegreeEmptyGraph) {
+    Graph G(1, true, directed());
+    G.removeNode(0);
+    EXPECT_DOUBLE_EQ(GraphTools::maxWeightedDegree(G), 0.);
+    EXPECT_DOUBLE_EQ(GraphTools::maxWeightedInDegree(G), 0.);
 }
 
 TEST_P(GraphToolsGTest, testRandomNode) {
@@ -1007,7 +1033,7 @@ TEST_P(GraphToolsGTest, testEdgesSortedByWeight) {
         for (node u : G.nodeRange()) {
             node prevNode = decreasing ? none : 0;
             edgeweight prevWeight =
-                (decreasing ? 1. : -1.) * std::numeric_limits<edgeweight>::max();
+                (decreasing ? 1. : -1.) * std::numeric_limits<edgeweight>::infinity();
             bool sorted = true;
             G.forNeighborsOf(u, [&](node v, edgeweight ew) {
                 if (ew == prevWeight)

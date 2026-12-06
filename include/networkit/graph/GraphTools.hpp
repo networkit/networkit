@@ -35,7 +35,7 @@ count maxInDegree(const Graph &G);
  * Returns the maximum weighted out-degree of the graph.
  *
  * @param G The input graph.
- * @return Maximum weighted degree of the graph.
+ * @return Maximum weighted degree of the graph, or 0 if the graph has no nodes.
  */
 edgeweight maxWeightedDegree(const Graph &G);
 
@@ -43,7 +43,7 @@ edgeweight maxWeightedDegree(const Graph &G);
  * Returns the maximum weighted in-degree of the graph.
  *
  * @param G The input graph.
- * @return Maximum weighted in degree of the graph.
+ * @return Maximum weighted in degree of the graph, or 0 if the graph has no nodes.
  */
 edgeweight maxWeightedInDegree(const Graph &G);
 

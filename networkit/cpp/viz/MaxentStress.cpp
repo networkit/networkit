@@ -580,7 +580,7 @@ void MaxentStress::addKNeighborhoodOfVertex(const node u, const count k) {
 
         Aux::PrioQueue<edgeweight, node> PQ(compactG->numberOfNodes());
         std::vector<edgeweight> dist(compactG->numberOfNodes(),
-                                     std::numeric_limits<edgeweight>::max());
+                                     std::numeric_limits<edgeweight>::infinity());
 
         dist[u] = 0;
         PQ.insert(0, u);

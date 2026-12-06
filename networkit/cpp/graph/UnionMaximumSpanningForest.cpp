@@ -47,7 +47,7 @@ void UnionMaximumSpanningForest::run() {
 
     handler.assureRunning();
 
-    edgeweight currentAttribute = std::numeric_limits<edgeweight>::max();
+    edgeweight currentAttribute = std::numeric_limits<edgeweight>::infinity();
 
     std::vector<std::pair<node, node>> nodesToMerge;
     UnionFind uf(G->upperNodeIdBound());

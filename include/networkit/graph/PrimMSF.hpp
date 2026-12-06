@@ -59,7 +59,7 @@ public:
     }
 
 private:
-    static constexpr edgeweight infiniteWeight = std::numeric_limits<edgeweight>::max();
+    static constexpr edgeweight infiniteWeight = std::numeric_limits<edgeweight>::infinity();
     edgeweight totalWeight = 0;
 };
 } // namespace NetworKit

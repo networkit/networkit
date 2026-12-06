@@ -54,7 +54,7 @@ public:
             if (radius > maxRadius)
                 maxRadius = radius;
         }
-        maxRadius = std::nextafter(maxRadius, std::numeric_limits<double>::max());
+        maxRadius = std::nextafter(maxRadius, std::numeric_limits<double>::infinity());
         root = QuadNodePolarEuclid<T>(0, 0, 2 * std::numbers::pi, maxRadius, capacity,
                                       theoreticalSplit, balance);
         for (index i = 0; i < n; i++) {
