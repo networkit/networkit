@@ -1,5 +1,5 @@
 /*  PrimMSTImpl.cpp
-*
+ *
  *	Created on: 11.09.2026
  *  Authors: Andreas Scharf (andreas.b.scharf@gmail.com)
  *

@@ -50,9 +50,7 @@ public:
         return g;
     }
 
-    GraphT isolatedNodesGraph(bool weighted) const {
-        return GraphT(4, weighted);
-    }
+    GraphT isolatedNodesGraph(bool weighted) const { return GraphT(4, weighted); }
 };
 
 template <typename GraphT>

@@ -369,13 +369,22 @@ TYPED_TEST_P(PrimMSFGTest, testMinimumSpanningForestWithZeroAndDuplicateWeights)
     EXPECT_TRUE(forest.hasEdge(NodeT{1}, NodeT{2}));
 }
 
-REGISTER_TYPED_TEST_SUITE_P(PrimMSFGTest, testThrowsForDirectedGraph,
-                            testMinimumSpanningForestIsMSTUnitWeights,
-                            testMinimumSpanningForestIsMSFUnitWeights,
-                            testMinimumSpanningForestIsMSTNonUnitWeights,
-                            testMinimumSpanningForestIsMSFNonUnitWeights,
-                            testMinimumSpanningForestIsMSFUnweighted,
-                            testMinimumSpanningForestWithZeroAndDuplicateWeights);
+TYPED_TEST_P(PrimMSFGTest, testRepeatedRunResetsTotalWeight) {
+    const auto g = this->weightedMSFWithNonUnitWeights();
+    typename TestFixture::PrimMSFT msf(g);
+
+    for (int run = 0; run < 2; ++run) {
+        msf.run();
+        expectSpanningForest(g, msf.getForest(), 2);
+        EXPECT_EQ(msf.getTotalWeight(), 6);
+    }
+}
+
+REGISTER_TYPED_TEST_SUITE_P(
+    PrimMSFGTest, testThrowsForDirectedGraph, testMinimumSpanningForestIsMSTUnitWeights,
+    testMinimumSpanningForestIsMSFUnitWeights, testMinimumSpanningForestIsMSTNonUnitWeights,
+    testMinimumSpanningForestIsMSFNonUnitWeights, testMinimumSpanningForestIsMSFUnweighted,
+    testMinimumSpanningForestWithZeroAndDuplicateWeights, testRepeatedRunResetsTotalWeight);
 
 using PrimMSFTestTypes = ::testing::Types<PrimMSFConfig<node, edgeweight>,
                                           PrimMSFConfig<uint32_t, float>, PrimMSFConfig<int, int>>;

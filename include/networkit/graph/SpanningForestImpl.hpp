@@ -20,6 +20,7 @@ namespace NetworKit {
 
 template <typename GraphT>
 GraphT GenericSpanningForest<GraphT>::copyNodes(const GraphT &G) {
+    // Temporary duplicate of GraphTools::copyNodes until it supports generic graph types.
     GraphT copy(static_cast<count>(G.upperNodeIdBound()), G.isWeighted(), G.isDirected());
     for (NodeT u = 0; u < G.upperNodeIdBound(); ++u) {
         if (!G.hasNode(u)) {

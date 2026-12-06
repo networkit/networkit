@@ -1,0 +1,22 @@
+*** NetworKit Unit Tests ***
+Loglevel: ERROR
+Max. number of threads: 24
+Note: Google Test filter = CudaPageRankRunnerBenchmark.*
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from CudaPageRankRunnerBenchmark
+[ RUN      ] CudaPageRankRunnerBenchmark.compareWithCurrent
+CUDA runner experiment; seed=42; damp=0.85; tol=1e-8; repetitions=3; one warmup per path; device=NVIDIA GeForce RTX 3060
+scale,nodes,edges,cpu_ms,current_cuda_ms,runner_cold_ms,runner_warm_ms,graph_prepare_ms,runner_prepare_ms,current/runner_cold,current/runner_warm,cpu_iterations,current_iterations,runner_iterations,current_max_relative_error,runner_max_relative_error
+10,1024,16384,191.999,17.0034,1.44155,0.971494,0.4079,0.500665,11.7952,17.5023,19,19,19,9.88602e-16,9.88602e-16
+12,4096,65536,0.962346,4.60898,3.31921,1.74699,1.1582,1.7749,1.38858,2.63824,16,16,16,2.23914e-15,2.23914e-15
+14,16384,262144,6.14997,18.4979,24.1397,14.1229,5.31587,7.4676,0.766287,1.30978,29,29,29,2.84167e-15,2.84167e-15
+16,65536,1048576,19.1717,34.5059,71.0337,23.6777,23.0228,32.6473,0.485768,1.45732,19,19,19,7.19632e-15,7.19632e-15
+18,262144,4194304,188.779,156.019,299.643,60.8455,102.939,137.44,0.520684,2.56419,17,17,17,9.15042e-15,9.15042e-15
+20,1048576,16777216,1146.08,717.804,1415.69,370.867,477.296,612.653,0.507033,1.93547,30,30,30,1.48647e-14,1.48647e-14
+[       OK ] CudaPageRankRunnerBenchmark.compareWithCurrent (30538 ms)
+[----------] 1 test from CudaPageRankRunnerBenchmark (30538 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (30538 ms total)
+[  PASSED  ] 1 test.
