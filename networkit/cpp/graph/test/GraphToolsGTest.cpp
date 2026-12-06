@@ -343,6 +343,136 @@ using GraphToolsTestTypes =
                    GraphToolsTestConfig<uint64_t, uint64_t>>;
 TYPED_TEST_SUITE(GraphToolsTypedGTest, GraphToolsTestTypes);
 
+TYPED_TEST(GraphToolsTypedGTest, testRemoveEdgesFromIsolatedSet) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    const std::array<NodeT, 3> component{1, 2, 3};
+    for (const bool directed : {false, true}) {
+        for (const bool weighted : {false, true}) {
+            GraphT G(7, weighted, directed);
+            G.removeNode(0);
+            G.removeNode(4);
+            G.addEdge(1, 2, 2);
+            G.addEdge(2, 3, 3);
+            G.addEdge(3, 1, 4);
+            G.addEdge(2, 2, 5);
+            G.addEdge(5, 6, 6);
+            G.addEdge(6, 6, 7);
+            G.indexEdges();
+            const auto survivingId = G.edgeId(5, 6);
+
+            GraphTools::removeEdgesFromIsolatedSet(G, component.begin(), component.begin());
+            EXPECT_EQ(G.numberOfEdges(), 6);
+            GraphTools::removeEdgesFromIsolatedSet(G, component.begin(), component.end());
+            EXPECT_EQ(G.numberOfNodes(), 5);
+            EXPECT_EQ(G.upperNodeIdBound(), 7);
+            EXPECT_FALSE(G.hasNode(0));
+            EXPECT_FALSE(G.hasNode(4));
+            EXPECT_EQ(G.numberOfEdges(), 2);
+            EXPECT_EQ(G.numberOfSelfLoops(), 1);
+            for (const NodeT u : component) {
+                EXPECT_EQ(G.degree(u), 0);
+                EXPECT_EQ(G.degreeIn(u), 0);
+            }
+            EXPECT_EQ(G.weight(5, 6), weighted ? 6 : 1);
+            EXPECT_EQ(G.weight(6, 6), weighted ? 7 : 1);
+            EXPECT_EQ(G.edgeId(5, 6), survivingId);
+            EXPECT_TRUE(G.checkConsistency());
+            GraphTools::removeEdgesFromIsolatedSet(G, component.begin(), component.end());
+            EXPECT_EQ(G.numberOfEdges(), 2);
+
+            const std::array<NodeT, 2> remaining{5, 6};
+            GraphTools::removeEdgesFromIsolatedSet(G, remaining.begin(), remaining.end());
+            EXPECT_EQ(G.numberOfEdges(), 0);
+            EXPECT_EQ(G.numberOfSelfLoops(), 0);
+            EXPECT_TRUE(G.checkConsistency());
+        }
+    }
+    GraphT empty;
+    GraphTools::removeEdgesFromIsolatedSet(empty, component.begin(), component.begin());
+    EXPECT_EQ(empty.numberOfEdges(), 0);
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testRandomizeWeightsDefault) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    using EdgeWeightT = typename TestFixture::EdgeWeightT;
+    for (const bool directed : {false, true}) {
+        for (const bool weighted : {false, true}) {
+            GraphT G(12, weighted, directed);
+            G.removeNode(0);
+            G.removeNode(11);
+            for (NodeT u = 1; u < 11; ++u) {
+                for (NodeT v = u; v < 11; ++v)
+                    G.addEdge(u, v, 3);
+            }
+            G.indexEdges();
+            const auto edgeId = G.edgeId(1, 2);
+            Aux::Random::setSeed(42, true);
+            GraphTools::randomizeWeights(G);
+            EXPECT_TRUE(G.isWeighted());
+            EXPECT_EQ(G.isDirected(), directed);
+            EXPECT_EQ(G.numberOfNodes(), 10);
+            EXPECT_EQ(G.numberOfEdges(), 55);
+            EXPECT_EQ(G.numberOfSelfLoops(), 10);
+            EXPECT_EQ(G.edgeId(1, 2), edgeId);
+            EXPECT_FALSE(G.hasNode(0));
+            EXPECT_FALSE(G.hasNode(11));
+            EdgeWeightT minimum = 1;
+            EdgeWeightT maximum = 0;
+            G.forEdges([&](NodeT u, NodeT v, EdgeWeightT weight, edgeid) {
+                EXPECT_GE(weight, 0);
+                EXPECT_LE(weight, 1);
+                minimum = std::min(minimum, weight);
+                maximum = std::max(maximum, weight);
+                if (!directed)
+                    EXPECT_EQ(G.weight(v, u), weight);
+            });
+            EXPECT_LT(minimum, maximum);
+            if (directed) {
+                G.forNodes([&](NodeT u) {
+                    G.forInEdgesOf(u, [&](NodeT, NodeT v, EdgeWeightT weight, edgeid) {
+                        EXPECT_EQ(G.weight(v, u), weight);
+                    });
+                });
+            }
+            EXPECT_TRUE(G.checkConsistency());
+        }
+    }
+    GraphT empty;
+    GraphTools::randomizeWeights(empty);
+    EXPECT_TRUE(empty.isWeighted());
+    EXPECT_EQ(empty.numberOfEdges(), 0);
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testRandomizeWeightsCustomDistributionAndDeterminism) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    using EdgeWeightT = typename TestFixture::EdgeWeightT;
+    for (const bool directed : {false, true}) {
+        GraphT G(8, true, directed);
+        G.removeNode(0);
+        G.removeNode(7);
+        G.addEdge(1, 2, 2);
+        if (directed)
+            G.addEdge(2, 1, 3);
+        G.addEdge(3, 3, 4);
+        G.addEdge(4, 5, 5);
+        GraphT repeated(G);
+        Aux::Random::setSeed(42, true);
+        GraphTools::randomizeWeights(G, std::uniform_int_distribution<int>{7, 13});
+        Aux::Random::setSeed(42, true);
+        GraphTools::randomizeWeights(repeated, std::uniform_int_distribution<int>{7, 13});
+        G.forEdges([&](NodeT u, NodeT v, EdgeWeightT weight, edgeid) {
+            EXPECT_GE(weight, 7);
+            EXPECT_LE(weight, 13);
+            EXPECT_EQ(repeated.weight(u, v), weight);
+        });
+        GraphTools::randomizeWeights(G, std::uniform_real_distribution<double>{9.0, 9.0});
+        G.forEdges([&](NodeT, NodeT, EdgeWeightT weight, edgeid) { EXPECT_EQ(weight, 9); });
+    }
+}
+
 TYPED_TEST(GraphToolsTypedGTest, testContinuousNodeIdMappings) {
     using GraphT = typename TestFixture::GraphT;
     using NodeT = typename TestFixture::NodeT;

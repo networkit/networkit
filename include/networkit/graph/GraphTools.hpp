@@ -2,6 +2,8 @@
 #ifndef NETWORKIT_GRAPH_GRAPH_TOOLS_HPP_
 #define NETWORKIT_GRAPH_GRAPH_TOOLS_HPP_
 
+#include <cmath>
+#include <random>
 #include <span>
 #include <type_traits>
 #include <unordered_map>
@@ -154,19 +156,23 @@ std::vector<std::pair<typename GraphT::NodeT, typename GraphT::NodeT>> randomEdg
  * @param last End of the range that contains the nodes in the set.
  * is isolated from the rest of the graph.
  */
-template <class InputIt>
-void removeEdgesFromIsolatedSet(Graph &G, InputIt first, InputIt last) {
+template <class InputIt, class GraphT>
+void removeEdgesFromIsolatedSet(GraphT &G, InputIt first, InputIt last) {
     count removedEdges = 0;
+    count removedSelfLoops = 0;
     while (first != last) {
         const auto u = *first++;
         removedEdges += G.degree(u);
+        removedSelfLoops += G.hasEdge(u, u);
         G.removePartialOutEdges(unsafe, u);
         if (G.isDirected()) {
             G.removePartialInEdges(unsafe, u);
         }
     }
 
-    G.setEdgeCount(unsafe, G.numberOfEdges() - (G.isDirected() ? removedEdges : removedEdges / 2));
+    const count removed = G.isDirected() ? removedEdges : (removedEdges + removedSelfLoops) / 2;
+    G.setEdgeCount(unsafe, G.numberOfEdges() - removed);
+    G.setNumberOfSelfLoops(unsafe, G.numberOfSelfLoops() - removedSelfLoops);
 }
 
 /**
@@ -637,67 +643,32 @@ std::vector<typename GraphT::NodeT> topologicalSort(
     bool checkMapping = false);
 
 [[deprecated("Use topologicalSort<Graph>(...) instead.")]]
-std::vector<node> topologicalSort(
-    const Graph &G, const std::unordered_map<node, node> &nodeIdMapping,
-    bool checkMapping = false);
+std::vector<node> topologicalSort(const Graph &G,
+                                  const std::unordered_map<node, node> &nodeIdMapping,
+                                  bool checkMapping = false);
 
 /**
  * Randomizes the weights of the given graph. The weights are uniformly distributed in
- * the range [0, 1] by default, unless a different distribution is provided. However it
+ * the range [0, 1] by default, unless a different distribution is provided. Integral
+ * weights use a uniform integer distribution over {0, 1}. However it
  * is only strictly in-place for already weighted graphs. For unweighted graphs a copy is
  * created before randomizing weights.
  *
  * @param   G           Directed input graph
  * @param   distr       Random distribution
  */
-template <class Distribution = std::uniform_real_distribution<edgeweight>>
-void randomizeWeights(Graph &G, Distribution distr = std::uniform_real_distribution<edgeweight>{
-                                    0, std::nexttoward(1.0, 2.0)}) {
-    if (!G.isWeighted())
-        G = toWeighted(G);
-#pragma omp parallel
-    {
-        std::mt19937 gen;
-        // each thread is given is own seed
-        const auto baseSeed =
-            (GlobalState::getGlobalSeed() != 0 && !GlobalState::getSeedUseThreadId())
-                ? Aux::Random::integer()
-                : Aux::Random::getSeed();
+template <class Distribution, class GraphT>
+void randomizeWeights(GraphT &G, Distribution distr);
 
-// static combined with giving each thread its own seed ensures that this process is determinisc
-#pragma omp for schedule(static)
-        for (omp_index u = 0; u < G.upperNodeIdBound(); ++u) {
-            // we use the hash of the origin node so that the weights are independent
-            // of  processing order
-            gen.seed(std::hash<node>()(u) + 0x9e3779b9 + (baseSeed << 6) + (baseSeed >> 2));
-            index j = 0;
-            G.forEdgesOf(u, [&](node v) {
-                if (u > v && !G.isDirected()) { // avoid visiting edges twice in undirected graphs
-                    ++j;
-                    return;
-                }
-                edgeweight ew = distr(gen);
-                G.setWeightAtIthNeighbor(Unsafe{}, u, j, ew);
-                ++j;
-                index k = 0;
-                // we need to set the other direction of the edge to the same weight
-                if (G.isDirected()) {
-                    G.forInEdgesOf(v, [&](node w) {
-                        if (w == u) {
-                            G.setWeightAtIthInNeighbor(Unsafe{}, v, k, ew);
-                        }
-                        ++k;
-                    });
-                } else if (u != v) {
-                    G.forEdgesOf(v, [&](node w) {
-                        if (w == u) {
-                            G.setWeightAtIthNeighbor(Unsafe{}, v, k, ew);
-                        }
-                        ++k;
-                    });
-                }
-            });
-        }
+template <class GraphT>
+void randomizeWeights(GraphT &G) {
+    using EdgeWeightT = typename GraphT::EdgeWeightT;
+    if constexpr (std::is_integral_v<EdgeWeightT>) {
+        randomizeWeights(G, std::uniform_int_distribution<int>{0, 1});
+    } else {
+        using RealT = std::common_type_t<EdgeWeightT, double>;
+        randomizeWeights(
+            G, std::uniform_real_distribution<RealT>{RealT{0}, std::nextafter(RealT{1}, RealT{2})});
     }
 }
 
