@@ -851,5 +851,23 @@ class TestCentrality(unittest.TestCase):
                 self.assertAlmostEqual(score_thc, score, delta=tol)
 
 
+class TestApproxElectricalClosenessParameters(unittest.TestCase):
+    def testInvalidEpsilonAndKappa(self):
+        # epsilon == 0 divides by zero in the number of USTs to sample and run() never
+        # terminated.
+        G = nk.Graph(5)
+        for u, v in [(0, 1), (1, 2), (2, 3), (3, 4)]:
+            G.addEdge(u, v)
+
+        with self.assertRaises(ValueError):
+            nk.centrality.ApproxElectricalCloseness(G, 0.0)
+        with self.assertRaises(ValueError):
+            nk.centrality.ApproxElectricalCloseness(G, 0.1, 1.0)
+
+        apx = nk.centrality.ApproxElectricalCloseness(G, 0.5, 0.5)
+        apx.run()
+        self.assertEqual(len(apx.getDiagonal()), G.numberOfNodes())
+
+
 if __name__ == "__main__":
     unittest.main()
