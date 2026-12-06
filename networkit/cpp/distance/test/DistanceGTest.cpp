@@ -1170,6 +1170,37 @@ TEST_P(DistanceGTest, testMultiTargetDijkstra) {
     }
 }
 
+TEST_F(DistanceGTest, testMultiTargetGetDistance) {
+    // getDistance() returned an uninitialized value for multi-target searches:
+    // always 0.0, even when no target was reachable.
+    Graph H(4);
+    H.addEdge(0, 1);
+    H.addEdge(1, 2);
+
+    std::vector<node> targets{2, 3}; // 2 reachable with distance 2, 3 unreachable
+    MultiTargetBFS mtBFS(H, 0, targets.begin(), targets.end());
+    mtBFS.run();
+    EXPECT_DOUBLE_EQ(2.0, mtBFS.getDistance());
+
+    std::vector<node> unreachable{3};
+    MultiTargetBFS mtBFS2(H, 0, unreachable.begin(), unreachable.end());
+    mtBFS2.run();
+    EXPECT_EQ(std::numeric_limits<edgeweight>::max(), mtBFS2.getDistance());
+
+    std::vector<node> empty;
+    MultiTargetBFS mtBFS3(H, 0, empty.begin(), empty.end());
+    mtBFS3.run();
+    EXPECT_EQ(std::numeric_limits<edgeweight>::max(), mtBFS3.getDistance());
+
+    MultiTargetDijkstra mtDij(H, 0, unreachable.begin(), unreachable.end());
+    mtDij.run();
+    EXPECT_EQ(std::numeric_limits<edgeweight>::max(), mtDij.getDistance());
+
+    MultiTargetDijkstra mtDij2(H, 0, targets.begin(), targets.end());
+    mtDij2.run();
+    EXPECT_DOUBLE_EQ(2.0, mtDij2.getDistance());
+}
+
 TEST_P(DistanceGTest, testPrunedLandmarkLabeling) {
     Aux::Random::setSeed(42, false);
     Graph G = ErdosRenyiGenerator{500, 0.01, isDirected()}.generate();
