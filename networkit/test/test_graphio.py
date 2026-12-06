@@ -221,5 +221,53 @@ class TestGraphIO(unittest.TestCase):
             nkmagicbits = f.read(7)
             self.assertEqual(nkmagicbits, b"nkbg004")
 
+    def testBinaryPartitionRoundTripWithHoles(self):
+        import os
+        import tempfile
+
+        # Width 4 truncated index::none to 0xFFFFFFFF and the reader turned that
+        # into a regular cluster id (fake cluster 4294967295, upperBound 2^32).
+        none_value = 2**64 - 1
+        fd, path = tempfile.mkstemp(suffix=".bin")
+        os.close(fd)
+        try:
+            P = nk.Partition(4)
+            P.setUpperBound(10)
+            P.addToSubset(7, 0)
+            P.addToSubset(7, 2)  # elements 1 and 3 stay unassigned
+            nk.graphio.BinaryPartitionWriter().write(P, path)
+            Q = nk.graphio.BinaryPartitionReader().read(path)
+            self.assertEqual(Q[0], 7)
+            self.assertEqual(Q[1], none_value)
+            self.assertEqual(Q[2], 7)
+            self.assertEqual(Q[3], none_value)
+            self.assertEqual(Q.upperBound(), 8)
+        finally:
+            os.unlink(path)
+
+    def testBinaryEdgeListPartitionRoundTripWithHoles(self):
+        import os
+        import tempfile
+
+        # Same truncation of index::none as BinaryPartitionWriter: the fake cluster
+        # 4294967295 and an upper bound of 2^32 after the round-trip.
+        none_value = 2**64 - 1
+        fd, path = tempfile.mkstemp(suffix=".bin")
+        os.close(fd)
+        try:
+            P = nk.Partition(4)
+            P.setUpperBound(10)
+            P.addToSubset(7, 0)
+            P.addToSubset(7, 2)  # elements 1 and 3 stay unassigned
+            nk.graphio.BinaryEdgeListPartitionWriter().write(P, path)
+            Q = nk.graphio.BinaryEdgeListPartitionReader().read(path)
+            self.assertEqual(Q[0], 7)
+            self.assertEqual(Q[1], none_value)
+            self.assertEqual(Q[2], 7)
+            self.assertEqual(Q[3], none_value)
+            self.assertEqual(Q.upperBound(), 8)
+        finally:
+            os.unlink(path)
+
 if __name__ == "__main__":
     unittest.main()
