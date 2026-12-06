@@ -221,5 +221,31 @@ class TestGraphIO(unittest.TestCase):
             nkmagicbits = f.read(7)
             self.assertEqual(nkmagicbits, b"nkbg004")
 
+    def testEdgeListPartitionReaderMalformedInput(self):
+        import os
+        import tempfile
+
+        # Blank and comment lines used to index split[0] out of bounds; lines without
+        # the cluster column indexed split[1] out of bounds; a node id below firstNode
+        # wrapped the unsigned index and (essentially) looped forever.
+        fd, path = tempfile.mkstemp(suffix=".dat")
+        os.close(fd)
+        try:
+            with open(path, "w") as f:
+                f.write("# comment\n\n1\t2\n2\t3\n")
+            reader = nk.graphio.EdgeListPartitionReader(1, "\t")
+            P = reader.read(path)
+            self.assertEqual(P.numberOfElements(), 2)
+
+            with open(path, "w") as f:
+                f.write("1\t2\n1\n")
+            self.assertRaises(RuntimeError, reader.read, path)
+
+            with open(path, "w") as f:
+                f.write("1\t2\n0\t3\n")
+            self.assertRaises(RuntimeError, reader.read, path)
+        finally:
+            os.unlink(path)
+
 if __name__ == "__main__":
     unittest.main()
