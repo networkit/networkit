@@ -382,6 +382,27 @@ TYPED_TEST_P(FloydWarshallGTest, testGetDistancesThrows) {
     }
 }
 
+TYPED_TEST_P(FloydWarshallGTest, testDeletedNodes) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    using EdgeWeightT = typename TestFixture::EdgeWeightT;
+
+    GraphT graph(5, true);
+    graph.addEdge(NodeT{0}, NodeT{1}, EdgeWeightT{2});
+    graph.addEdge(NodeT{1}, NodeT{2}, EdgeWeightT{3});
+    graph.addEdge(NodeT{3}, NodeT{4}, EdgeWeightT{1});
+    graph.removeNode(NodeT{3});
+    ASSERT_EQ(graph.numberOfNodes(), 4u);
+    ASSERT_EQ(graph.upperNodeIdBound(), 5u);
+
+    typename TestFixture::FloydWarshallT test(graph);
+    test.run();
+    EXPECT_EQ(test.getDistance(NodeT{0}, NodeT{2}), 5.0);
+    EXPECT_TRUE(test.isNodeInNegativeCycle(NodeT{0}) == false);
+    EXPECT_EQ(test.getDistances().size(), 5u);
+    EXPECT_EQ(test.getDistances()[0].size(), 5u);
+}
+
 REGISTER_TYPED_TEST_SUITE_P(
     FloydWarshallGTest, testConstructorThrowsUnweightedGraph, testGetDistanceThrows,
     testIsNodeInNegativeCycleThrows, testGetNodesOnShortestPathThrows,
@@ -394,7 +415,7 @@ REGISTER_TYPED_TEST_SUITE_P(
     testGetNodesOnShortestPathDisconnectedGraph, testIsNodeInNegativeCycleDisconnectedGraph,
     testGetDistanceDirectedGraphWithNegativeSelfLoop,
     testIsNodeInNegativeCycleDirectedGraphWithNegativeSelfLoop, testMultipleShortestDistancePaths,
-    testGetDistances, testGetDistancesThrows);
+    testGetDistances, testGetDistancesThrows, testDeletedNodes);
 
 using FloydWarshallTestTypes =
     ::testing::Types<FloydWarshallConfig<node, edgeweight>, FloydWarshallConfig<int, float>,
