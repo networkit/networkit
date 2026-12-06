@@ -748,6 +748,68 @@ TEST_F(IOGTest, testGraphToolBinaryWriterDirected) {
     EXPECT_EQ(G.isWeighted(), Gread.isWeighted());
 }
 
+TEST_F(IOGTest, testGraphToolBinaryReaderMalformedFiles) {
+    auto writeU64LE = [](std::ofstream &file, uint64_t value) {
+        for (int i = 0; i < 8; ++i) {
+            file.put(static_cast<char>((value >> (i * 8)) & 0xff));
+        }
+    };
+    auto writeGraphToolHeader = [&](std::ofstream &file) {
+        const uint8_t header[8] = {0xe2, 0x9b, 0xbe, 0x20, 0x67, 0x74, 0x01, 0x00};
+        file.write(reinterpret_cast<const char *>(header), sizeof(header));
+        writeU64LE(file, 0); // empty comment
+    };
+    GraphToolBinaryReader reader;
+    std::string path = "output/test_malformed.gt";
+
+    // Neighbor id is not smaller than the number of nodes: previously an out-of-bounds write
+    // (abort in debug builds, memory corruption otherwise).
+    {
+        std::ofstream file(path.data(), std::ios::binary | std::ios::out);
+        writeGraphToolHeader(file);
+        file.put(0x00); // undirected
+        writeU64LE(file, 3); // number of nodes
+        writeU64LE(file, 1); // out-degree of node 0
+        file.put(static_cast<char>(99)); // neighbor id >= number of nodes
+        writeU64LE(file, 0);
+        writeU64LE(file, 0);
+    }
+    EXPECT_THROW(reader.read(path), std::runtime_error);
+
+    // File truncated in the middle of the adjacency lists.
+    {
+        std::ofstream file(path.data(), std::ios::binary | std::ios::out);
+        writeGraphToolHeader(file);
+        file.put(0x00);
+        writeU64LE(file, 3);
+        writeU64LE(file, 2); // out-degree of node 0
+        file.put(1); // first neighbor, second one is missing
+    }
+    EXPECT_THROW(reader.read(path), std::runtime_error);
+
+    // File truncated before the number of nodes.
+    {
+        std::ofstream file(path.data(), std::ios::binary | std::ios::out);
+        writeGraphToolHeader(file);
+        file.put(0x00);
+        writeU64LE(file, 3);
+        writeU64LE(file, 0); // only the first node's degree is present
+    }
+    EXPECT_THROW(reader.read(path), std::runtime_error);
+
+    // Invalid value for the directed flag.
+    {
+        std::ofstream file(path.data(), std::ios::binary | std::ios::out);
+        writeGraphToolHeader(file);
+        file.put(0x42);
+        writeU64LE(file, 3);
+        writeU64LE(file, 0);
+        writeU64LE(file, 0);
+        writeU64LE(file, 0);
+    }
+    EXPECT_THROW(reader.read(path), std::runtime_error);
+}
+
 TEST_F(IOGTest, testGraphToolBinaryWriterWithDeletedNodesDirected) {
     Graph G(10, false, true);
     G.removeNode(0);
