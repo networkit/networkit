@@ -675,8 +675,8 @@ TYPED_TEST(GraphToolsTypedGTest, testTopologicalSortWithMapping) {
     G.addEdge(1, 3);
     G.addEdge(3, 6);
     const auto nodeIds = GraphTools::getContinuousNodeIds(G);
-    const typename GenericTopologicalSort<GraphT>::NodeIdMapping mapping(
-        nodeIds.begin(), nodeIds.end());
+    const typename GenericTopologicalSort<GraphT>::NodeIdMapping mapping(nodeIds.begin(),
+                                                                         nodeIds.end());
     for (const bool check : {false, true}) {
         const auto order = GraphTools::topologicalSort<GraphT>(G, mapping, check);
         ASSERT_EQ(order.size(), 4);
@@ -948,7 +948,7 @@ TYPED_TEST(GraphToolsTypedGTest, testRemappedAndCompactedEmptyGraphs) {
                 GraphTools::getRemappedGraph(G, 0, mapper, [](NodeT) { return true; });
             EXPECT_EQ(skipped.numberOfNodes(), 0);
             EXPECT_EQ(skipped.numberOfEdges(), 0);
-            for (NodeT u = 0; u < n; ++u)
+            for (NodeT u = 0; u < static_cast<NodeT>(n); ++u)
                 G.removeNode(u);
             const auto remapped = GraphTools::getRemappedGraph(G, 0, mapper);
             const auto compacted = GraphTools::getCompactedGraph(G, emptyMapping);
@@ -1131,7 +1131,7 @@ TYPED_TEST(GraphToolsTypedGTest, testDensityAndVolumeOfEmptyGraphs) {
             EXPECT_EQ(GraphTools::volume(G), 0);
             EXPECT_EQ(GraphTools::volume(G, empty.begin(), empty.end()), 0);
             EXPECT_EQ(GraphTools::inVolume(G, empty.begin(), empty.end()), 0);
-            for (NodeT u = 0; u < n; ++u)
+            for (NodeT u = 0; u < static_cast<NodeT>(n); ++u)
                 G.removeNode(u);
             EXPECT_EQ(GraphTools::density(G), 0);
             EXPECT_EQ(GraphTools::volume(G), 0);

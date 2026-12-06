@@ -2,13 +2,13 @@
 // Created by andreas on 14.11.26.
 //
 
-#ifndef NETWORKIT_GRAPHTOOLSIMPL_HPP
-#define NETWORKIT_GRAPHTOOLSIMPL_HPP
+#ifndef NETWORKIT_GRAPH_GRAPH_TOOLS_IMPL_HPP_
+#define NETWORKIT_GRAPH_GRAPH_TOOLS_IMPL_HPP_
 
-#include <networkit/Globals.hpp>
+#include <algorithm>
 #include <queue>
 #include <span>
-#include <algorithm>
+#include <networkit/Globals.hpp>
 
 namespace NetworKit::GraphTools {
 
@@ -22,15 +22,15 @@ count computeMaxDegree(const GraphT &G, bool inDegree) {
             result = std::max(result, inDegree ? G.degreeIn(u) : G.degreeOut(u));
     }
 #else
-    G.forNodes([&](const GraphT::NodeT u) {
+    G.forNodes([&](const typename GraphT::NodeT u) {
         result = std::max(result, inDegree ? G.degreeIn(u) : G.degreeOut(u));
     });
-#endif
+#endif // NETWORKIT_OMP2
     return result;
 }
 
 template <typename GraphT>
-GraphT::EdgeWeightT computeMaxWeightedDegree(const GraphT &G, bool inDegree) {
+typename GraphT::EdgeWeightT computeMaxWeightedDegree(const GraphT &G, bool inDegree) {
     typename GraphT::EdgeWeightT result = 0;
 #ifndef NETWORKIT_OMP2
 #pragma omp parallel for reduction(max : result)
@@ -39,10 +39,10 @@ GraphT::EdgeWeightT computeMaxWeightedDegree(const GraphT &G, bool inDegree) {
             result = std::max(result, inDegree ? G.weightedDegreeIn(u) : G.weightedDegree(u));
     }
 #else
-    G.forNodes([&](const GraphT::NodeT u) {
+    G.forNodes([&](const typename GraphT::NodeT u) {
         result = std::max(result, inDegree ? G.weightedDegreeIn(u) : G.weightedDegree(u));
     });
-#endif
+#endif // NETWORKIT_OMP2
     return result;
 }
 
@@ -156,8 +156,9 @@ std::pair<typename GraphT::NodeT, typename GraphT::NodeT> randomEdge(const Graph
     return {u, v};
 }
 
-template<typename GraphT>
-std::vector<std::pair<typename GraphT::NodeT, typename GraphT::NodeT>> randomEdges(const GraphT &G, count nr) {
+template <typename GraphT>
+std::vector<std::pair<typename GraphT::NodeT, typename GraphT::NodeT>> randomEdges(const GraphT &G,
+                                                                                   count nr) {
     using NodeT = typename GraphT::NodeT;
     if (!nr)
         return {};
@@ -199,7 +200,6 @@ std::vector<std::pair<typename GraphT::NodeT, typename GraphT::NodeT>> randomEdg
 
     return edges;
 }
-
 
 template <class GraphT>
 GraphT transpose(const GraphT &G) {
@@ -257,7 +257,9 @@ void append(GraphT &G, const GraphT &G1) {
     });
 
     if (G.isWeighted()) {
-        G1.forEdges([&](NodeT u, NodeT v, EdgeWeightT ew, edgeid) { G.addEdge(nodeMap[u], nodeMap[v], ew); });
+        G1.forEdges([&](NodeT u, NodeT v, EdgeWeightT ew, edgeid) {
+            G.addEdge(nodeMap[u], nodeMap[v], ew);
+        });
     } else {
         G1.forEdges([&](NodeT u, NodeT v) { G.addEdge(nodeMap[u], nodeMap[v]); });
     }
@@ -352,9 +354,11 @@ GraphT subgraphAndNeighborsFromNodes(const GraphT &G,
     return S;
 }
 
-template<typename GraphT>
-GraphT getCompactedGraph(const GraphT &graph, const std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT> &nodeIdMap) {
-    using NodeT = GraphT::NodeT;
+template <typename GraphT>
+GraphT getCompactedGraph(
+    const GraphT &graph,
+    const std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT> &nodeIdMap) {
+    using NodeT = typename GraphT::NodeT;
     return getRemappedGraph(graph, nodeIdMap.size(), [&](NodeT u) {
         const auto it = nodeIdMap.find(u);
         assert(it != nodeIdMap.cend());
@@ -362,9 +366,10 @@ GraphT getCompactedGraph(const GraphT &graph, const std::unordered_map<typename 
     });
 }
 
-template<typename GraphT>
-std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT> getContinuousNodeIds(const GraphT &graph) {
-    using NodeT = GraphT::NodeT;
+template <typename GraphT>
+std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT>
+getContinuousNodeIds(const GraphT &graph) {
+    using NodeT = typename GraphT::NodeT;
     std::unordered_map<NodeT, NodeT> nodeIdMap;
     count continuousId = 0;
     auto addToMap = [&nodeIdMap, &continuousId](NodeT v) {
@@ -374,9 +379,10 @@ std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT> getContinuous
     return nodeIdMap;
 }
 
-template<typename GraphT>
-std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT> getRandomContinuousNodeIds(const GraphT &graph) {
-    using NodeT = GraphT::NodeT;
+template <typename GraphT>
+std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT>
+getRandomContinuousNodeIds(const GraphT &graph) {
+    using NodeT = typename GraphT::NodeT;
     std::unordered_map<NodeT, NodeT> nodeIdMap;
     std::vector<NodeT> nodes;
     nodes.reserve(graph.numberOfNodes());
@@ -393,10 +399,11 @@ std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT> getRandomCont
     return nodeIdMap;
 }
 
-template<typename GraphT>
-std::vector<typename GraphT::NodeT> invertContinuousNodeIds(const std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT> &nodeIdMap,
-                                          const GraphT &G) {
-    using NodeT = GraphT::NodeT;
+template <typename GraphT>
+std::vector<typename GraphT::NodeT> invertContinuousNodeIds(
+    const std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT> &nodeIdMap,
+    const GraphT &G) {
+    using NodeT = typename GraphT::NodeT;
     assert(nodeIdMap.size() == G.numberOfNodes());
     std::vector<NodeT> invertedIdMap(G.numberOfNodes() + 1);
     // store upper node id bound
@@ -408,11 +415,11 @@ std::vector<typename GraphT::NodeT> invertContinuousNodeIds(const std::unordered
     return invertedIdMap;
 }
 
-template<typename GraphT>
+template <typename GraphT>
 GraphT restoreGraph(std::span<const typename GraphT::NodeT> invertedIdMap, const GraphT &G) {
     using NodeT = typename GraphT::NodeT;
-    GraphT Goriginal = getRemappedGraph(
-        G, invertedIdMap.back(), [&](NodeT u) { return invertedIdMap[u]; });
+    GraphT Goriginal =
+        getRemappedGraph(G, invertedIdMap.back(), [&](NodeT u) { return invertedIdMap[u]; });
 
     // Keep exactly the original node IDs, including isolated nodes.
     std::vector<bool> restoredNodes(Goriginal.upperNodeIdBound(), false);
@@ -424,9 +431,9 @@ GraphT restoreGraph(std::span<const typename GraphT::NodeT> invertedIdMap, const
     return Goriginal;
 }
 
-template<typename GraphT>
-GraphT::NodeT augmentGraph(GraphT &G) {
-    using NodeT = GraphT::NodeT;
+template <typename GraphT>
+typename GraphT::NodeT augmentGraph(GraphT &G) {
+    using NodeT = typename GraphT::NodeT;
     const NodeT root = G.addNode();
     G.forNodes([&](NodeT u) {
         if (u != root)
@@ -435,15 +442,15 @@ GraphT::NodeT augmentGraph(GraphT &G) {
     return root;
 }
 
-template<typename GraphT>
+template <typename GraphT>
 std::pair<GraphT, typename GraphT::NodeT> createAugmentedGraph(const GraphT &G) {
-    using NodeT = GraphT::NodeT;
+    using NodeT = typename GraphT::NodeT;
     GraphT augmented(G);
     NodeT root = augmentGraph(augmented);
     return {augmented, root};
 }
 
-template<typename GraphT>
+template <typename GraphT>
 void sortEdgesByWeight(GraphT &G, bool decreasing) {
     if (decreasing)
         G.sortEdges([](auto e1, auto e2) {
@@ -459,7 +466,7 @@ void sortEdgesByWeight(GraphT &G, bool decreasing) {
         });
 }
 
-template<typename GraphT>
+template <typename GraphT>
 std::vector<typename GraphT::NodeT> topologicalSort(const GraphT &G) {
     GenericTopologicalSort<GraphT> topSort(G);
     topSort.run();
@@ -467,19 +474,20 @@ std::vector<typename GraphT::NodeT> topologicalSort(const GraphT &G) {
     return topSort.getResult();
 }
 
-template<typename GraphT>
-std::vector<typename GraphT::NodeT> topologicalSort(const GraphT &G,
-                                  const typename GenericTopologicalSort<GraphT>::NodeIdMapping &nodeIdMapping,
-                                  bool checkMapping) {
+template <typename GraphT>
+std::vector<typename GraphT::NodeT>
+topologicalSort(const GraphT &G,
+                const typename GenericTopologicalSort<GraphT>::NodeIdMapping &nodeIdMapping,
+                bool checkMapping) {
     GenericTopologicalSort<GraphT> topSort(G, nodeIdMapping, checkMapping);
     topSort.run();
 
     return topSort.getResult();
 }
 
-template<typename GraphT>
+template <typename GraphT>
 bool isBipartite(const GraphT &graph) {
-    using NodeT = GraphT::NodeT;
+    using NodeT = typename GraphT::NodeT;
     if (graph.isDirected()) {
         throw std::runtime_error("The graph is not an undirected graph!");
     }
@@ -514,7 +522,6 @@ bool isBipartite(const GraphT &graph) {
 
     return isBipartite;
 }
-
 
 template <class Distribution, class GraphT>
 void randomizeWeights(GraphT &G, Distribution distr) {
@@ -573,4 +580,4 @@ void randomizeWeights(GraphT &G, Distribution distr) {
 }
 
 } // namespace NetworKit::GraphTools
-#endif // NETWORKIT_GRAPHTOOLSIMPL_HPP
+#endif // NETWORKIT_GRAPH_GRAPH_TOOLS_IMPL_HPP_

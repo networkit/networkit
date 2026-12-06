@@ -52,7 +52,7 @@ count maxInDegree(const GraphT &G) {
  * @return Maximum weighted degree of the graph.
  */
 template <class GraphT>
-GraphT::EdgeWeightT maxWeightedDegree(const GraphT &G) {
+typename GraphT::EdgeWeightT maxWeightedDegree(const GraphT &G) {
     return computeMaxWeightedDegree(G);
 }
 
@@ -63,7 +63,7 @@ GraphT::EdgeWeightT maxWeightedDegree(const GraphT &G) {
  * @return Maximum weighted in degree of the graph.
  */
 template <class GraphT>
-GraphT::EdgeWeightT maxWeightedInDegree(const GraphT &G) {
+typename GraphT::EdgeWeightT maxWeightedInDegree(const GraphT &G) {
     return computeMaxWeightedDegree(G, true);
 }
 
@@ -74,7 +74,7 @@ GraphT::EdgeWeightT maxWeightedInDegree(const GraphT &G) {
  * @return A random node.
  */
 template <class GraphT>
-GraphT::NodeT randomNode(const GraphT &G) {
+typename GraphT::NodeT randomNode(const GraphT &G) {
     using NodeT = typename GraphT::NodeT;
     if (!G.numberOfNodes())
         return NullNodeId<NodeT>;
@@ -111,7 +111,7 @@ std::vector<typename GraphT::NodeT> randomNodes(const GraphT &G, count n);
  * @return A random neighbor of @a u.
  */
 template <class GraphT>
-GraphT::NodeT randomNeighbor(const GraphT &G, typename GraphT::NodeT u) {
+typename GraphT::NodeT randomNeighbor(const GraphT &G, typename GraphT::NodeT u) {
     if (!G.degree(u))
         return NullNodeId<typename GraphT::NodeT>;
 
@@ -232,8 +232,8 @@ auto volume(const GraphT &G) -> std::common_type_t<typename GraphT::EdgeWeightT,
  * @return Volume of the graph.
  */
 template <class InputIt, typename GraphT>
-auto volume(const GraphT &G, InputIt first,
-            InputIt last) -> std::common_type_t<typename GraphT::EdgeWeightT, double> {
+auto volume(const GraphT &G, InputIt first, InputIt last)
+    -> std::common_type_t<typename GraphT::EdgeWeightT, double> {
     using NodeT = typename GraphT::NodeT;
     using EdgeWeightT = typename GraphT::EdgeWeightT;
     using WeightSumT = std::common_type_t<EdgeWeightT, double>;
@@ -259,8 +259,8 @@ auto volume(const GraphT &G, InputIt first,
  * @return inVolume of the subgraph.
  */
 template <class InputIt, typename GraphT>
-auto inVolume(const GraphT &G, InputIt first,
-              InputIt last) -> std::common_type_t<typename GraphT::EdgeWeightT, double> {
+auto inVolume(const GraphT &G, InputIt first, InputIt last)
+    -> std::common_type_t<typename GraphT::EdgeWeightT, double> {
     using NodeT = typename GraphT::NodeT;
     using EdgeWeightT = typename GraphT::EdgeWeightT;
     using WeightSumT = std::common_type_t<EdgeWeightT, double>;
@@ -340,7 +340,9 @@ GraphT subgraphFromNodes(const GraphT &G, InputIt first, InputIt last, bool comp
     GraphT S(subgraphIdBound, G.isWeighted(), G.isDirected());
 
     if (compact) {
-        for (const auto &[u, localU] : reverseMapping) {
+        for (const auto &mapping : reverseMapping) {
+            const NodeT u = mapping.first;
+            const NodeT localU = mapping.second;
             G.forNeighborsOf(u, [&](NodeT, NodeT v, EdgeWeightT weight, edgeid) {
                 if (!G.isDirected() && u > v)
                     return;
@@ -484,7 +486,9 @@ void merge(GraphT &G, const GraphT &G1);
  * @return           Returns a compacted Graph.
  */
 template <typename GraphT>
-GraphT getCompactedGraph(const GraphT &graph, const std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT> &nodeIdMap);
+GraphT getCompactedGraph(
+    const GraphT &graph,
+    const std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT> &nodeIdMap);
 
 /**
  * Rename nodes in a graph using a callback which translates each old id to a new one.
@@ -503,9 +507,9 @@ GraphT getCompactedGraph(const GraphT &graph, const std::unordered_map<typename 
  */
 template <typename UnaryIdMapper, typename SkipEdgePredicate, typename GraphT>
 GraphT getRemappedGraph(const GraphT &graph, count numNodes, UnaryIdMapper &&oldIdToNew,
-                       SkipEdgePredicate &&skipNode, bool preallocate = true) {
-    using NodeT = GraphT::NodeT;
-    using EdgeWeightT = GraphT::EdgeWeightT;
+                        SkipEdgePredicate &&skipNode, bool preallocate = true) {
+    using NodeT = typename GraphT::NodeT;
+    using EdgeWeightT = typename GraphT::EdgeWeightT;
     tlx::unused(preallocate); // TODO: Add perallocate as soon as Graph supports it
 
 #ifndef NDEBUG
@@ -536,8 +540,8 @@ GraphT getRemappedGraph(const GraphT &graph, count numNodes, UnaryIdMapper &&old
 
 template <typename GraphT, typename UnaryIdMapper>
 GraphT getRemappedGraph(const GraphT &graph, count numNodes, UnaryIdMapper &&oldIdToNew,
-                       bool preallocate = true) {
-    using NodeT = GraphT::NodeT;
+                        bool preallocate = true) {
+    using NodeT = typename GraphT::NodeT;
     return getRemappedGraph(
         graph, numNodes, std::forward<UnaryIdMapper>(oldIdToNew), [](NodeT) { return false; },
         preallocate);
@@ -637,15 +641,17 @@ std::vector<typename GraphT::NodeT> topologicalSort(const GraphT &G);
  * @return                  A vector of node-ids sorted according to their topology.
  */
 template <typename GraphT>
-std::vector<typename GraphT::NodeT> topologicalSort(
-    const GraphT &G,
-    const typename GenericTopologicalSort<GraphT>::NodeIdMapping &nodeIdMapping,
-    bool checkMapping = false);
+std::vector<typename GraphT::NodeT>
+topologicalSort(const GraphT &G,
+                const typename GenericTopologicalSort<GraphT>::NodeIdMapping &nodeIdMapping,
+                bool checkMapping = false);
 
 [[deprecated("Use topologicalSort<Graph>(...) instead.")]]
-std::vector<node> topologicalSort(const Graph &G,
-                                  const std::unordered_map<node, node> &nodeIdMapping,
-                                  bool checkMapping = false);
+inline std::vector<node> topologicalSort(const Graph &G,
+                                         const std::unordered_map<node, node> &nodeIdMapping,
+                                         bool checkMapping = false) {
+    return topologicalSort<Graph>(G, nodeIdMapping, checkMapping);
+}
 
 /**
  * Randomizes the weights of the given graph. The weights are uniformly distributed in
