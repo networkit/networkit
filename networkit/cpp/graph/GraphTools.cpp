@@ -18,6 +18,9 @@ count computeMaxDegree(const Graph &G, bool inDegree = false) {
 #ifndef NETWORKIT_OMP2
 #pragma omp parallel for reduction(max : result)
     for (omp_index u = 0; u < static_cast<omp_index>(G.upperNodeIdBound()); ++u) {
+        if (!G.hasNode(u)) {
+            continue;
+        }
         result = std::max(result, inDegree ? G.degreeIn(u) : G.degreeOut(u));
     }
 #else
@@ -33,6 +36,9 @@ edgeweight computeMaxWeightedDegree(const Graph &G, bool inDegree = false) {
 #ifndef NETWORKIT_OMP2
 #pragma omp parallel for reduction(max : result)
     for (omp_index u = 0; u < static_cast<omp_index>(G.upperNodeIdBound()); ++u) {
+        if (!G.hasNode(u)) {
+            continue;
+        }
         result = std::max(result, inDegree ? G.weightedDegreeIn(u) : G.weightedDegree(u));
     }
 #else

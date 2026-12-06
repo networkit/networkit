@@ -1226,4 +1226,19 @@ TEST_F(GraphToolsGTest, testIsBipartiteDeleteAndRestoreNodes) {
     EXPECT_TRUE(GraphTools::isBipartite(graph));
 }
 
+TEST_F(GraphToolsGTest, testMaxDegreeFunctionsDeletedNodes) {
+    // The OpenMP paths iterated 0..upperNodeIdBound() without a hasNode check
+    // and aborted on deleted nodes via the degree()/weightedDegree() asserts.
+    Graph G(10, true);
+    for (node u = 0; u + 1 < G.numberOfNodes(); ++u) {
+        G.addEdge(u, u + 1, 1.0);
+    }
+    G.removeNode(5);
+
+    EXPECT_EQ(GraphTools::maxDegree(G), 2);
+    EXPECT_EQ(GraphTools::maxInDegree(G), 2);
+    EXPECT_DOUBLE_EQ(GraphTools::maxWeightedDegree(G), 2.0);
+    EXPECT_DOUBLE_EQ(GraphTools::maxWeightedInDegree(G), 2.0);
+}
+
 } // namespace NetworKit
