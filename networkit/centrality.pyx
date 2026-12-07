@@ -2493,7 +2493,7 @@ cdef class SpanningEdgeCentrality(Algorithm):
 	Parameters
 	----------
 	G : networkit.Graph
-		The graph.
+		An undirected graph with compact node IDs and indexed edges. The graph may be disconnected.
 	tol: float, optional
 		Tolerance used for the approximation: with probability at least 1-1/n, the approximated 
 		scores are within a factor 1+tol from the exact scores. Default: 0.1
