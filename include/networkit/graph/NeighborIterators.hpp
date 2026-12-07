@@ -7,6 +7,10 @@
 #ifndef NETWORKIT_GRAPH_NEIGHBOR_ITERATORS_HPP_
 #define NETWORKIT_GRAPH_NEIGHBOR_ITERATORS_HPP_
 
+#include <cstddef>
+#include <iterator>
+#include <utility>
+
 namespace NetworKit {
 
 /**
@@ -23,13 +27,13 @@ public:
     using value_type = typename containerType::value_type;
 
     // Reference to the value_type, required by STL.
-    using reference = value_type &;
+    using reference = value_type;
 
     // Pointer to the value_type, required by STL.
     using pointer = value_type *;
 
     // STL iterator category.
-    using iterator_category = std::forward_iterator_tag;
+    using iterator_category = std::bidirectional_iterator_tag;
 
     // Signed integer type of the result of subtracting two pointers,
     // required by STL.
@@ -53,28 +57,24 @@ public:
     }
 
     NeighborIteratorBase operator++(int) {
-        const auto tmp = *this;
+        auto tmp = *this;
         ++elementIter;
         return tmp;
     }
 
-    NeighborIteratorBase operator--() {
-        const auto tmp = *this;
-        --elementIter;
-        return tmp;
-    }
-
-    NeighborIteratorBase operator--(int) {
+    NeighborIteratorBase &operator--() {
         --elementIter;
         return *this;
     }
 
-    bool operator==(const NeighborIteratorBase &rhs) const {
-        return elementIter == rhs.elementIter;
+    NeighborIteratorBase operator--(int) {
+        auto tmp = *this;
+        --elementIter;
+        return tmp;
     }
 
-    bool operator!=(const NeighborIteratorBase &rhs) const {
-        return !(elementIter == rhs.elementIter);
+    bool operator==(const NeighborIteratorBase &rhs) const {
+        return elementIter == rhs.elementIter;
     }
 
     value_type operator*() const { return *elementIter; }
@@ -97,13 +97,13 @@ public:
         std::pair<typename containerType::value_type, typename weightContainerType::value_type>;
 
     // Reference to the value_type, required by STL.
-    using reference = value_type &;
+    using reference = value_type;
 
     // Pointer to the value_type, required by STL.
     using pointer = value_type *;
 
     // STL iterator category.
-    using iterator_category = std::forward_iterator_tag;
+    using iterator_category = std::bidirectional_iterator_tag;
 
     // Signed integer type of the result of subtracting two pointers,
     // required by STL.
@@ -129,19 +129,19 @@ public:
     }
 
     NeighborWeightIteratorBase operator++(int) {
-        const auto tmp = *this;
+        auto tmp = *this;
         ++(*this);
         return tmp;
     }
 
-    NeighborWeightIteratorBase operator--() {
+    NeighborWeightIteratorBase &operator--() {
         --elementIter;
         --weightIter;
         return *this;
     }
 
     NeighborWeightIteratorBase operator--(int) {
-        const auto tmp = *this;
+        auto tmp = *this;
         --(*this);
         return tmp;
     }
@@ -149,8 +149,6 @@ public:
     bool operator==(const NeighborWeightIteratorBase &rhs) const {
         return elementIter == rhs.elementIter && weightIter == rhs.weightIter;
     }
-
-    bool operator!=(const NeighborWeightIteratorBase &rhs) const { return !(*this == rhs); }
 
     std::pair<typename containerType::value_type, typename weightContainerType::value_type>
     operator*() const {

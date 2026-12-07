@@ -225,7 +225,8 @@ void SolverLamg<Matrix>::cycle(Vector &x, const Vector &b, const int finest, con
                     bCoarse[i] = B[currLvl][i];
                 }
 
-                Vector xCoarse = DenseMatrix::LUSolve(hierarchy.getCoarseMatrix(), bCoarse);
+                Vector xCoarse = DenseMatrix::LUSolve(hierarchy.getCoarseMatrix(),
+                                                      hierarchy.getCoarsePermutation(), bCoarse);
                 for (index i = 0; i < X[currLvl].getDimension(); ++i) {
                     X[currLvl][i] = xCoarse[i];
                 }

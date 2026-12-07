@@ -6,9 +6,11 @@
  */
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <numbers>
 #include <random>
 #include <stdexcept>
 #include <unordered_set>
@@ -272,6 +274,30 @@ TEST_F(CentralityGTest, runApproxBetweenness) {
     bc.run();
     ApproxBetweenness bc1(G1, 0.1, 0.1);
     bc1.run();
+}
+
+TEST_F(CentralityGTest, testApproxBetweennessDirected) {
+    Aux::Random::setSeed(42, true);
+    const Graph unweighted = ErdosRenyiGenerator(100, 0.05, true).generate();
+    Graph weighted = GraphTools::toWeighted(unweighted);
+    weighted.forEdges([&](node u, node v) -> void {
+        weighted.setWeight(u, v, 1. + static_cast<edgeweight>((u + 2 * v) % 4));
+    });
+
+    const double epsilon = 0.025;
+    for (const Graph *G : std::array<const Graph *, 2>{&unweighted, &weighted}) {
+        Betweenness exact(*G, true);
+        exact.run();
+        ApproxBetweenness approximate(*G, epsilon, 0.1);
+        approximate.run();
+
+        double largestExact = 0;
+        G->forNodes([&](node u) -> void {
+            largestExact = std::max(largestExact, exact.score(u));
+            EXPECT_NEAR(approximate.score(u), exact.score(u), epsilon);
+        });
+        EXPECT_GT(largestExact, epsilon);
+    }
 }
 
 TEST_F(CentralityGTest, testBetweennessCentralityWeighted) {
@@ -1762,7 +1788,7 @@ TEST_P(CentralityGTest, testGroupDegree) {
     } while (std::next_permutation(reference.begin(), reference.end()));
 
     EXPECT_TRUE(scoreNoGroup > 0.5 * maxScore);
-    EXPECT_TRUE(scorePlusGroup > (1.0 - 1.0 / std::exp(1.0)) * static_cast<double>(maxScore + k));
+    EXPECT_TRUE(scorePlusGroup > (1.0 - 1.0 / std::numbers::e) * static_cast<double>(maxScore + k));
     EXPECT_EQ(scoreNoGroup, gd.scoreOfGroup(gd.groupMaxDegree()));
     EXPECT_EQ(scorePlusGroup, gdIncludeGroup.scoreOfGroup(gdIncludeGroup.groupMaxDegree()));
 }
@@ -2233,7 +2259,7 @@ TEST_P(CentralityGTest, testGedWalk) {
                 }
             } while (std::next_permutation(reference.begin(), reference.end()));
 
-            EXPECT_GE(apxScore, (1. - 1. / std::exp(1)) * maxScore - epsilon);
+            EXPECT_GE(apxScore, (1. - 1. / std::numbers::e) * maxScore - epsilon);
         }
     }
 }
@@ -2273,6 +2299,13 @@ TEST_F(CentralityGTest, testGroupClosenessEmptyGroups) {
     Graph G(10);
     std::vector<node> emptyGroup;
     EXPECT_THROW(GroupClosenessGrowShrink(G, emptyGroup.begin(), emptyGroup.end()),
+                 std::runtime_error);
+}
+
+TEST_F(CentralityGTest, testGroupClosenessGrowShrinkDirectedExplicitInsertions) {
+    const Graph G(10, false, true);
+    const auto group = std::to_array<node>({0});
+    EXPECT_THROW(GroupClosenessGrowShrink(G, group.begin(), group.end(), false, 1),
                  std::runtime_error);
 }
 
@@ -2526,9 +2559,9 @@ TEST_P(CentralityGTest, testGroupHarmonicCloseness) {
         // Guaranted approximation ratio
         double approxRatio;
         if (isDirected())
-            approxRatio = lambda * (1. - 1. / (2. * std::exp(1.)));
+            approxRatio = lambda * (1. - 1. / (2. * std::numbers::e));
         else
-            approxRatio = lambda * (1. - 1. / std::exp(1.)) / 2.;
+            approxRatio = lambda * (1. - 1. / std::numbers::e) / 2.;
 
         for (const count k : {3, 4, 5}) {
             GroupHarmonicCloseness ghc(G, k);

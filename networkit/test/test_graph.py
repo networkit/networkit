@@ -8,6 +8,41 @@ import scipy as sc
 
 class TestGraph(unittest.TestCase):
 
+    def testSteinerTree(self):
+        G = nk.Graph(4, weighted=True)
+        G.addEdge(0, 3, 1)
+        G.addEdge(1, 3, 1)
+        G.addEdge(2, 3, 1)
+        G.addEdge(0, 1, 2.5)
+        G.addEdge(1, 2, 2.5)
+
+        algo = nk.graph.SteinerTree(G, [0, 1, 2])
+        algo.run()
+
+        self.assertTrue(algo.hasTree())
+        self.assertEqual(algo.getTotalWeight(), 3)
+        tree = algo.getTree()
+        self.assertEqual(tree.numberOfEdges(), 3)
+        self.assertEqual(tree.degree(3), 3)
+
+    def testSteinerTreeDisconnectedTerminals(self):
+        G = nk.Graph(4)
+        G.addEdge(0, 1)
+        G.addEdge(2, 3)
+
+        algo = nk.graph.SteinerTree(G, [0, 1, 2])
+        algo.run()
+
+        self.assertFalse(algo.hasTree())
+        self.assertEqual(algo.getTotalWeight(), 0)
+        self.assertEqual(algo.getTree().numberOfEdges(), 0)
+
+    def testSteinerTreeInvalidInput(self):
+        with self.assertRaises(RuntimeError):
+            nk.graph.SteinerTree(nk.Graph(2, directed=True), [0])
+        with self.assertRaises(RuntimeError):
+            nk.graph.SteinerTree(nk.Graph(2), [5])
+
     def testConstructorWithCooAndNumNodes(self):
         row = np.array([0, 1, 2])
         col = np.array([1, 2, 0])
@@ -701,6 +736,27 @@ class TestGraph(unittest.TestCase):
         pmf = nk.graph.PrimMSF(G)
         pmf.run()
         self.assertEqual(G.numberOfNodes(), pmf.getForest().numberOfNodes())
+
+    def testMinimumSpanningForestPreservesWeights(self):
+        G = nk.Graph(6, weighted=True)
+        G.addEdge(0, 1, 2.5)
+        G.addEdge(1, 2, -1.25)
+        G.addEdge(0, 2, 4.0)
+        G.addEdge(3, 4, 0.0)
+
+        for algorithm in (nk.graph.PrimMSF, nk.graph.KruskalMSF):
+            with self.subTest(algorithm=algorithm.__name__):
+                msf = algorithm(G).run()
+                forest = msf.getForest()
+                self.assertTrue(forest.isWeighted())
+                self.assertEqual(forest.numberOfNodes(), 6)
+                self.assertEqual(forest.numberOfEdges(), 3)
+                self.assertEqual(forest.weight(0, 1), 2.5)
+                self.assertEqual(forest.weight(1, 2), -1.25)
+                self.assertTrue(forest.hasEdge(3, 4))
+                self.assertEqual(forest.weight(3, 4), 0.0)
+                self.assertEqual(forest.totalEdgeWeight(), 1.25)
+                self.assertEqual(msf.getTotalWeight(), 1.25)
 
     def testSpanningForest(self):
         G = self.getSmallGraph()

@@ -7,6 +7,7 @@
 
 #include <type_traits>
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/algebraic/AlgebraicGlobals.hpp>
@@ -42,6 +43,34 @@ protected:
 
 using Matrices = testing::Types<DynamicMatrix, CSRMatrix, DenseMatrix>;
 TYPED_TEST_SUITE(MatricesGTest, Matrices, /*Comma needed for variadic macro.*/);
+
+using DenseMatricesGTest = MatricesGTest<DenseMatrix>;
+
+TEST_F(DenseMatricesGTest, testPartialPivoting) {
+    const DenseMatrix matrix(3, 3, std::vector<double>{1, 2, 3, 2, 4, 7, 3, 8, 9});
+    DenseMatrix lu = matrix;
+    std::vector<index> permutation;
+    DenseMatrix::LUDecomposition(lu, permutation);
+    const Vector rhs{6, 13, 20};
+    const Vector x = DenseMatrix::LUSolve(lu, permutation, rhs);
+    EXPECT_NEAR((matrix * x - rhs).length(), 0.0, 1e-12);
+}
+
+TEST_F(DenseMatricesGTest, testEmptyLU) {
+    DenseMatrix matrix;
+    std::vector<index> permutation{0};
+    DenseMatrix::LUDecomposition(matrix, permutation);
+    EXPECT_THAT(permutation, testing::IsEmpty());
+    const Vector x = DenseMatrix::LUSolve(matrix, permutation, Vector(0));
+    EXPECT_EQ(x.getDimension(), 0);
+}
+
+TEST_F(DenseMatricesGTest, testSingularLU) {
+    DenseMatrix matrix(2, 2, std::vector<double>{1, 2, 2, 4});
+    std::vector<index> permutation;
+    EXPECT_THAT([&] { DenseMatrix::LUDecomposition(matrix, permutation); },
+                testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("singular")));
+}
 
 TYPED_TEST(MatricesGTest, testDimension) {
     using Matrix = typename TestFixture::Matrix;
@@ -1044,7 +1073,7 @@ TYPED_TEST(MatricesGTest, testMatrixMultiplication) {
 
 TYPED_TEST(MatricesGTest, testMatricesTransposedMultiplication) {
     using Matrix = typename TestFixture::Matrix;
-    if (std::is_same<Matrix, DenseMatrix>::value) {
+    if (std::is_same_v<Matrix, DenseMatrix>) {
         GTEST_SKIP() << "Skipping mmT/mTm test for DenseMatrix";
     }
     std::vector<Triplet> triplets1 = {{0, 0, 1}, {0, 1, 2}, {0, 2, 3}, {1, 0, 2}, {1, 1, 2}};
@@ -1084,7 +1113,7 @@ TYPED_TEST(MatricesGTest, testMatricesTransposedMultiplication) {
 
 TYPED_TEST(MatricesGTest, testMatrixTransposedVectorMultiplication) {
     using Matrix = typename TestFixture::Matrix;
-    if (std::is_same<Matrix, DenseMatrix>::value) {
+    if (std::is_same_v<Matrix, DenseMatrix>) {
         GTEST_SKIP() << "Skipping mmT/mTm test for DenseMatrix";
     }
     std::vector<Triplet> triplets1 = {{0, 0, 1}, {1, 0, 2}, {2, 0, 3}, {0, 1, 2}, {1, 1, 2}};
@@ -1313,7 +1342,7 @@ TYPED_TEST(MatricesGTest, testLaplacianOfGraph) {
 
 TYPED_TEST(MatricesGTest, testNormalizedLaplacianOfGraph) {
     using Matrix = typename TestFixture::Matrix;
-    if (std::is_same<Matrix, DenseMatrix>::value) {
+    if (std::is_same_v<Matrix, DenseMatrix>) {
         GTEST_SKIP() << "Skipping normalizedLaplacian test for DenseMatrix";
     }
 
@@ -1442,7 +1471,7 @@ TYPED_TEST(MatricesGTest, testParallelForNonZeroElementsInRowOrder) {
 
 TYPED_TEST(MatricesGTest, testBigMatrixMultiplication) {
     using Matrix = typename TestFixture::Matrix;
-    if (std::is_same<Matrix, DenseMatrix>::value) {
+    if (std::is_same_v<Matrix, DenseMatrix>) {
         GTEST_SKIP() << "Skipping big matrix multiplication test for DenseMatrix.";
     }
 

@@ -14,6 +14,7 @@
 
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <typeindex>
@@ -164,13 +165,13 @@ public:
     public:
         // The value type of the attribute. Returned by
         // operator*().
-        using value_type = T;
+        using value_type = std::pair<index, T>;
 
         // Reference to the value_type, required by STL.
-        using reference = std::conditional_t<isConst, const value_type &, value_type &>;
+        using reference = value_type;
 
         // Pointer to the value_type, required by STL.
-        using pointer = std::conditional_t<isConst, const value_type *, value_type *>;
+        using pointer = value_type *;
 
         // STL iterator category.
         using iterator_category = std::forward_iterator_tag;
@@ -205,6 +206,12 @@ public:
             return nextValid();
         }
 
+        Iterator operator++(int) {
+            auto tmp = *this;
+            ++(*this);
+            return tmp;
+        }
+
         auto operator*() const {
             if (!storage) {
                 throw std::runtime_error("Invalid attribute iterator");
@@ -218,8 +225,6 @@ public:
             }
             return storage == iter.storage && idx == iter.idx;
         }
-
-        bool operator!=(Iterator const &iter) const noexcept { return !(*this == iter); }
 
     private:
         AttributeStorage_type *storage;
@@ -282,8 +287,8 @@ public:
     Attribute(Attribute const &other)
         : ownedStorage{other.ownedStorage}, theGraph{other.theGraph}, valid{other.valid} {}
 
-    template <bool ic = isConst, std::enable_if_t<ic, int> = 0>
     Attribute(Attribute<NodeOrEdge, GraphType, T, false> const &other)
+        requires(isConst)
         : ownedStorage{other.ownedStorage}, theGraph{other.theGraph}, valid{other.valid} {}
 
     Attribute &operator=(Attribute other) {
@@ -303,8 +308,8 @@ public:
         other.valid = false;
     }
 
-    template <bool ic = isConst, std::enable_if_t<ic, int> = 0>
     Attribute(Attribute<NodeOrEdge, GraphType, T, false> &&other) noexcept
+        requires(isConst)
         : ownedStorage{std::move(other.ownedStorage)}, theGraph{std::move(other.theGraph)},
           valid{other.valid} {
         other.valid = false;
@@ -319,8 +324,9 @@ public:
 
     auto size() const noexcept { return lockStorage()->size(); }
 
-    template <bool ic = isConst>
-    std::enable_if_t<!ic> set(index i, T v) {
+    void set(index i, T v)
+        requires(!isConst)
+    {
         checkAttribute();
 #ifndef NDEBUG
         indexOK(i);
@@ -328,8 +334,9 @@ public:
         lockStorage()->set(i, std::move(v));
     }
 
-    template <bool ic = isConst>
-    std::enable_if_t<!ic> set2(node u, node v, T t) {
+    void set2(node u, node v, T t)
+        requires(!isConst)
+    {
         static_assert(NodeOrEdge::edges, "attribute(u,v) for edges only");
         checkAttribute();
         set(theGraph->edgeId(u, v), t);
@@ -405,8 +412,9 @@ public:
         out.close();
     }
 
-    template <bool ic = isConst>
-    std::enable_if_t<!ic> read(const std::string &filename) {
+    void read(const std::string &filename)
+        requires(!isConst)
+    {
         std::ifstream in(filename);
         if (!in) {
             ERROR("cannot open ", filename, " for reading");

@@ -498,6 +498,10 @@ cdef class Diameter(Algorithm):
 	- networkit.distance.DiameterAlgo.ESTIMATED_SAMPLES
 	- networkit.distance.DiameterAlgo.ESTIMATED_PEDANTIC
 
+	In directed graphs, the diameter is the largest finite distance, so it stays defined on graphs
+	that are not strongly connected. For directed graphs, ESTIMATED_PEDANTIC returns an upper bound
+	on the vertex diameter, and ESTIMATED_SAMPLES bounds it only if the graph is strongly connected.
+
 	Parameters
 	----------
 	G : networkit.Graph
@@ -1781,10 +1785,10 @@ cdef class DynPrunedLandmarkLabeling(Algorithm, DynAlgorithm):
 	Dynamic Pruned Landmark Labeling algorithm based on the paper "Fully
 	Dynamic 2-Hop Cover Labeling " from D'Angelo et al., ACM JEA 2019. The
 	algorithm computes distance labels by performing pruned breadth-first
-	searches from each vertex. Distance labels can be updated efficiently
-	after edge insertions.
+	searches from each vertex. Distance labels can be updated after edge
+	insertions and edge removals.
 	Note: this algorithm only works for unweighted graphs and only supports
-	edge insertions.
+	edge insertions and edge removals.
 
 	Parameters
 	----------

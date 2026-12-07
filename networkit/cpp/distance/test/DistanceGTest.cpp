@@ -5,10 +5,15 @@
  *      Author: Maximilian Vogel
  */
 
+#include <algorithm>
 #include <limits>
-#include <gmock/gmock-more-matchers.h>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <networkit/components/StronglyConnectedComponents.hpp>
 #include <networkit/distance/APSP.hpp>
 #include <networkit/distance/AStar.hpp>
 #include <networkit/distance/AdamicAdarDistance.hpp>
@@ -39,6 +44,9 @@
 #include <networkit/graph/GraphTools.hpp>
 #include <networkit/io/METISGraphReader.hpp>
 
+#include "../DirectedEccentricityBounds.hpp"
+#include "../VertexDiameterBound.hpp"
+
 namespace NetworKit {
 class DistanceGTest : public testing::TestWithParam<std::pair<bool, bool>> {
 
@@ -56,6 +64,23 @@ protected:
         }
 
         return G;
+    }
+
+    // Compares the distances of all ordered node pairs with APSP. forNodePairs only visits s < t,
+    // which is not enough for directed graphs.
+    static void expectExactDistances(const Graph &G, const PrunedLandmarkLabeling &pll) {
+        APSP apsp(G);
+        apsp.run();
+        G.forNodes([&](node s) -> void {
+            G.forNodes([&](node t) -> void {
+                const double dist = apsp.getDistance(s, t);
+                if (dist == std::numeric_limits<double>::max()) {
+                    EXPECT_EQ(pll.query(s, t), none);
+                } else {
+                    EXPECT_EQ(pll.query(s, t), dist);
+                }
+            });
+        });
     }
 
     Graph generatePathGraphWithoutNodeZero() const {
@@ -489,6 +514,207 @@ TEST_F(DistanceGTest, testExactDiameter) {
     }
 }
 
+namespace {
+
+// Largest finite distance in the graph, found by running a shortest paths algorithm from each node.
+template <class ShortestPaths>
+edgeweight largestFiniteDistance(const Graph &G) {
+    edgeweight largest = 0;
+    G.forNodes([&](node source) -> void {
+        ShortestPaths sssp(G, source);
+        sssp.run();
+        for (edgeweight dist : sssp.getDistances()) {
+            if (dist != std::numeric_limits<edgeweight>::max()) {
+                largest = std::max(largest, dist);
+            }
+        }
+    });
+    return largest;
+}
+
+std::vector<Graph> directedDiameterInstances() {
+    std::vector<Graph> instances;
+
+    Graph path(50, false, true);
+    Graph cycle(50, false, true);
+    for (node u = 0; u < 50; ++u) {
+        if (u + 1 < 50) {
+            path.addEdge(u, u + 1);
+        }
+        cycle.addEdge(u, (u + 1) % 50);
+    }
+    instances.push_back(path);
+    instances.push_back(cycle);
+
+    // A cycle with a path that leads into it and a path that leaves it.
+    Graph tendrils(40, false, true);
+    for (node u = 0; u < 39; ++u) {
+        tendrils.addEdge(u, u + 1);
+    }
+    tendrils.addEdge(29, 10);
+    instances.push_back(tendrils);
+
+    // Two components without a path between them.
+    Graph disconnected(10, false, true);
+    disconnected.addEdge(0, 1);
+    disconnected.addEdge(1, 2);
+    disconnected.addEdge(2, 3);
+    disconnected.addEdge(5, 6);
+    disconnected.addEdge(6, 5);
+    instances.push_back(disconnected);
+
+    instances.emplace_back(5, false, true);
+
+    Graph removedNode(6, false, true);
+    removedNode.addEdge(0, 2);
+    removedNode.addEdge(2, 3);
+    removedNode.addEdge(3, 0);
+    removedNode.addEdge(3, 4);
+    removedNode.removeNode(1);
+    instances.push_back(removedNode);
+
+    // Both directions of a path. The pivot is next to an end, so the bounds need further sweeps.
+    Graph bidirectedPath(20, false, true);
+    for (node u = 0; u + 1 < 20; ++u) {
+        bidirectedPath.addEdge(u, u + 1);
+        bidirectedPath.addEdge(u + 1, u);
+    }
+    instances.push_back(bidirectedPath);
+
+    // A DAG with shortcuts, where every node is its own component.
+    Graph dag(12, false, true);
+    for (node u = 0; u + 1 < 12; ++u) {
+        dag.addEdge(u, u + 1);
+        if (u % 3 == 0 && u + 3 < 12) {
+            dag.addEdge(u, u + 3);
+        }
+    }
+    instances.push_back(dag);
+
+    return instances;
+}
+
+} // namespace
+
+TEST_F(DistanceGTest, testDiameterDirectedExact) {
+    for (const Graph &G : directedDiameterInstances()) {
+        const auto expected = static_cast<count>(largestFiniteDistance<BFS>(G));
+
+        Diameter exact(G, DiameterAlgo::EXACT);
+        exact.run();
+        EXPECT_EQ(exact.getDiameter().first, expected);
+
+        Diameter range(G, DiameterAlgo::ESTIMATED_RANGE, 0.);
+        range.run();
+        EXPECT_EQ(range.getDiameter(), std::make_pair(expected, expected));
+    }
+}
+
+TEST_F(DistanceGTest, testDiameterDirectedRange) {
+    constexpr double error = 0.5;
+    for (const Graph &G : directedDiameterInstances()) {
+        const count expected = static_cast<count>(largestFiniteDistance<BFS>(G));
+
+        Diameter range(G, DiameterAlgo::ESTIMATED_RANGE, error);
+        range.run();
+        const auto [lower, upper] = range.getDiameter();
+        EXPECT_LE(lower, expected);
+        EXPECT_GE(upper, expected);
+        EXPECT_LE(static_cast<double>(upper), static_cast<double>(lower) * (1. + error));
+
+        Graph weighted = GraphTools::toWeighted(G);
+        weighted.forEdges([&](node u, node v) -> void {
+            weighted.setWeight(u, v, 0.5 + static_cast<edgeweight>((u + 2 * v) % 5) / 2.);
+        });
+        Diameter weightedRange(weighted, DiameterAlgo::ESTIMATED_RANGE, error);
+        weightedRange.run();
+        const auto [wLower, wUpper] = weightedRange.getDiameter();
+        EXPECT_LE(wLower, expected);
+        EXPECT_GE(wUpper, expected);
+        EXPECT_LE(static_cast<double>(wUpper), static_cast<double>(wLower) * (1. + error));
+    }
+}
+
+TEST_F(DistanceGTest, testDiameterDirectedWeightedExact) {
+    for (const Graph &unweighted : directedDiameterInstances()) {
+        Graph G = GraphTools::toWeighted(unweighted);
+        G.forEdges([&](node u, node v) -> void {
+            G.setWeight(u, v, 0.5 + static_cast<edgeweight>((u + 2 * v) % 5) / 2.);
+        });
+
+        Diameter exact(G, DiameterAlgo::EXACT);
+        exact.run();
+        EXPECT_EQ(exact.getDiameter().first,
+                  static_cast<count>(largestFiniteDistance<Dijkstra>(G)));
+    }
+}
+
+TEST_F(DistanceGTest, testVertexDiameterDirected) {
+    for (const Graph &G : directedDiameterInstances()) {
+        const count vertexDiameter = static_cast<count>(largestFiniteDistance<BFS>(G)) + 1;
+
+        Diameter pedantic(G, DiameterAlgo::ESTIMATED_PEDANTIC);
+        pedantic.run();
+        EXPECT_GE(pedantic.getDiameter().first, vertexDiameter);
+
+        StronglyConnectedComponents scc(G);
+        scc.run();
+        if (scc.numberOfComponents() == 1) {
+            Diameter samples(G, DiameterAlgo::ESTIMATED_SAMPLES, -1., 5);
+            samples.run();
+            EXPECT_GE(samples.getDiameter().first, vertexDiameter);
+        }
+    }
+}
+
+TEST_F(DistanceGTest, testVertexDiameterDirectedWeighted) {
+    Graph G(6, true, true);
+    G.addEdge(0, 1, 1.0);
+    G.addEdge(1, 2, 1.0);
+    G.addEdge(2, 3, 1.0);
+    G.addEdge(0, 3, 10.0);
+    G.addEdge(4, 5, 1.0);
+
+    Diameter pedantic(G, DiameterAlgo::ESTIMATED_PEDANTIC);
+    pedantic.run();
+    EXPECT_EQ(pedantic.getDiameter().first, 4);
+
+    Aux::Random::setSeed(42, false);
+    Diameter disconnectedSamples(G, DiameterAlgo::ESTIMATED_SAMPLES, -1., 20);
+    disconnectedSamples.run();
+    EXPECT_EQ(disconnectedSamples.getDiameter().first, 4);
+
+    for (bool directed : {true, false}) {
+        Graph complete(6, true, directed);
+        for (node u = 0; u < 6; ++u) {
+            for (node v = directed ? 0 : u + 1; v < 6; ++v) {
+                if (u == v) {
+                    continue;
+                }
+                const bool onCycle = (v == (u + 1) % 6) || (!directed && u == 0 && v == 5);
+                complete.addEdge(u, v, onCycle ? 1.0 : 100.0);
+            }
+        }
+
+        Diameter samples(complete, DiameterAlgo::ESTIMATED_SAMPLES, -1., 1);
+        samples.run();
+        EXPECT_EQ(samples.getDiameter().first, 6);
+    }
+}
+
+TEST_F(DistanceGTest, testDirectedEccentricityBoundsInvalidInput) {
+    using ::testing::HasSubstr;
+    using ::testing::ThrowsMessage;
+
+    const Graph undirected(3, false, false);
+    EXPECT_THAT([&]() { DiameterDetails::DirectedEccentricityBounds bounds(undirected); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("directed")));
+
+    const Graph empty(0, false, true);
+    EXPECT_THAT([&]() { DiameterDetails::DirectedEccentricityBounds bounds(empty); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("non-empty")));
+}
+
 TEST_F(DistanceGTest, testDiameterEmptyGraph) {
     Graph G(0);
     const auto expectedDiameter = std::make_pair<count, count>(0, 0);
@@ -510,6 +736,17 @@ TEST_F(DistanceGTest, testDiameterEmptyGraph) {
     estimatedSamples.run();
     EXPECT_TRUE(estimatedSamples.hasFinished());
     EXPECT_EQ(estimatedSamples.getDiameter(), expectedDiameter);
+}
+
+TEST_F(DistanceGTest, testVertexDiameterBound) {
+    constexpr edgeweight infDist = std::numeric_limits<edgeweight>::max();
+    // The second largest distance comes after the largest one, and unreachable nodes are ignored.
+    const std::vector<edgeweight> distances{3, 0, 1, 2, infDist};
+    EXPECT_EQ(DiameterDetails::vertexDiameterBound<edgeweight>(distances), 6);
+
+    // Two nodes are equally far, with integral distances.
+    const std::vector<count> tied{2, 0, 2, 1, none};
+    EXPECT_EQ(DiameterDetails::vertexDiameterBound<count>(tied), 5);
 }
 
 TEST_F(DistanceGTest, testEstimatedDiameterRange) {
@@ -721,6 +958,21 @@ TEST_F(DistanceGTest, testNeighborhoodFunctionApproximation) {
     anf.run();
     auto approximated = anf.getNeighborhoodFunction();
     EXPECT_EQ(exact.size(), approximated.size());
+}
+
+TEST_F(DistanceGTest, testNeighborhoodFunctionApproximationSingleton) {
+    // Node 3 is the only node: ids 0..2 are deleted.
+    Graph G(4);
+    for (node u = 0; u < 3; ++u) {
+        G.removeNode(u);
+    }
+
+    NeighborhoodFunctionApproximation anf(G);
+    anf.run();
+
+    ASSERT_TRUE(anf.hasFinished());
+    // With its own mask initialized, the singleton converges in one round.
+    EXPECT_THAT(anf.getNeighborhoodFunction(), testing::SizeIs(1));
 }
 
 TEST_F(DistanceGTest, testNeighborhoodFunctionHeuristic) {
@@ -941,15 +1193,244 @@ TEST_P(DistanceGTest, testPrunedLandmarkLabeling) {
     });
 }
 
-TEST_P(DistanceGTest, testDynPrunedLandmarkLabelingThrowsWithEdgeRemoval) {
+TEST_P(DistanceGTest, testDynPrunedLandmarkLabelingThrowsWithUnsupportedEvent) {
     Graph G(2, isWeighted(), isDirected());
     G.addEdge(0, 1);
 
     DynPrunedLandmarkLabeling pll(G);
     pll.run();
 
-    G.removeEdge(0, 1);
-    EXPECT_THROW(pll.update(GraphEvent(GraphEvent::EDGE_REMOVAL, 0, 1, 1)), std::runtime_error);
+    EXPECT_THROW(pll.update(GraphEvent(GraphEvent::EDGE_WEIGHT_UPDATE, 0, 1, 2)),
+                 std::runtime_error);
+}
+
+TEST_P(DistanceGTest, testDynPrunedLandmarkLabelingThrowsOnStaleGraph) {
+    Graph G(4, isWeighted(), isDirected());
+    const auto addEdge = [&](node u, node v) -> void {
+        G.addEdge(u, v);
+        if (isDirected()) {
+            G.addEdge(v, u);
+        }
+    };
+    addEdge(0, 2);
+    addEdge(1, 2);
+    addEdge(0, 3);
+    addEdge(1, 3);
+    addEdge(2, 3);
+
+    DynPrunedLandmarkLabeling pll(G);
+    pll.run();
+
+    using ::testing::HasSubstr;
+    using ::testing::ThrowsMessage;
+
+    G.removeEdge(2, 0);
+    G.removeEdge(3, 2);
+    if (isDirected()) {
+        G.removeEdge(0, 2);
+        G.removeEdge(2, 3);
+    }
+    EXPECT_THAT([&]() -> void { pll.update(GraphEvent(GraphEvent::EDGE_REMOVAL, 2, 0)); },
+                ThrowsMessage<std::runtime_error>(
+                    HasSubstr("Graph differs from the labels by more than this event")));
+}
+
+TEST_P(DistanceGTest, testDynPrunedLandmarkLabelingRemoveEdge) {
+    /**	 0---1
+     *	 |   |
+     *	 3---2---4
+     */
+
+    // Directed graphs get both orientations of every edge.
+    Graph G(5, isWeighted(), isDirected());
+    DynPrunedLandmarkLabeling pll(G);
+    const auto addEdge = [&](node u, node v) -> void {
+        G.addEdge(u, v);
+        if (isDirected()) {
+            G.addEdge(v, u);
+        }
+    };
+    const auto removeEdge = [&](node u, node v) -> void {
+        G.removeEdge(u, v);
+        pll.update(GraphEvent(GraphEvent::EDGE_REMOVAL, u, v));
+        if (isDirected()) {
+            G.removeEdge(v, u);
+            pll.update(GraphEvent(GraphEvent::EDGE_REMOVAL, v, u));
+        }
+    };
+
+    addEdge(0, 1);
+    addEdge(1, 2);
+    addEdge(2, 3);
+    addEdge(3, 0);
+    addEdge(2, 4);
+
+    pll.run();
+
+    EXPECT_EQ(pll.query(0, 2), 2);
+    EXPECT_EQ(pll.query(0, 4), 3);
+
+    // The distances increase but the nodes stay connected.
+    removeEdge(1, 2);
+    EXPECT_EQ(pll.query(0, 2), 2);
+    EXPECT_EQ(pll.query(1, 2), 3);
+    EXPECT_EQ(pll.query(1, 4), 4);
+
+    // The graph becomes disconnected.
+    removeEdge(2, 3);
+    EXPECT_EQ(pll.query(0, 2), none);
+    EXPECT_EQ(pll.query(0, 4), none);
+    EXPECT_EQ(pll.query(2, 4), 1);
+}
+
+TEST_P(DistanceGTest, testDynPrunedLandmarkLabelingRemoveEdgeGreedyRestore) {
+    /**	     0---1---2
+     *	    /         \
+     *	7--6           3
+     *	    \         /
+     *	     5-------4
+     */
+
+    // Directed graphs get both orientations of every edge.
+    Graph G(8, isWeighted(), isDirected());
+    const auto addEdge = [&](node u, node v) -> void {
+        G.addEdge(u, v);
+        if (isDirected()) {
+            G.addEdge(v, u);
+        }
+    };
+
+    for (node u = 0; u < 7; ++u) {
+        addEdge(u, (u + 1) % 7);
+    }
+    addEdge(6, 7);
+
+    DynPrunedLandmarkLabeling pll(G);
+    pll.run();
+
+    const auto updateEdge = [&](GraphEvent::Type type, node u, node v) -> void {
+        for (const auto &[s, t] : {std::pair{u, v}, std::pair{v, u}}) {
+            if (type == GraphEvent::EDGE_ADDITION) {
+                G.addEdge(s, t);
+            } else {
+                G.removeEdge(s, t);
+            }
+            pll.update(GraphEvent(type, s, t));
+            if (!isDirected()) {
+                break;
+            }
+        }
+    };
+
+    // Removing {0, 1} affects {0, 5, 6, 7} on the side of 0 and {1, 2, 3} on the side of 1. Both
+    // sets are larger than n / log2(n), so the cover is restored from the smaller set: the one of
+    // the target when removing (0, 1), the one of the source when removing (1, 0). In directed
+    // graphs, each removal covers both cases.
+    updateEdge(GraphEvent::EDGE_REMOVAL, 0, 1);
+    expectExactDistances(G, pll);
+
+    updateEdge(GraphEvent::EDGE_ADDITION, 0, 1);
+    expectExactDistances(G, pll);
+
+    updateEdge(GraphEvent::EDGE_REMOVAL, 1, 0);
+    expectExactDistances(G, pll);
+}
+
+TEST_P(DistanceGTest, testDynPrunedLandmarkLabelingRemoveAsymmetricEdges) {
+    // Edges: 0->1, 1->2, 1->4, 2->3, 2->6, 3->0, 3->5, 4->5, 5->2, 6->7, 7->1. In directed
+    // graphs, most nodes reach each other only along the orientation of the edges.
+    Graph G(8, isWeighted(), isDirected());
+    for (const auto &[u, v] : {std::pair<node, node>{0, 1},
+                               {1, 2},
+                               {1, 4},
+                               {2, 3},
+                               {2, 6},
+                               {3, 0},
+                               {3, 5},
+                               {4, 5},
+                               {5, 2},
+                               {6, 7},
+                               {7, 1}}) {
+        G.addEdge(u, v);
+    }
+
+    DynPrunedLandmarkLabeling pll(G);
+    pll.run();
+    expectExactDistances(G, pll);
+
+    const auto updateEdge = [&](GraphEvent::Type type, node u, node v) -> void {
+        if (type == GraphEvent::EDGE_ADDITION) {
+            G.addEdge(u, v);
+        } else {
+            G.removeEdge(u, v);
+        }
+        pll.update(GraphEvent(type, u, v));
+        expectExactDistances(G, pll);
+    };
+
+    // 1 still reaches 2 through 4 and 5.
+    updateEdge(GraphEvent::EDGE_REMOVAL, 1, 2);
+    updateEdge(GraphEvent::EDGE_ADDITION, 1, 2);
+    // In directed graphs, the other nodes do not reach 6 and 7 anymore.
+    updateEdge(GraphEvent::EDGE_REMOVAL, 2, 6);
+    // In directed graphs, no node reaches 0 anymore.
+    updateEdge(GraphEvent::EDGE_REMOVAL, 3, 0);
+    // 7 reaches 4 directly instead of through 1.
+    updateEdge(GraphEvent::EDGE_ADDITION, 7, 4);
+    updateEdge(GraphEvent::EDGE_REMOVAL, 1, 4);
+    updateEdge(GraphEvent::EDGE_REMOVAL, 5, 2);
+}
+
+TEST_P(DistanceGTest, testDynPrunedLandmarkLabelingAddEdgeFollowsHubOrder) {
+    // Node 2 has the largest degree, so it is the hub with the smallest rank. In directed graphs,
+    // adding (3, 2) needs a search from 2 to the nodes that reach 3, and a search from 3 to the
+    // nodes that 2 reaches. If the search from 3 runs first, 3 becomes a hub of 2, and removing
+    // (4, 1) then gives wrong distances.
+    Graph G(5, isWeighted(), isDirected());
+    for (const auto &[u, v] : {std::pair<node, node>{0, 3},
+                               {1, 2},
+                               {1, 3},
+                               {1, 4},
+                               {2, 0},
+                               {2, 1},
+                               {2, 3},
+                               {2, 4},
+                               {3, 0},
+                               {3, 4},
+                               {4, 1},
+                               {4, 3}}) {
+        G.addEdge(u, v);
+    }
+
+    DynPrunedLandmarkLabeling pll(G);
+    pll.run();
+
+    G.addEdge(3, 2);
+    pll.update(GraphEvent(GraphEvent::EDGE_ADDITION, 3, 2));
+    expectExactDistances(G, pll);
+
+    G.removeEdge(4, 1);
+    pll.update(GraphEvent(GraphEvent::EDGE_REMOVAL, 4, 1));
+    expectExactDistances(G, pll);
+}
+
+TEST_P(DistanceGTest, testDynPrunedLandmarkLabelingUpdateBeforeRun) {
+    Graph G(3, isWeighted(), isDirected());
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(0, 2);
+
+    DynPrunedLandmarkLabeling pll(G);
+
+    // The labels are still empty, and run() computes them on the updated graph. The distance from
+    // 0 to 2 does not change, so a removal on empty labels would look for a hub of (0, 2).
+    G.removeEdge(1, 2);
+    pll.update(GraphEvent(GraphEvent::EDGE_REMOVAL, 1, 2));
+    G.addEdge(2, 1);
+    pll.update(GraphEvent(GraphEvent::EDGE_ADDITION, 2, 1));
+
+    pll.run();
+    expectExactDistances(G, pll);
 }
 
 TEST_P(DistanceGTest, testDynPrunedLandmarkLabelingAddEdge) {

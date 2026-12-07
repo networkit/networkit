@@ -58,6 +58,19 @@ class TestAlgebraic(unittest.TestCase):
 			nk.algebraic.adjacencyMatrix(G, "bogus")
 		self.assertIn("unknown matrix type", str(ctx.exception))
 
+	def testPageRankMatrixEmptyGraph(self):
+		emptied = nk.Graph(2)
+		emptied.addEdge(0, 1)
+		emptied.removeNode(0)
+		emptied.removeNode(1)
+
+		for graph in (nk.Graph(0), emptied):
+			with self.subTest(upperNodeIdBound=graph.upperNodeIdBound()):
+				matrix = nk.algebraic.PageRankMatrix(graph)
+				self.assertIsInstance(matrix, scipy.sparse.csr_matrix)
+				self.assertEqual(matrix.shape, (0, 0))
+				self.assertEqual(matrix.nnz, 0)
+
 	def testAdjacencyEigenvector(self):
 		G = nk.readGraph("input/jazz2_directed.gml",nk.Format.GML)
 		eigen1 = nk.algebraic.adjacencyEigenvector(G, 1)
@@ -80,7 +93,35 @@ class TestAlgebraic(unittest.TestCase):
 		eigen = nk.algebraic.laplacianEigenvectors(G2)
 		self.assertAlmostEqual(eigen[0][0], 8.071939453165987e-18, delta=0.5)
 		eigenIndex1 = nk.algebraic.laplacianEigenvector(G2, 1)
-		self.assertAlmostEqual(eigenIndex1[0], 3.0, delta=0.5)
+		self.assertAlmostEqual(eigenIndex1[0], 1.0, delta=0.5)
+
+	def testEigenvectorIndex(self):
+		G = nk.Graph(4)
+		G.addEdge(0, 1)
+		G.addEdge(1, 2)
+		G.addEdge(2, 3)
+
+		Gd = nk.Graph(4, weighted=True, directed=True)
+		Gd.addEdge(0, 1, 1.0)
+		Gd.addEdge(1, 0, 1.0)
+		Gd.addEdge(1, 2, 2.0)
+		Gd.addEdge(2, 1, 1.0)
+		Gd.addEdge(2, 3, 3.0)
+		Gd.addEdge(3, 2, 1.0)
+
+		for graph, maxIndex in ((G, 3), (Gd, 2)):
+			for func, matrix in ((nk.algebraic.laplacianEigenvector, nk.algebraic.laplacianMatrix(graph).toarray()),
+					(nk.algebraic.adjacencyEigenvector, nk.algebraic.adjacencyMatrix(graph, "dense"))):
+				reference = np.sort(np.linalg.eigvals(matrix))
+				for i in range(maxIndex):
+					for reverse in (False, True):
+						with self.subTest(directed=graph.isDirected(), func=func.__name__, i=i, reverse=reverse):
+							value, vector = func(graph, i, reverse=reverse)
+							expected = reference[i] if reverse else reference[-i - 1]
+							self.assertAlmostEqual(value, expected)
+							np.testing.assert_allclose(matrix @ vector, value * vector, atol=1e-8)
+				with self.assertRaises(ValueError):
+					func(graph, -1)
 
 	def testEigenvectors(self):
 		A = scipy.sparse.csr_matrix(np.array([[-1.3, 2.7, 0.2], [0.8, 4.1, 2.2], [2.1, 4.4, -1.9]]))

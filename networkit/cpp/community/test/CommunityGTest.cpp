@@ -381,6 +381,23 @@ TEST_F(CommunityGTest, testModularity) {
     EXPECT_GE(0.0, modSingleton) << "singleton clustering should have modularity less than 0.0";
 }
 
+TEST_F(CommunityGTest, testDirectedModularity) {
+    Graph G(4, true, true);
+    G.addEdge(0, 0, 1);
+    G.addEdge(0, 1, 2);
+    G.addEdge(1, 2, 3);
+    G.addEdge(2, 1, 1);
+    Partition zeta(4);
+    zeta.allToSingletons();
+    zeta.moveToSubset(0, 1);
+
+    // Communities {0, 1} and {2} have (out, in) volumes (6, 4) and (1, 3); m = 7.
+    Modularity modularity;
+    EXPECT_NEAR(modularity.getQuality(zeta, G), 3.0 / 7 - 27.0 / 49, 1e-14);
+    zeta.moveToSubset(0, 2);
+    EXPECT_NEAR(modularity.getQuality(zeta, G), 0.0, 1e-14);
+}
+
 TEST_F(CommunityGTest, testCoverage) {
 
     count n = 100;
@@ -495,6 +512,17 @@ TEST_F(CommunityGTest, testNodeStructuralRandMeasure) {
     double r = rand.getDissimilarity(G, one1, one2);
 
     EXPECT_EQ(0.0, r) << "Identical clusterings should compare with a dissimilarity of 0.0";
+}
+
+TEST_F(CommunityGTest, testNodeStructuralRandMeasureSingleNode) {
+    // For n <= 1 the divisor n * (n - 1) is 0: master produced NaN (and fired an
+    // assertion in debug builds).
+    Graph G(1);
+    ClusteringGenerator clusteringGen;
+    Partition one = clusteringGen.makeOneClustering(G);
+
+    NodeStructuralRandMeasure rand;
+    EXPECT_EQ(0.0, rand.getDissimilarity(G, one, one));
 }
 
 TEST_F(CommunityGTest, testGraphStructuralRandMeasure) {
