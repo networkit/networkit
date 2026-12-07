@@ -1241,4 +1241,18 @@ TEST_F(GraphToolsGTest, testMaxDegreeFunctionsDeletedNodes) {
     EXPECT_DOUBLE_EQ(GraphTools::maxWeightedInDegree(G), 2.0);
 }
 
+TEST_F(GraphToolsGTest, testMaxDegreeFunctionsDeletedNodesDirected) {
+    // Directed graphs read inEdges for the in-degree, a path undirected graphs never reach.
+    Graph G(10, true, true);
+    for (node u = 0; u + 1 < G.numberOfNodes(); ++u) {
+        G.addEdge(u, 9, 0.5);
+    }
+    G.removeNode(5);
+
+    EXPECT_EQ(GraphTools::maxDegree(G), 1);
+    EXPECT_EQ(GraphTools::maxInDegree(G), 8);
+    EXPECT_DOUBLE_EQ(GraphTools::maxWeightedDegree(G), 0.5);
+    EXPECT_DOUBLE_EQ(GraphTools::maxWeightedInDegree(G), 4.0);
+}
+
 } // namespace NetworKit
