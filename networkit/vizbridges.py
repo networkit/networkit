@@ -661,26 +661,47 @@ class NetworkitIplotxNetworkDataProvider(IplotxNetworkDataProvider):
         """The number of vertices/nodes in the network."""
         return self.network.numberOfNodes()
 
+    def ensure_layout(self, layout):
+        """Ensure the layout for the network is viable.
+
+        Parameters:
+            layout: The layout to use for the graph. If None, MaxentStress is used.
+
+        Returns:
+            The layout to use for the graph.
+        """
+        network = self.network
+        nvertices = self.number_of_vertices()
+
+        if nvertices == 0:
+            return []
+
+        if layout is None:
+            layout_engine = MaxentStress(
+                network,
+                2,
+                1,
+            )
+            layout_engine.run()
+            layout = layout_engine.getCoordinates()
+            del layout_engine
+
+        return layout
+
     def __call__(
         self,
-        layout: Optional[LayoutType] = None,
-        vertex_labels: Optional[Sequence[str] | dict[Hashable, str] | pd.Series] = None,
+        layout,
+        vertex_labels: Optional[Sequence[str] | dict[Hashable, str]] = None,
         edge_labels: Optional[Sequence[str] | dict[str]] = None,
     ) -> IplotxNetworkData:
         """Create network data object for iplotx from a networkit graph object."""
         # Pandas is a dep of iplotx, so if we are here we have pandas
         import pandas as pd
-        from iplotx.ingest.heuristics import normalise_layout
-        from iplotx.utils.internal import _make_layout_columns
 
         # Get layout
-        vertex_df = normalise_layout(
-            layout,
-            network=self.network,
-            nvertices=self.number_of_vertices(),
-        )
+        vertex_df = layout.copy()
         ndim = vertex_df.shape[1]
-        vertex_df.columns = _make_layout_columns(ndim)
+        vertex_df.columns = [f"_ipx_layout_{i}" for i in range(ndim)]
 
         # Vertex labels
         # Recast vertex_labels=False as vertex_labels=None
@@ -748,16 +769,6 @@ def iplotxFromGraph(
 
     if "network" in kwargs:
         raise ValueError("`network` argument is not allowed, use `G` instead.")
-
-    if layout is None:
-        layout_engine = MaxentStress(
-            G,
-            2,
-            1,
-        )
-        layout_engine.run()
-        layout = layout_engine.getCoordinates()
-        del layout_engine
 
     artist = ipx.network(
         network=G,
