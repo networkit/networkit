@@ -5,8 +5,10 @@
  *      Author: ebergamini
  */
 
+#include <cmath>
 #include <queue>
 #include <span>
+#include <stdexcept>
 #include <vector>
 
 #include <networkit/auxiliary/Log.hpp>
@@ -26,7 +28,14 @@ namespace NetworKit {
 DynApproxBetweenness::DynApproxBetweenness(const Graph &G, double epsilon, double delta,
                                            bool storePredecessors, double universalConstant)
     : Centrality(G, true), epsilon(epsilon), delta(delta), storePreds(storePredecessors),
-      universalConstant(universalConstant) {}
+      universalConstant(universalConstant) {
+    if (!(epsilon > 0.0) || !(delta > 0.0 && delta < 1.0) || !(universalConstant > 0.0)
+        || !std::isfinite(universalConstant)) {
+        throw std::invalid_argument(
+            "DynApproxBetweenness: epsilon and universalConstant must be positive and delta "
+            "must lie in (0, 1)");
+    }
+}
 
 std::vector<node>
 DynApproxBetweenness::sortComponentsTopologically(Graph &sccDAG, StronglyConnectedComponents &scc) {
