@@ -5,11 +5,15 @@
  *      Author: cls
  */
 
+#include <limits>
+#include <set>
+#include <vector>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/auxiliary/NumericTools.hpp>
 #include <networkit/auxiliary/Parallelism.hpp>
+#include <networkit/auxiliary/Random.hpp>
 #include <networkit/community/AdjustedRandMeasure.hpp>
 #include <networkit/community/ClusteringGenerator.hpp>
 #include <networkit/community/CoverF1Similarity.hpp>
@@ -42,6 +46,7 @@
 #include <networkit/generators/ClusteredRandomGraphGenerator.hpp>
 #include <networkit/generators/ErdosRenyiGenerator.hpp>
 #include <networkit/generators/LFRGenerator.hpp>
+#include <networkit/graph/Graph.hpp>
 #include <networkit/graph/GraphTools.hpp>
 #include <networkit/io/METISGraphReader.hpp>
 #include <networkit/overlap/HashingOverlapper.hpp>
@@ -52,7 +57,351 @@
 
 namespace NetworKit {
 
-class CommunityGTest : public testing::Test {};
+class ScopedThreadCount {
+public:
+    explicit ScopedThreadCount(int threads) : previous(Aux::getMaxNumberOfThreads()) {
+        Aux::setNumberOfThreads(threads);
+    }
+    ~ScopedThreadCount() { Aux::setNumberOfThreads(previous); }
+
+private:
+    int previous;
+};
+
+class CommunityGTest : public testing::Test {
+protected:
+    static bool move(ParallelLeiden &algorithm, const Graph &graph, const Partition &initial,
+                     int threadCount = 1) {
+        ScopedThreadCount threads(threadCount);
+        algorithm.result = initial;
+        algorithm.changed = false;
+        algorithm.calculateVolumes(graph);
+        algorithm.parallelMove(graph);
+        return algorithm.changed;
+    }
+
+    static const Partition &partitionOf(const ParallelLeiden &algorithm) {
+        return algorithm.result;
+    }
+
+    static Partition refine(ParallelLeiden &algorithm, const Graph &graph,
+                            const Partition &parent) {
+        ScopedThreadCount threads(1);
+        algorithm.result = parent;
+        algorithm.calculateVolumes(graph);
+        return algorithm.parallelRefine(graph);
+    }
+};
+
+namespace {
+
+using ::testing::Bool;
+using ::testing::ElementsAre;
+using ::testing::HasSubstr;
+using ::testing::IsEmpty;
+using ::testing::ThrowsMessage;
+using ::testing::UnorderedElementsAre;
+using ::testing::Values;
+
+double directedQualityReference(const Graph &graph, const Partition &partition, double gamma) {
+    const count n = graph.upperNodeIdBound();
+    std::vector<std::vector<long double>> weights(n, std::vector<long double>(n));
+    graph.forEdges([&](node u, node v, edgeweight w) { weights[u][v] = w; });
+    std::vector<long double> outgoing(n), incoming(n);
+    long double total = 0.0L;
+    graph.forNodes([&](node u) {
+        graph.forNodes([&](node v) {
+            outgoing[u] += weights[u][v];
+            incoming[v] += weights[u][v];
+            total += weights[u][v];
+        });
+    });
+    // Normalize before multiplication: long double may have the same range as double.
+    long double quality = 0.0L;
+    graph.forNodes([&](node u) {
+        graph.forNodes([&](node v) {
+            if (partition[u] == partition[v])
+                quality +=
+                    weights[u][v] / total - gamma * (outgoing[u] / total) * (incoming[v] / total);
+        });
+    });
+    return static_cast<double>(quality);
+}
+
+std::vector<std::set<index>> activeSubsets(const Partition &partition) {
+    std::vector<std::set<index>> subsets;
+    for (const index id : partition.getSubsetIds())
+        subsets.push_back(partition.getMembers(id));
+    return subsets;
+}
+
+} // namespace
+
+class DirectedLeidenBoolGTest : public CommunityGTest, public testing::WithParamInterface<bool> {};
+
+INSTANTIATE_TEST_SUITE_P(DirectedLeidenBool, DirectedLeidenBoolGTest, Bool());
+
+class DirectedLeidenInvalidValueGTest : public testing::TestWithParam<double> {};
+
+INSTANTIATE_TEST_SUITE_P(DirectedLeidenInvalidValue, DirectedLeidenInvalidValueGTest,
+                         Values(-1.0, std::numeric_limits<double>::infinity(),
+                                std::numeric_limits<double>::quiet_NaN()));
+
+TEST_P(DirectedLeidenBoolGTest, testDirectedLeidenIncomingMove) {
+    Graph G(4, true, true);
+    G.addEdge(1, 2, 4.0);
+    G.addEdge(2, 1, 4.0);
+    if (GetParam())
+        G.addEdge(0, 1, 1.0);
+    else
+        G.addEdge(1, 0, 1.0);
+    G.addEdge(3, 3, 4.0);
+    const Partition initial(std::vector<index>{0, 1, 1, 2});
+    ASSERT_NEAR(directedQualityReference(G, initial, 1.0), 68.0 / 169.0, 1e-14);
+    ParallelLeiden algorithm(G, 1, false);
+    EXPECT_TRUE(move(algorithm, G, initial));
+    const Partition &result = partitionOf(algorithm);
+    EXPECT_THAT(activeSubsets(result), UnorderedElementsAre(ElementsAre(0, 1, 2), ElementsAre(3)));
+    EXPECT_NEAR(directedQualityReference(G, result, 1.0), 72.0 / 169.0, 1e-14);
+}
+
+TEST_F(CommunityGTest, testDirectedLeidenRefinementDirectionality) {
+    Graph G(4, true, true);
+    G.addEdge(0, 1, 1.0);
+    G.addEdge(0, 2, 2.0);
+    G.addEdge(1, 3, 5.0);
+    const Partition parent(std::vector<index>{0, 0, 1, 2});
+    ParallelLeiden positive(G, 1, false, 1.0);
+    Partition refined = refine(positive, G, parent);
+    EXPECT_THAT(activeSubsets(refined),
+                UnorderedElementsAre(ElementsAre(0, 1), ElementsAre(2), ElementsAre(3)));
+    EXPECT_NEAR(directedQualityReference(G, refined, 1.0), 0.0, 1e-14);
+    ParallelLeiden negative(G, 1, false, 3.0);
+    refined = refine(negative, G, parent);
+    EXPECT_THAT(activeSubsets(refined), UnorderedElementsAre(ElementsAre(0), ElementsAre(1),
+                                                             ElementsAre(2), ElementsAre(3)));
+    EXPECT_NEAR(directedQualityReference(G, refined, 3.0), -15.0 / 64.0, 1e-14);
+}
+
+TEST_F(CommunityGTest, testDirectedLeidenRefinementTargetCondition) {
+    Graph G(4, true, true);
+    G.addEdge(0, 1, 5.0);
+    G.addEdge(1, 0, 5.0);
+    G.addEdge(1, 2, 2.0);
+    G.addEdge(2, 1, 2.0);
+    G.addEdge(2, 3, 1.0);
+    G.addEdge(3, 2, 1.0);
+    G.addEdge(3, 3, 20.0);
+    Partition parent(4);
+    parent.allToOnePartition();
+    ParallelLeiden algorithm(G, 1, false);
+    const Partition refined = refine(algorithm, G, parent);
+    EXPECT_THAT(activeSubsets(refined),
+                UnorderedElementsAre(ElementsAre(0, 1), ElementsAre(2), ElementsAre(3)));
+    EXPECT_NEAR(directedQualityReference(G, refined, 1.0), 3.0 / 8.0, 1e-14);
+}
+
+TEST_F(CommunityGTest, testDirectedLeidenResolution) {
+    Graph G(4, true, true);
+    G.addEdge(0, 1, 3.0);
+    G.addEdge(2, 3, 1.0);
+
+    ParallelLeiden lowGamma(G, 3, false, 0.5);
+    lowGamma.run();
+    const Partition &lowResult = lowGamma.getPartition();
+    EXPECT_THAT(activeSubsets(lowResult),
+                UnorderedElementsAre(ElementsAre(0, 1), ElementsAre(2, 3)));
+    EXPECT_NEAR(directedQualityReference(G, lowResult, 0.5), 11.0 / 16.0, 1e-14);
+
+    ParallelLeiden unitGamma(G, 3, false, 1.0);
+    unitGamma.run();
+    const Partition &unitResult = unitGamma.getPartition();
+    EXPECT_THAT(activeSubsets(unitResult),
+                UnorderedElementsAre(ElementsAre(0, 1), ElementsAre(2, 3)));
+    EXPECT_NEAR(directedQualityReference(G, unitResult, 1.0), 3.0 / 8.0, 1e-14);
+
+    ParallelLeiden highGamma(G, 3, false, 2.0);
+    highGamma.run();
+    const Partition &highResult = highGamma.getPartition();
+    EXPECT_THAT(activeSubsets(highResult),
+                UnorderedElementsAre(ElementsAre(0), ElementsAre(1), ElementsAre(2, 3)));
+    EXPECT_NEAR(directedQualityReference(G, highResult, 2.0), 1.0 / 8.0, 1e-14);
+}
+
+TEST_P(DirectedLeidenBoolGTest, testDirectedLeidenFlowClusters) {
+    Graph G(6, true, true);
+    G.addEdge(0, 1, 3.0);
+    G.addEdge(1, 0, 1.0);
+    G.addEdge(1, 2, 2.0);
+    G.addEdge(2, 0, 2.0);
+    G.addEdge(2, 3, 0.5);
+    G.addEdge(3, 4, 4.0);
+    G.addEdge(4, 3, 2.0);
+    G.addEdge(4, 5, 1.0);
+    G.addEdge(5, 3, 3.0);
+    G.addEdge(0, 0, 0.25);
+    G.addEdge(5, 5, 0.5);
+    Aux::Random::setSeed(42, false);
+    ParallelLeiden algorithm(G, 3, GetParam());
+    algorithm.run();
+    const Partition &result = algorithm.getPartition();
+    EXPECT_THAT(activeSubsets(result),
+                UnorderedElementsAre(ElementsAre(0, 1, 2), ElementsAre(3, 4, 5)));
+    EXPECT_NEAR(directedQualityReference(G, result, 1.0), 36.0 / 77.0, 1e-14);
+    Modularity quality;
+    EXPECT_NEAR(quality.getQuality(result, G), 36.0 / 77.0, 1e-14);
+}
+
+TEST_F(CommunityGTest, testDirectedLeidenCoarseMoveComposition) {
+    Graph G(8, true, true);
+    for (const node group : {0, 4}) {
+        for (node u = group; u < group + 4; ++u) {
+            for (node v = u + 1; v < group + 4; ++v) {
+                const edgeweight weight = u / 2 == v / 2 ? 4.0 : 2.0;
+                G.addEdge(u, v, weight);
+                G.addEdge(v, u, weight);
+            }
+        }
+    }
+
+    Partition singletons(8);
+    singletons.allToSingletons();
+    ParallelLeiden local(G, 1, false);
+    EXPECT_TRUE(move(local, G, singletons));
+    const Partition &pairs = partitionOf(local);
+    EXPECT_THAT(activeSubsets(pairs), UnorderedElementsAre(ElementsAre(0, 1), ElementsAre(2, 3),
+                                                           ElementsAre(4, 5), ElementsAre(6, 7)));
+    EXPECT_NEAR(directedQualityReference(G, pairs, 1.0), 1.0 / 4.0, 1e-14);
+    EXPECT_FALSE(move(local, G, pairs));
+
+    ParallelLeiden algorithm(G, 1, false);
+    algorithm.run();
+    const Partition &result = algorithm.getPartition();
+    EXPECT_THAT(activeSubsets(result),
+                UnorderedElementsAre(ElementsAre(0, 1, 2, 3), ElementsAre(4, 5, 6, 7)));
+    EXPECT_NEAR(directedQualityReference(G, result, 1.0), 1.0 / 2.0, 1e-14);
+}
+
+TEST_F(CommunityGTest, testDirectedLeidenGappedNodes) {
+    Graph G(21, true, true);
+    for (node u = 0; u < 21; ++u) {
+        if (u != 0 && u != 2 && u != 7 && u != 11 && u != 20)
+            G.removeNode(u);
+    }
+    G.addEdge(0, 2, 2.0);
+    G.addEdge(2, 0, 1.0);
+    G.addEdge(2, 7, 1.0);
+    G.addEdge(7, 11, 3.0);
+    G.addEdge(11, 7, 2.0);
+    G.addEdge(11, 11, 0.5);
+    G.addEdge(0, 11, 0.0);
+    ParallelLeiden algorithm(G, 3, false);
+    algorithm.run();
+    const Partition &result = algorithm.getPartition();
+    ASSERT_EQ(result.numberOfElements(), G.upperNodeIdBound());
+    EXPECT_THAT(activeSubsets(result),
+                UnorderedElementsAre(ElementsAre(0, 2), ElementsAre(7, 11), ElementsAre(20)));
+    EXPECT_NEAR(directedQualityReference(G, result, 1.0), 132.0 / 361.0, 1e-14);
+}
+
+TEST_F(CommunityGTest, testDirectedLeidenEmptyAndInvalidInputs) {
+    Graph empty(0, true, true);
+    ParallelLeiden emptyAlgorithm(empty, 1, false);
+    emptyAlgorithm.run();
+    const Partition &emptyPartition = emptyAlgorithm.getPartition();
+    EXPECT_EQ(emptyPartition.numberOfElements(), 0);
+    EXPECT_THAT(activeSubsets(emptyPartition), IsEmpty());
+
+    Graph zero(4, true, true);
+    zero.removeNode(1);
+    zero.addEdge(0, 2, 0.0);
+    ParallelLeiden zeroAlgorithm(zero, 1, false);
+    zeroAlgorithm.run();
+    const Partition &zeroPartition = zeroAlgorithm.getPartition();
+    ASSERT_EQ(zeroPartition.numberOfElements(), zero.upperNodeIdBound());
+    EXPECT_EQ(zeroPartition[1], none);
+    EXPECT_THAT(activeSubsets(zeroPartition),
+                UnorderedElementsAre(ElementsAre(0), ElementsAre(2), ElementsAre(3)));
+
+    Graph overflow(3, true, true);
+    overflow.addEdge(0, 1, std::numeric_limits<double>::max());
+    overflow.addEdge(1, 2, std::numeric_limits<double>::max());
+    EXPECT_THAT([&] { ParallelLeiden invalid(overflow, 1, false); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("finite total edge weight")));
+}
+
+TEST_F(CommunityGTest, testDirectedLeidenWeightScale) {
+    for (const int threadCount : {1, 4}) {
+        ScopedThreadCount threads(threadCount);
+        for (const double scale : {1e-250, 1.0, 1e250}) {
+            SCOPED_TRACE(::testing::Message() << "threads=" << threadCount << ", scale=" << scale);
+            Graph G(4, true, true);
+            G.addEdge(0, 1, 3.0 * scale);
+            G.addEdge(2, 3, scale);
+            ParallelLeiden algorithm(G, 3, false);
+            algorithm.run();
+            const Partition &result = algorithm.getPartition();
+            EXPECT_THAT(activeSubsets(result),
+                        UnorderedElementsAre(ElementsAre(0, 1), ElementsAre(2, 3)));
+            EXPECT_NEAR(directedQualityReference(G, result, 1.0), 3.0 / 8.0, 1e-14);
+        }
+    }
+}
+
+TEST_F(CommunityGTest, testDirectedLeidenUnweighted) {
+    for (const int threadCount : {1, 4}) {
+        ScopedThreadCount threads(threadCount);
+        Graph G(7, false, true);
+        for (const node base : {0, 3}) {
+            G.addEdge(base, base + 1);
+            G.addEdge(base + 1, base + 2);
+            G.addEdge(base + 2, base);
+        }
+        ParallelLeiden algorithm(G, 3, false);
+        algorithm.run();
+        const Partition &result = algorithm.getPartition();
+        EXPECT_THAT(
+            activeSubsets(result),
+            UnorderedElementsAre(ElementsAre(0, 1, 2), ElementsAre(3, 4, 5), ElementsAre(6)));
+        EXPECT_NEAR(directedQualityReference(G, result, 1.0), 0.5, 1e-14);
+    }
+}
+
+TEST_F(CommunityGTest, testParallelLeidenConcurrentSingletonGrowth) {
+    for (const bool directed : {false, true}) {
+        Graph G(32, true, directed);
+        G.forNodes([&](node u) { G.addEdge(u, u, 1.0); });
+        Partition initial(32);
+        initial.allToOnePartition();
+        for (int repeat = 0; repeat < 5; ++repeat) {
+            ParallelLeiden algorithm(G, 1, false);
+            algorithm.VECTOR_OVERSIZE = 1;
+            EXPECT_TRUE(move(algorithm, G, initial, 4));
+            const Partition &result = partitionOf(algorithm);
+            EXPECT_EQ(result.numberOfSubsets(), 32);
+            for (const count size : result.subsetSizes())
+                EXPECT_EQ(size, 1);
+        }
+    }
+}
+
+TEST_P(DirectedLeidenInvalidValueGTest, testDirectedLeidenInvalidGamma) {
+    for (const bool directed : {false, true}) {
+        Graph valid(2, true, directed);
+        valid.addEdge(0, 1, 1.0);
+        EXPECT_THAT([&] { ParallelLeiden invalid(valid, 1, false, GetParam()); },
+                    ThrowsMessage<std::invalid_argument>(HasSubstr("gamma")));
+    }
+}
+
+TEST_P(DirectedLeidenInvalidValueGTest, testDirectedLeidenInvalidEdgeWeight) {
+    for (const bool directed : {false, true}) {
+        Graph invalidGraph(2, true, directed);
+        invalidGraph.addEdge(0, 1, GetParam());
+        EXPECT_THAT([&] { ParallelLeiden invalid(invalidGraph, 1, false); },
+                    ThrowsMessage<std::invalid_argument>(HasSubstr("nonnegative weights")));
+    }
+}
 
 TEST_F(CommunityGTest, testLabelPropagationOnUniformGraph) {
     ErdosRenyiGenerator graphGen(100, 0.2);
