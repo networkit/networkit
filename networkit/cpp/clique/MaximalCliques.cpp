@@ -1,5 +1,8 @@
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cassert>
+#include <cstdint>
 
 #include <utility>
 #include <networkit/auxiliary/SignalHandling.hpp>
@@ -25,6 +28,13 @@ private:
 
     std::vector<index> firstOut;
     std::vector<node> head;
+
+    // Subproblems with at most this many candidates are solved on bit sets, see enumerateBitSets
+    static constexpr count bitSetSize = 64;
+    // Bit j of these words stands for the j-th node of P. Each word holds the neighbors in P of
+    // one node: pNeighbors for the nodes in P, xNeighbors for the nodes in X.
+    std::array<uint64_t, bitSetSize> pNeighbors;
+    std::vector<uint64_t> xNeighbors;
 
 public:
     MaximalCliquesImpl(const NetworKit::Graph &G, std::vector<std::vector<node>> &result,
@@ -179,15 +189,7 @@ public:
 
     void tomita(index xbound, index xpbound, index pbound, std::vector<node> &r) {
         if (xbound == pbound) { // if (X, P are empty)
-            if (callback) {
-                callback(r);
-            } else if (!maximumOnly) {
-                result->push_back(r);
-            } else if (r.size() > maxFound) {
-                result->clear();
-                result->push_back(r);
-                maxFound = r.size();
-            }
+            report(r);
             return;
         }
 
@@ -202,6 +204,11 @@ public:
 
         Aux::SignalHandler handler;
         handler.assureRunning();
+
+        if (pbound - xpbound <= bitSetSize) {
+            enumerateBitSets(xbound, xpbound, pbound, r, handler);
+            return;
+        }
 
         node u = findPivot(xbound, xpbound, pbound);
         std::vector<node> movedNodes;
@@ -313,47 +320,159 @@ public:
 #endif
     }
 
-    node findPivot(index xbound, index xpbound, index pbound) const {
-        // Counts for every node in X \cup P how many outgoing neighbors it has in P
-        std::vector<count> pivotNeighbors(pbound - xbound);
-        const count psize = pbound - xpbound;
+    void report(const std::vector<node> &r) {
+        if (callback) {
+            callback(r);
+        } else if (!maximumOnly) {
+            result->push_back(r);
+        } else if (r.size() > maxFound) {
+            result->clear();
+            result->push_back(r);
+            maxFound = r.size();
+        }
+    }
 
-        // Step 1: for all nodes in X count how many outgoing neighbors they have in P
-        for (index i = 0; i < xpbound - xbound; i++) {
-            node u = pxvector[i + xbound];
-            forOutEdgesOf(u, [&](node v) {
-                if (pxlookup[v] >= xpbound && pxlookup[v] < pbound) {
-                    ++pivotNeighbors[i];
+    // Solves a subproblem with at most 64 candidates: "which nodes of P are neighbors of v?" is
+    // stored in one word per node, so intersecting P with a neighborhood is a single AND.
+    // Needs |X| + |P| words of memory and leaves pxvector and pxlookup untouched.
+    void enumerateBitSets(index xbound, index xpbound, index pbound, std::vector<node> &r,
+                          Aux::SignalHandler &handler) {
+        const count xsize = xpbound - xbound;
+        const count psize = pbound - xpbound;
+        const count size = pbound - xbound;
+        const uint64_t all = psize == bitSetSize ? ~uint64_t{0} : (uint64_t{1} << psize) - 1;
+
+        xNeighbors.assign(xsize, 0);
+        std::fill_n(pNeighbors.begin(), psize, 0);
+
+        // Edges are only stored in one direction. First the edges from X into P ...
+        for (index i = 0; i < xsize; ++i) {
+            forOutEdgesOf(pxvector[xbound + i], [&](node v) {
+                const index j = pxlookup[v] - xpbound; // wraps around if v is left of P
+                if (j < psize)
+                    xNeighbors[i] |= uint64_t{1} << j;
+            });
+            // A node of X adjacent to all of P: no maximal clique here, as in findPivot
+            if (xNeighbors[i] == all)
+                return;
+        }
+
+        // ... then the edges from P into X or P
+        for (index j = 0; j < psize; ++j) {
+            forOutEdgesOf(pxvector[xpbound + j], [&](node v) {
+                const index i = pxlookup[v] - xbound;
+                if (i < xsize) { // v is in X
+                    xNeighbors[i] |= uint64_t{1} << j;
+                } else if (i < size) { // v is in P
+                    pNeighbors[j] |= uint64_t{1} << (i - xsize);
+                    pNeighbors[i - xsize] |= uint64_t{1} << j;
                 }
             });
+        }
+
+        // Nodes of X without neighbors in P cannot prevent any clique from being maximal
+        const auto xEnd = std::remove(xNeighbors.begin(), xNeighbors.end(), uint64_t{0});
+
+        expandBitSets(all, 0, 0, xEnd - xNeighbors.begin(), xpbound, r, handler);
+    }
+
+    // P is a bit set over pxvector[pstart, ...). X consists of the nodes in the bit set x, which
+    // were moved there from P, and of the nodes whose words are in xNeighbors[xbegin, xend).
+    void expandBitSets(uint64_t p, uint64_t x, index xbegin, index xend, index pstart,
+                       std::vector<node> &r, Aux::SignalHandler &handler) {
+        handler.assureRunning();
+
+        // Pivot: node of X \cup P with the most neighbors in P
+        const int psize = std::popcount(p);
+        int best = -1;
+        uint64_t pivotRow = 0;
+        for (index i = xbegin; i < xend; ++i) {
+            const int inP = std::popcount(xNeighbors[i] & p);
+            if (inP > best) {
+                // A node of X adjacent to all of P: no maximal clique in this branch
+                if (inP == psize)
+                    return;
+                best = inP;
+                pivotRow = xNeighbors[i];
+            }
+        }
+        for (uint64_t rest = p | x; rest; rest &= rest - 1) {
+            const uint64_t row = pNeighbors[std::countr_zero(rest)];
+            const int inP = std::popcount(row & p);
+            if (inP > best) {
+                if (inP == psize)
+                    return;
+                best = inP;
+                pivotRow = row;
+            }
+        }
+
+        for (uint64_t candidates = p & ~pivotRow; candidates; candidates &= candidates - 1) {
+            const int w = std::countr_zero(candidates);
+            const uint64_t bit = uint64_t{1} << w;
+
+            // Move the neighbors of w to the end of the range, the recursive call gets only those
+            const index childBegin =
+                std::partition(xNeighbors.begin() + xbegin, xNeighbors.begin() + xend,
+                               [bit](uint64_t row) { return !(row & bit); })
+                - xNeighbors.begin();
+            const uint64_t childP = p & pNeighbors[w];
+            const uint64_t childX = x & pNeighbors[w];
+
+            r.push_back(pxvector[pstart + w]);
+            if (!childP) {
+                if (!childX && childBegin == xend)
+                    report(r);
+            } else if (!maximumOnly || maxFound < r.size() + std::popcount(childP)) {
+                expandBitSets(childP, childX, childBegin, xend, pstart, r, handler);
+            }
+            r.pop_back();
+
+            p &= ~bit;
+            x |= bit;
+        }
+    }
+
+    node findPivot(index xbound, index xpbound, index pbound) const {
+        // Counts for every node in X \cup P how many outgoing neighbors it has in P
+        const count xsize = xpbound - xbound;
+        const count psize = pbound - xpbound;
+        const count size = pbound - xbound;
+        // The additional last slot absorbs increments for neighbors outside of X \cup P
+        std::vector<count> pivotNeighbors(size + 1);
+
+        // Step 1: for all nodes in X count how many outgoing neighbors they have in P
+        for (index i = 0; i < xsize; i++) {
+            node u = pxvector[i + xbound];
+            count inP = 0;
+            // Positions left of xpbound wrap around, so one comparison checks both bounds
+            forOutEdgesOf(u, [&](node v) { inP += pxlookup[v] - xpbound < psize; });
+            pivotNeighbors[i] = inP;
 
             // If a node has |P| neighbors, we cannot find a better candidate
-            if (pivotNeighbors[i] == psize)
+            if (inP == psize)
                 return u;
         }
 
         // Step 2: for all nodes in P
         // a) increase counts for every neighbor in P \cup X to account for incoming neighbors
         // b) count all outgoing neighbors in P
-        for (index i = xpbound - xbound; i < pivotNeighbors.size(); ++i) {
+        for (index i = xsize; i < size; ++i) {
             node u = pxvector[i + xbound];
+            count inP = 0;
             forOutEdgesOf(u, [&](node v) {
-                index neighborPos = pxlookup[v];
-                if (neighborPos >= xbound && neighborPos < pbound) {
-                    ++pivotNeighbors[neighborPos - xbound];
-
-                    if (neighborPos >= xpbound) {
-                        ++pivotNeighbors[i];
-                    }
-                }
+                const index neighborPos = pxlookup[v];
+                ++pivotNeighbors[std::min<index>(neighborPos - xbound, size)];
+                inP += neighborPos - xpbound < psize;
             });
+            pivotNeighbors[i] += inP;
         }
 
         node maxnode = pxvector[xbound];
         count maxval = pivotNeighbors[0];
 
         // Step 3: find maximum
-        for (index i = 1; i < pivotNeighbors.size(); ++i) {
+        for (index i = 1; i < size; ++i) {
             if (pivotNeighbors[i] > maxval) {
                 maxval = pivotNeighbors[i];
                 maxnode = pxvector[i + xbound];

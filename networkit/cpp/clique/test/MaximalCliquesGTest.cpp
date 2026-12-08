@@ -1,6 +1,11 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cstdint>
+#include <set>
+
 #include <networkit/auxiliary/Log.hpp>
+#include <networkit/auxiliary/Random.hpp>
 #include <networkit/auxiliary/Timer.hpp>
 #include <networkit/clique/MaximalCliques.hpp>
 #include <networkit/graph/Graph.hpp>
@@ -119,6 +124,89 @@ TEST_F(MaximalCliquesGTest, testMaximalCliquesWithCallback) {
     clique.run();
 
     EXPECT_GT(numCliques, 1u);
+}
+
+TEST_F(MaximalCliquesGTest, testMaximalCliquesAgainstBruteForce) {
+    Aux::Random::setSeed(42, false);
+    constexpr count n = 14;
+
+    for (const double p : {0.1, 0.3, 0.5, 0.7, 0.9, 1.0}) {
+        for (int repetition = 0; repetition < 10; ++repetition) {
+            Graph G(n);
+            std::vector<uint32_t> neighbors(n, 0);
+            for (node u = 0; u < n; ++u) {
+                for (node v = u + 1; v < n; ++v) {
+                    if (Aux::Random::probability() < p) {
+                        G.addEdge(u, v);
+                        neighbors[u] |= 1u << v;
+                        neighbors[v] |= 1u << u;
+                    }
+                }
+            }
+
+            // A set of nodes is a maximal clique if it is a clique without common neighbors
+            std::vector<uint32_t> expected;
+            for (uint32_t set = 1; set < (1u << n); ++set) {
+                bool isClique = true;
+                uint32_t common = (1u << n) - 1;
+                for (node u = 0; u < n; ++u) {
+                    if (set & (1u << u)) {
+                        isClique &= (set & ~(neighbors[u] | (1u << u))) == 0;
+                        common &= neighbors[u];
+                    }
+                }
+                if (isClique && !common)
+                    expected.push_back(set);
+            }
+
+            MaximalCliques cliques(G);
+            cliques.run();
+
+            std::vector<uint32_t> found;
+            for (const auto &clique : cliques.getCliques()) {
+                uint32_t set = 0;
+                for (node u : clique)
+                    set |= 1u << u;
+                found.push_back(set);
+            }
+            std::sort(found.begin(), found.end());
+            EXPECT_EQ(found, expected);
+        }
+    }
+}
+
+TEST_F(MaximalCliquesGTest, testMaximalCliquesWithManyCandidates) {
+    // A complete graph on 100 nodes without the edges {2i, 2i + 1} for i < 5: every maximal clique
+    // contains exactly one node of each of these five pairs and all remaining 90 nodes.
+    constexpr count n = 100, pairs = 5;
+    Graph G(n);
+    for (node u = 0; u < n; ++u) {
+        for (node v = u + 1; v < n; ++v) {
+            if (u >= 2 * pairs || v != (u ^ 1))
+                G.addEdge(u, v);
+        }
+    }
+
+    MaximalCliques cliques(G);
+    cliques.run();
+
+    std::set<std::vector<node>> found;
+    for (auto clique : cliques.getCliques()) {
+        EXPECT_EQ(clique.size(), n - pairs);
+        std::sort(clique.begin(), clique.end());
+        for (node u = 0; u < 2 * pairs; u += 2) {
+            EXPECT_NE(std::binary_search(clique.begin(), clique.end(), u),
+                      std::binary_search(clique.begin(), clique.end(), u + 1));
+        }
+        found.insert(std::move(clique));
+    }
+    EXPECT_EQ(found.size(), 1u << pairs);
+    EXPECT_EQ(cliques.getCliques().size(), 1u << pairs);
+
+    MaximalCliques maximum(G, true);
+    maximum.run();
+    ASSERT_EQ(maximum.getCliques().size(), 1u);
+    EXPECT_EQ(maximum.getCliques().front().size(), n - pairs);
 }
 
 TEST_F(MaximalCliquesGTest, benchMaximalCliques) {
