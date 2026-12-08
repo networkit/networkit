@@ -79,7 +79,9 @@ node randomNode(const Graph &G) {
 std::vector<node> randomNodes(const Graph &G, count n) {
     assert(n <= G.numberOfNodes());
     std::vector<node> selectedNodes;
-    std::vector<bool> alreadySelected(G.numberOfNodes(), false);
+    // alreadySelected is indexed by node id, not by position in the node set: on graphs
+    // with deleted nodes upperNodeIdBound() > numberOfNodes().
+    std::vector<bool> alreadySelected(G.upperNodeIdBound(), false);
 
     if (n == G.numberOfNodes()) {
         selectedNodes.insert(selectedNodes.begin(), G.nodeRange().begin(), G.nodeRange().end());
