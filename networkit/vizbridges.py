@@ -686,6 +686,10 @@ class NetworkitIplotxNetworkDataProvider(IplotxNetworkDataProvider):
             layout = layout_engine.getCoordinates()
             del layout_engine
 
+        # Deal with deleted nodes
+        if len(layout) != nvertices:
+            layout = {i: layout[i] for i in range(nvertices) if network.hasNode(i)}
+
         return layout
 
     def __call__(

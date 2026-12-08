@@ -6,10 +6,9 @@ import unittest
 from collections import defaultdict
 
 try:
-    import iplotx
+    import iplotx as ipx
 except ImportError:
-    iplotx = None
-
+    ipx = None
 
 
 class TestVizbridges(unittest.TestCase):
@@ -227,12 +226,27 @@ class TestVizbridges(unittest.TestCase):
             edgeId = graph.edgeId(edge.data["source"], edge.data["target"])
             self.assertEqual(tuple(edge.data["color"]), expected[edgeId])
 
-    @unittest.skipIf(iplotx is None, "iplotx not installed")
-    def testIplotXFromGraphDefaultLayout(self):
+    @unittest.skipIf(ipx is None, "iplotx not installed")
+    def testIplotxFromGraphDefaultLayout(self):
         for directed, weighted in zip([True, False], [True, False]):
             with self.subTest(directed=directed, weighted=weighted):
                 G = self.getSmallGraph(weighted, directed)
                 vizbridges.iplotxFromGraph(G)
+
+    @unittest.skipIf(ipx is None, "iplotx not installed")
+    def testIplotxFromGraphDeletedNodes(self):
+        for directed, weighted in zip([True, False], [True, False]):
+            with self.subTest(directed=directed, weighted=weighted):
+                G = self.getSmallGraph(weighted, directed)
+                G.removeNode(1)
+                vizbridges.iplotxFromGraph(G)
+
+    @unittest.skipIf(ipx is None, "iplotx not installed")
+    def testIplotxFromGraphEntryPoint(self):
+        for directed, weighted in zip([True, False], [True, False]):
+            with self.subTest(directed=directed, weighted=weighted):
+                G = self.getSmallGraph(weighted, directed)
+                ipx.network(G)
 
 
 if __name__ == "__main__":
