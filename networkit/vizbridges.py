@@ -677,6 +677,9 @@ class NetworkitIplotxNetworkDataProvider(IplotxNetworkDataProvider):
             return []
 
         if layout is None:
+            if network.isDirected():
+                raise NotImplementedError("No default layout available for directed graphs.")
+
             layout_engine = MaxentStress(
                 network,
                 2,

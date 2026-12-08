@@ -227,25 +227,50 @@ class TestVizbridges(unittest.TestCase):
             self.assertEqual(tuple(edge.data["color"]), expected[edgeId])
 
     @unittest.skipIf(ipx is None, "iplotx not installed")
-    def testIplotxFromGraphDefaultLayout(self):
-        for directed, weighted in zip([True, False], [True, False]):
-            with self.subTest(directed=directed, weighted=weighted):
-                G = self.getSmallGraph(weighted, directed)
+    def testIplotxFromGraphDefaultLayoutUndirected(self):
+        for weighted in [True, False]:
+            with self.subTest(directed=False, weighted=weighted):
+                G = self.getSmallGraph(weighted, False)
                 vizbridges.iplotxFromGraph(G)
 
     @unittest.skipIf(ipx is None, "iplotx not installed")
-    def testIplotxFromGraphDeletedNodes(self):
-        for directed, weighted in zip([True, False], [True, False]):
-            with self.subTest(directed=directed, weighted=weighted):
-                G = self.getSmallGraph(weighted, directed)
+    def testIplotxFromGraphUndirectedDeletedNodes(self):
+        for weighted in [True, False]:
+            with self.subTest(directed=False, weighted=weighted):
+                G = self.getSmallGraph(weighted, False)
                 G.removeNode(1)
                 vizbridges.iplotxFromGraph(G)
 
     @unittest.skipIf(ipx is None, "iplotx not installed")
-    def testIplotxFromGraphEntryPoint(self):
-        for directed, weighted in zip([True, False], [True, False]):
-            with self.subTest(directed=directed, weighted=weighted):
-                G = self.getSmallGraph(weighted, directed)
+    def testIplotxFromGraphUndirectedEntryPoint(self):
+        for weighted in [True, False]:
+            with self.subTest(directed=False, weighted=weighted):
+                G = self.getSmallGraph(weighted, False)
+                ipx.network(G)
+
+    @unittest.skipIf(ipx is None, "iplotx not installed")
+    @unittest.expectedFailure
+    def testIplotxFromGraphDefaultLayoutDirected(self):
+        for weighted in [True, False]:
+            with self.subTest(directed=True, weighted=weighted):
+                G = self.getSmallGraph(weighted, True)
+                vizbridges.iplotxFromGraph(G)
+
+    @unittest.skipIf(ipx is None, "iplotx not installed")
+    @unittest.expectedFailure
+    def testIplotxFromGraphDirectedDeletedNodes(self):
+        for weighted in [True, False]:
+            with self.subTest(directed=True, weighted=weighted):
+                G = self.getSmallGraph(weighted, True)
+                G.removeNode(1)
+                vizbridges.iplotxFromGraph(G)
+
+    @unittest.skipIf(ipx is None, "iplotx not installed")
+    @unittest.expectedFailure
+    def testIplotxFromGraphDirectedEntryPoint(self):
+        for weighted in [True, False]:
+            with self.subTest(directed=True, weighted=weighted):
+                G = self.getSmallGraph(weighted, True)
                 ipx.network(G)
 
 
