@@ -5,8 +5,15 @@
  *      Author: Maximilian Vogel
  */
 
+#include <algorithm>
 #include <array>
+#include <cstdint>
+#include <limits>
+#include <type_traits>
 #include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -106,7 +113,8 @@ TEST_P(GraphToolsGTest, testVolume) {
         // Volume for either directed/undirected
         double mod = directed() ? 1.0 : 2.0;
         double baseG = weighted() ? G.totalEdgeWeight() : static_cast<double>(G.numberOfEdges());
-        EXPECT_DOUBLE_EQ(volume, mod * baseG);
+        // Direct and parallel accumulation can round differently.
+        EXPECT_NEAR(volume, mod * baseG, 1e-7);
 
         // Volume for subgraph G2
         node seed = Aux::Random::integer(G.upperNodeIdBound());
@@ -257,7 +265,9 @@ TEST_P(GraphToolsGTest, testRandomNeighbor) {
     ASSERT_EQ(6u, GraphTools::randomNeighbor(G, 5));
 
     if (G.isDirected()) {
-        ASSERT_EQ(none, GraphTools::randomNeighbor(G, 1));
+        {
+            ASSERT_EQ(none, GraphTools::randomNeighbor(G, 1));
+        }
     } else {
         ASSERT_EQ(2u, GraphTools::randomNeighbor(G, 1));
     }
@@ -300,6 +310,1224 @@ TEST_P(GraphToolsGTest, testRandomEdge) {
     for (node id = 0; id < m; id++) {
         double p = static_cast<double>(drawCounts[id]) / static_cast<double>(samples);
         ASSERT_NEAR(1.0 / m, p, maxAbsoluteError);
+    }
+}
+
+template <typename NodeT_, typename EdgeWeightT_>
+struct GraphToolsTestConfig {
+    using NodeT = NodeT_;
+    using EdgeWeightT = EdgeWeightT_;
+};
+
+template <typename Config>
+class GraphToolsTypedGTest : public testing::Test {
+public:
+    using NodeT = typename Config::NodeT;
+    using EdgeWeightT = typename Config::EdgeWeightT;
+    using GraphT = AdjListGraph<NodeT, EdgeWeightT>;
+
+    static_assert(
+        std::is_same_v<decltype(GraphTools::maxDegree(std::declval<const GraphT &>())), count>);
+    static_assert(
+        std::is_same_v<decltype(GraphTools::maxInDegree(std::declval<const GraphT &>())), count>);
+    static_assert(
+        std::is_same_v<decltype(GraphTools::maxWeightedDegree(std::declval<const GraphT &>())),
+                       EdgeWeightT>);
+    static_assert(
+        std::is_same_v<decltype(GraphTools::maxWeightedInDegree(std::declval<const GraphT &>())),
+                       EdgeWeightT>);
+};
+
+using GraphToolsTestTypes =
+    testing::Types<GraphToolsTestConfig<node, edgeweight>, GraphToolsTestConfig<int, int>,
+                   GraphToolsTestConfig<int, float>, GraphToolsTestConfig<uint16_t, double>,
+                   GraphToolsTestConfig<uint32_t, uint8_t>,
+                   GraphToolsTestConfig<uint64_t, uint64_t>>;
+TYPED_TEST_SUITE(GraphToolsTypedGTest, GraphToolsTestTypes);
+
+TYPED_TEST(GraphToolsTypedGTest, testRemoveEdgesFromIsolatedSet) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    const std::array<NodeT, 3> component{1, 2, 3};
+    for (const bool directed : {false, true}) {
+        for (const bool weighted : {false, true}) {
+            GraphT G(7, weighted, directed);
+            G.removeNode(0);
+            G.removeNode(4);
+            G.addEdge(1, 2, 2);
+            G.addEdge(2, 3, 3);
+            G.addEdge(3, 1, 4);
+            G.addEdge(2, 2, 5);
+            G.addEdge(5, 6, 6);
+            G.addEdge(6, 6, 7);
+            G.indexEdges();
+            const auto survivingId = G.edgeId(5, 6);
+
+            GraphTools::removeEdgesFromIsolatedSet(G, component.begin(), component.begin());
+            EXPECT_EQ(G.numberOfEdges(), 6);
+            GraphTools::removeEdgesFromIsolatedSet(G, component.begin(), component.end());
+            EXPECT_EQ(G.numberOfNodes(), 5);
+            EXPECT_EQ(G.upperNodeIdBound(), 7);
+            EXPECT_FALSE(G.hasNode(0));
+            EXPECT_FALSE(G.hasNode(4));
+            EXPECT_EQ(G.numberOfEdges(), 2);
+            EXPECT_EQ(G.numberOfSelfLoops(), 1);
+            for (const NodeT u : component) {
+                EXPECT_EQ(G.degree(u), 0);
+                EXPECT_EQ(G.degreeIn(u), 0);
+            }
+            EXPECT_EQ(G.weight(5, 6), weighted ? 6 : 1);
+            EXPECT_EQ(G.weight(6, 6), weighted ? 7 : 1);
+            EXPECT_EQ(G.edgeId(5, 6), survivingId);
+            EXPECT_TRUE(G.checkConsistency());
+            GraphTools::removeEdgesFromIsolatedSet(G, component.begin(), component.end());
+            EXPECT_EQ(G.numberOfEdges(), 2);
+
+            const std::array<NodeT, 2> remaining{5, 6};
+            GraphTools::removeEdgesFromIsolatedSet(G, remaining.begin(), remaining.end());
+            EXPECT_EQ(G.numberOfEdges(), 0);
+            EXPECT_EQ(G.numberOfSelfLoops(), 0);
+            EXPECT_TRUE(G.checkConsistency());
+        }
+    }
+    GraphT empty;
+    GraphTools::removeEdgesFromIsolatedSet(empty, component.begin(), component.begin());
+    EXPECT_EQ(empty.numberOfEdges(), 0);
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testRandomizeWeightsDefault) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    using EdgeWeightT = typename TestFixture::EdgeWeightT;
+    for (const bool directed : {false, true}) {
+        for (const bool weighted : {false, true}) {
+            GraphT G(12, weighted, directed);
+            G.removeNode(0);
+            G.removeNode(11);
+            for (NodeT u = 1; u < 11; ++u) {
+                for (NodeT v = u; v < 11; ++v)
+                    G.addEdge(u, v, 3);
+            }
+            G.indexEdges();
+            const auto edgeId = G.edgeId(1, 2);
+            Aux::Random::setSeed(42, true);
+            GraphTools::randomizeWeights(G);
+            EXPECT_TRUE(G.isWeighted());
+            EXPECT_EQ(G.isDirected(), directed);
+            EXPECT_EQ(G.numberOfNodes(), 10);
+            EXPECT_EQ(G.numberOfEdges(), 55);
+            EXPECT_EQ(G.numberOfSelfLoops(), 10);
+            EXPECT_EQ(G.edgeId(1, 2), edgeId);
+            EXPECT_FALSE(G.hasNode(0));
+            EXPECT_FALSE(G.hasNode(11));
+            EdgeWeightT minimum = 1;
+            EdgeWeightT maximum = 0;
+            G.forEdges([&](NodeT u, NodeT v, EdgeWeightT weight, edgeid) {
+                EXPECT_GE(weight, 0);
+                EXPECT_LE(weight, 1);
+                minimum = std::min(minimum, weight);
+                maximum = std::max(maximum, weight);
+                if (!directed) {
+                    EXPECT_EQ(G.weight(v, u), weight);
+                }
+            });
+            EXPECT_LT(minimum, maximum);
+            if (directed) {
+                G.forNodes([&](NodeT u) {
+                    G.forInEdgesOf(u, [&](NodeT, NodeT v, EdgeWeightT weight, edgeid) {
+                        EXPECT_EQ(G.weight(v, u), weight);
+                    });
+                });
+            }
+            EXPECT_TRUE(G.checkConsistency());
+        }
+    }
+    GraphT empty;
+    GraphTools::randomizeWeights(empty);
+    EXPECT_TRUE(empty.isWeighted());
+    EXPECT_EQ(empty.numberOfEdges(), 0);
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testRandomizeWeightsCustomDistributionAndDeterminism) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    using EdgeWeightT = typename TestFixture::EdgeWeightT;
+    for (const bool directed : {false, true}) {
+        GraphT G(8, true, directed);
+        G.removeNode(0);
+        G.removeNode(7);
+        G.addEdge(1, 2, 2);
+        if (directed)
+            G.addEdge(2, 1, 3);
+        G.addEdge(3, 3, 4);
+        G.addEdge(4, 5, 5);
+        GraphT repeated(G);
+        Aux::Random::setSeed(42, true);
+        GraphTools::randomizeWeights(G, std::uniform_int_distribution<int>{7, 13});
+        Aux::Random::setSeed(42, true);
+        GraphTools::randomizeWeights(repeated, std::uniform_int_distribution<int>{7, 13});
+        G.forEdges([&](NodeT u, NodeT v, EdgeWeightT weight, edgeid) {
+            EXPECT_GE(weight, 7);
+            EXPECT_LE(weight, 13);
+            EXPECT_EQ(repeated.weight(u, v), weight);
+        });
+        GraphTools::randomizeWeights(G, std::uniform_real_distribution<double>{9.0, 9.0});
+        G.forEdges([&](NodeT, NodeT, EdgeWeightT weight, edgeid) { EXPECT_EQ(weight, 9); });
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testContinuousNodeIdMappings) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    using Mapping = std::unordered_map<NodeT, NodeT>;
+    GraphT G(9);
+    for (const NodeT u : std::array<NodeT, 4>{0, 2, 6, 8})
+        G.removeNode(u);
+    const auto continuous = GraphTools::getContinuousNodeIds(G);
+    static_assert(std::is_same_v<decltype(continuous), const Mapping>);
+    ASSERT_EQ(continuous.size(), 5);
+    EXPECT_EQ(continuous.at(1), 0);
+    EXPECT_EQ(continuous.at(3), 1);
+    EXPECT_EQ(continuous.at(4), 2);
+    EXPECT_EQ(continuous.at(5), 3);
+    EXPECT_EQ(continuous.at(7), 4);
+
+    Aux::Random::setSeed(42, false);
+    const auto randomized = GraphTools::getRandomContinuousNodeIds(G);
+    static_assert(std::is_same_v<decltype(randomized), const Mapping>);
+    Aux::Random::setSeed(42, false);
+    EXPECT_EQ(randomized, GraphTools::getRandomContinuousNodeIds(G));
+    ASSERT_EQ(randomized.size(), 5);
+    std::unordered_set<NodeT> ids;
+    for (const NodeT u : G.nodeRange()) {
+        EXPECT_LT(randomized.at(u), 5);
+        ids.insert(randomized.at(u));
+    }
+    EXPECT_EQ(ids.size(), 5);
+    EXPECT_TRUE(GraphTools::getContinuousNodeIds(GraphT{}).empty());
+    EXPECT_TRUE(GraphTools::getRandomContinuousNodeIds(GraphT{}).empty());
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testInvertContinuousNodeIds) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    GraphT G(9);
+    for (NodeT u = 0; u < 9; ++u) {
+        if (u != 1 && u != 4 && u != 7)
+            G.removeNode(u);
+    }
+    const std::unordered_map<NodeT, NodeT> mapping{{1, 2}, {4, 0}, {7, 1}};
+    const auto inverted = GraphTools::invertContinuousNodeIds(mapping, G);
+    static_assert(std::is_same_v<decltype(inverted), const std::vector<NodeT>>);
+    EXPECT_EQ(inverted, (std::vector<NodeT>{4, 7, 1, 9}));
+    EXPECT_EQ(GraphTools::invertContinuousNodeIds(std::unordered_map<NodeT, NodeT>{}, GraphT{}),
+              (std::vector<NodeT>{0}));
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testRestoreGraphRoundTrip) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    for (const bool directed : {false, true}) {
+        for (const bool weighted : {false, true}) {
+            GraphT G(8, weighted, directed);
+            for (const NodeT u : std::array<NodeT, 4>{0, 2, 4, 6})
+                G.removeNode(u);
+            G.addEdge(1, 3, 11);
+            G.addEdge(3, 5, 17);
+            G.addEdge(5, 5, 23);
+            for (const bool shuffled : {false, true}) {
+                const auto mapping =
+                    shuffled ? std::unordered_map<NodeT, NodeT>{{1, 2}, {3, 0}, {5, 3}, {7, 1}}
+                             : GraphTools::getContinuousNodeIds(G);
+                const auto compact = GraphTools::getCompactedGraph(G, mapping);
+                const auto inverted = GraphTools::invertContinuousNodeIds(mapping, G);
+                const auto restored = GraphTools::restoreGraph(inverted, compact);
+                static_assert(std::is_same_v<decltype(restored), const GraphT>);
+                EXPECT_EQ(restored.isDirected(), directed);
+                EXPECT_EQ(restored.isWeighted(), weighted);
+                EXPECT_EQ(restored.upperNodeIdBound(), G.upperNodeIdBound());
+                EXPECT_EQ(restored.numberOfNodes(), G.numberOfNodes());
+                EXPECT_EQ(restored.numberOfEdges(), G.numberOfEdges());
+                for (NodeT u = 0; u < 8; ++u)
+                    EXPECT_EQ(restored.hasNode(u), G.hasNode(u));
+                for (const NodeT u : G.nodeRange()) {
+                    ASSERT_TRUE(restored.hasNode(u));
+                    for (const NodeT v : G.nodeRange()) {
+                        ASSERT_TRUE(restored.hasNode(v));
+                        ASSERT_EQ(restored.hasEdge(u, v), G.hasEdge(u, v));
+                        if (G.hasEdge(u, v)) {
+                            EXPECT_EQ(restored.weight(u, v), G.weight(u, v));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testAugmentGraph) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    for (const bool directed : {false, true}) {
+        for (const bool weighted : {false, true}) {
+            GraphT G(5, weighted, directed);
+            G.removeNode(1);
+            G.addEdge(0, 3, 7);
+            const auto root = GraphTools::augmentGraph(G);
+            static_assert(std::is_same_v<decltype(root), const NodeT>);
+            EXPECT_EQ(root, 5);
+            EXPECT_EQ(G.numberOfNodes(), 5);
+            EXPECT_EQ(G.numberOfEdges(), 5);
+            EXPECT_FALSE(G.hasNode(1));
+            EXPECT_FALSE(G.hasEdge(root, root));
+            EXPECT_EQ(G.weight(0, 3), weighted ? 7 : 1);
+            for (const NodeT u : std::array<NodeT, 4>{0, 2, 3, 4}) {
+                ASSERT_TRUE(G.hasEdge(u, root));
+                EXPECT_EQ(G.weight(u, root), 1);
+                EXPECT_EQ(G.hasEdge(root, u), !directed);
+            }
+        }
+    }
+    GraphT empty;
+    EXPECT_EQ(GraphTools::augmentGraph(empty), 0);
+    EXPECT_EQ(empty.numberOfNodes(), 1);
+    EXPECT_EQ(empty.numberOfEdges(), 0);
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testCreateAugmentedGraph) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    for (const bool directed : {false, true}) {
+        for (const bool weighted : {false, true}) {
+            GraphT G(5, weighted, directed);
+            G.removeNode(1);
+            G.addEdge(0, 3, 7);
+            const auto result = GraphTools::createAugmentedGraph(G);
+            static_assert(std::is_same_v<decltype(result), const std::pair<GraphT, NodeT>>);
+            const auto &[augmented, root] = result;
+            EXPECT_EQ(root, 5);
+            EXPECT_EQ(augmented.isDirected(), directed);
+            EXPECT_EQ(augmented.isWeighted(), weighted);
+            EXPECT_EQ(augmented.numberOfNodes(), 5);
+            EXPECT_EQ(augmented.numberOfEdges(), 5);
+            EXPECT_FALSE(augmented.hasNode(1));
+            EXPECT_EQ(augmented.weight(0, 3), weighted ? 7 : 1);
+            for (const NodeT u : std::array<NodeT, 4>{0, 2, 3, 4})
+                EXPECT_TRUE(augmented.hasEdge(u, root));
+            EXPECT_EQ(G.numberOfNodes(), 4);
+            EXPECT_EQ(G.numberOfEdges(), 1);
+            EXPECT_EQ(G.upperNodeIdBound(), 5);
+        }
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testSortEdgesByWeight) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    for (const bool directed : {false, true}) {
+        GraphT G(6, true, directed);
+        G.removeNode(1);
+        G.addEdge(0, 5, 4);
+        G.addEdge(0, 3, 2);
+        G.addEdge(0, 2, 2);
+        G.addEdge(0, 0, 3);
+        G.indexEdges();
+        const auto id = G.edgeId(0, 5);
+        GraphTools::sortEdgesByWeight(G);
+        const std::array<NodeT, 4> ascending{2, 3, 0, 5};
+        for (index i = 0; i < 4; ++i)
+            EXPECT_EQ(G.getIthNeighbor(0, i), ascending[i]);
+        GraphTools::sortEdgesByWeight(G, true);
+        const std::array<NodeT, 4> descending{5, 0, 2, 3};
+        for (index i = 0; i < 4; ++i)
+            EXPECT_EQ(G.getIthNeighbor(0, i), descending[i]);
+        EXPECT_EQ(G.edgeId(0, 5), id);
+        EXPECT_EQ(G.weight(0, 5), 4);
+        EXPECT_EQ(G.numberOfEdges(), 4);
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testTopologicalSort) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    GraphT G(5, true, true);
+    G.addEdge(0, 2, 7);
+    G.addEdge(1, 2, 11);
+    G.addEdge(2, 4, 13);
+    const auto order = GraphTools::topologicalSort(G);
+    static_assert(std::is_same_v<decltype(order), const std::vector<NodeT>>);
+    ASSERT_EQ(order.size(), 5);
+    EXPECT_EQ((std::unordered_set<NodeT>(order.begin(), order.end())).size(), 5);
+    std::unordered_map<NodeT, index> positions;
+    for (index i = 0; i < order.size(); ++i)
+        positions[order[i]] = i;
+    EXPECT_LT(positions.at(0), positions.at(2));
+    EXPECT_LT(positions.at(1), positions.at(2));
+    EXPECT_LT(positions.at(2), positions.at(4));
+    G.addEdge(4, 0, 1);
+    EXPECT_THROW(GraphTools::topologicalSort(G), std::runtime_error);
+    EXPECT_THROW(GraphTools::topologicalSort(GraphT(2)), std::runtime_error);
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testTopologicalSortWithMapping) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    GraphT G(7, false, true);
+    G.removeNode(0);
+    G.removeNode(2);
+    G.removeNode(4);
+    G.addEdge(1, 3);
+    G.addEdge(3, 6);
+    const auto nodeIds = GraphTools::getContinuousNodeIds(G);
+    const typename GenericTopologicalSort<GraphT>::NodeIdMapping mapping(nodeIds.begin(),
+                                                                         nodeIds.end());
+    for (const bool check : {false, true}) {
+        const auto order = GraphTools::topologicalSort<GraphT>(G, mapping, check);
+        ASSERT_EQ(order.size(), 4);
+        const std::unordered_set<NodeT> actual(order.begin(), order.end());
+        EXPECT_EQ(actual, (std::unordered_set<NodeT>{1, 3, 5, 6}));
+        EXPECT_LT(std::ranges::find(order, NodeT{1}), std::ranges::find(order, NodeT{3}));
+        EXPECT_LT(std::ranges::find(order, NodeT{3}), std::ranges::find(order, NodeT{6}));
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testBipartiteGraphs) {
+    using GraphT = typename TestFixture::GraphT;
+    EXPECT_TRUE(GraphTools::isBipartite(GraphT{}));
+    EXPECT_THROW(GraphTools::isBipartite(GraphT(2, false, true)), std::runtime_error);
+    GraphT G(9);
+    G.removeNode(0);
+    G.removeNode(8);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 4);
+    G.addEdge(4, 1);
+    EXPECT_TRUE(GraphTools::isBipartite(G));
+    G.addEdge(5, 6);
+    G.addEdge(6, 7);
+    G.addEdge(7, 5);
+    EXPECT_FALSE(GraphTools::isBipartite(G));
+    G.removeEdge(7, 5);
+    EXPECT_TRUE(GraphTools::isBipartite(G));
+    G.addEdge(7, 7);
+    EXPECT_FALSE(GraphTools::isBipartite(G));
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testSizeOfEmptyGraphs) {
+    using GraphT = typename TestFixture::GraphT;
+    static_assert(std::is_same_v<decltype(GraphTools::size(std::declval<const GraphT &>())),
+                                 std::pair<count, count>>);
+    static_assert(noexcept(GraphTools::size(std::declval<const GraphT &>())));
+    for (const bool directed : {false, true}) {
+        for (const bool weighted : {false, true}) {
+            const GraphT empty(0, weighted, directed);
+            const GraphT isolated(5, weighted, directed);
+            EXPECT_EQ(GraphTools::size(empty), (std::pair<count, count>{0, 0}));
+            EXPECT_EQ(GraphTools::size(isolated), (std::pair<count, count>{5, 0}));
+        }
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testSizeAfterUpdates) {
+    for (const bool directed : {false, true}) {
+        for (const bool weighted : {false, true}) {
+            typename TestFixture::GraphT G(6, weighted, directed);
+            G.addEdge(1, 2);
+            G.addEdge(2, 3);
+            G.addEdge(3, 3);
+            EXPECT_EQ(GraphTools::size(G), (std::pair<count, count>{6, 3}));
+            G.removeEdge(1, 2);
+            EXPECT_EQ(GraphTools::size(G), (std::pair<count, count>{6, 2}));
+            G.removeNode(2);
+            G.removeNode(0);
+            EXPECT_EQ(GraphTools::size(G), (std::pair<count, count>{4, 1}));
+            G.restoreNode(2);
+            const auto newNode = G.addNode();
+            G.addEdge(newNode, 3);
+            EXPECT_EQ(GraphTools::size(G), (std::pair<count, count>{6, 2}));
+            G.removeNode(3);
+            EXPECT_EQ(GraphTools::size(G), (std::pair<count, count>{5, 0}));
+        }
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testSizeEdgeCountExceedsUint16) {
+    using NodeT = typename TestFixture::NodeT;
+    constexpr NodeT n = 257;
+    typename TestFixture::GraphT G(n, false, true);
+    for (NodeT u = 0; u < n; ++u) {
+        for (NodeT v = 0; v < n; ++v) {
+            if (u != v)
+                G.addEdge(u, v);
+        }
+    }
+    // 65,792 edges cannot be represented by the uint16_t node type.
+    EXPECT_EQ(GraphTools::size(G), (std::pair<count, count>{257, 65792}));
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testGraphConversions) {
+    using GraphT = typename TestFixture::GraphT;
+    GraphT G(5, true, true);
+    G.removeNode(1);
+    G.addEdge(0, 3, 2);
+    G.addEdge(3, 0, 5);
+    G.addEdge(3, 3, 4);
+    G.indexEdges();
+
+    const auto undirected = GraphTools::toUndirected(G);
+
+    EXPECT_FALSE(undirected.isDirected());
+    EXPECT_TRUE(undirected.isWeighted());
+    EXPECT_EQ(undirected.numberOfEdges(), 2);
+    EXPECT_EQ(undirected.weight(0, 3), 7);
+    EXPECT_EQ(undirected.weight(3, 3), 4);
+    EXPECT_FALSE(undirected.hasNode(1));
+
+    const auto unweighted = GraphTools::toUnweighted(G);
+    EXPECT_FALSE(unweighted.isWeighted());
+    EXPECT_TRUE(unweighted.isDirected());
+    EXPECT_EQ(unweighted.edgeId(0, 3), G.edgeId(0, 3));
+    const auto weighted = GraphTools::toWeighted(unweighted);
+    EXPECT_TRUE(weighted.isWeighted());
+    EXPECT_EQ(weighted.weight(0, 3), 1);
+    EXPECT_EQ(weighted.edgeId(0, 3), G.edgeId(0, 3));
+    EXPECT_FALSE(weighted.hasNode(1));
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testTranspose) {
+    using GraphT = typename TestFixture::GraphT;
+    GraphT G(5, true, true);
+    G.removeNode(1);
+    G.addEdge(0, 3, 7);
+    G.addEdge(3, 3, 4);
+    G.indexEdges();
+    const auto reversed = GraphTools::transpose(G);
+    EXPECT_TRUE(reversed.hasEdge(3, 0));
+    EXPECT_FALSE(reversed.hasEdge(0, 3));
+    EXPECT_EQ(reversed.weight(3, 0), 7);
+    EXPECT_EQ(reversed.edgeId(3, 0), G.edgeId(0, 3));
+    EXPECT_EQ(reversed.numberOfSelfLoops(), 1);
+    EXPECT_FALSE(reversed.hasNode(1));
+    EXPECT_THROW(GraphTools::transpose(GraphT(2)), std::runtime_error);
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testAppendAndMerge) {
+    using GraphT = typename TestFixture::GraphT;
+    GraphT source(4, true, true);
+    source.removeNode(2);
+    source.addEdge(0, 1, 7);
+    source.addEdge(3, 0, 9);
+
+    GraphT appended(2, true, true);
+    GraphTools::append(appended, source);
+    EXPECT_EQ(appended.numberOfNodes(), 5);
+    EXPECT_EQ(appended.numberOfEdges(), 2);
+    EXPECT_EQ(appended.weight(2, 3), 7);
+    EXPECT_EQ(appended.weight(4, 2), 9);
+
+    GraphT merged(2, true, true);
+    merged.addEdge(0, 1, 4);
+    GraphTools::merge(merged, source);
+    EXPECT_EQ(merged.numberOfNodes(), 3);
+    EXPECT_FALSE(merged.hasNode(2));
+    EXPECT_EQ(merged.numberOfEdges(), 2);
+    EXPECT_EQ(merged.weight(0, 1), 4);
+    EXPECT_EQ(merged.weight(3, 0), 9);
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testRemappedGraph) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    const std::unordered_map<NodeT, NodeT> mapping{{1, 2}, {3, 0}, {5, 3}, {7, 1}};
+    for (const bool directed : {false, true}) {
+        for (const bool weighted : {false, true}) {
+            GraphT G(8, weighted, directed);
+            for (const NodeT u : std::array<NodeT, 4>{0, 2, 4, 6})
+                G.removeNode(u);
+            G.addEdge(1, 3, 11);
+            G.addEdge(3, 5, 17);
+            G.addEdge(5, 1, 23);
+            G.addEdge(5, 5, 29);
+            G.indexEdges();
+            for (const bool preallocate : {false, true}) {
+                const auto remapped = GraphTools::getRemappedGraph(
+                    G, 4, [&](NodeT u) { return mapping.at(u); }, preallocate);
+                static_assert(std::is_same_v<decltype(remapped), const GraphT>);
+                EXPECT_EQ(remapped.numberOfNodes(), 4);
+                EXPECT_EQ(remapped.upperNodeIdBound(), 4);
+                EXPECT_EQ(remapped.numberOfEdges(), 4);
+                EXPECT_EQ(remapped.isDirected(), directed);
+                EXPECT_EQ(remapped.isWeighted(), weighted);
+                EXPECT_EQ(remapped.degree(mapping.at(7)), 0);
+                for (const auto &[u, mappedU] : mapping) {
+                    for (const auto &[v, mappedV] : mapping) {
+                        ASSERT_EQ(remapped.hasEdge(mappedU, mappedV), G.hasEdge(u, v));
+                        if (G.hasEdge(u, v)) {
+                            EXPECT_EQ(remapped.weight(mappedU, mappedV), G.weight(u, v));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testRemappedGraphWithSkippedNodes) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    const std::unordered_map<NodeT, NodeT> mapping{{0, 1}, {3, 0}, {4, 2}};
+    for (const bool directed : {false, true}) {
+        for (const bool weighted : {false, true}) {
+            GraphT G(5, weighted, directed);
+            G.removeNode(1);
+            G.addEdge(0, 2, 7);
+            G.addEdge(2, 3, 11);
+            G.addEdge(0, 3, 17);
+            G.addEdge(4, 4, 19);
+            G.indexEdges();
+            for (const bool preallocate : {false, true}) {
+                // at() also verifies that the mapper never receives a skipped or deleted node.
+                const auto remapped = GraphTools::getRemappedGraph(
+                    G, 3, [&](NodeT u) { return mapping.at(u); }, [](NodeT u) { return u == 2; },
+                    preallocate);
+                static_assert(std::is_same_v<decltype(remapped), const GraphT>);
+                EXPECT_EQ(remapped.numberOfNodes(), 3);
+                EXPECT_EQ(remapped.upperNodeIdBound(), 3);
+                EXPECT_EQ(remapped.numberOfEdges(), 2);
+                EXPECT_EQ(remapped.isDirected(), directed);
+                EXPECT_EQ(remapped.isWeighted(), weighted);
+                EXPECT_EQ(remapped.weight(1, 0), G.weight(0, 3));
+                EXPECT_EQ(remapped.weight(2, 2), G.weight(4, 4));
+            }
+        }
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testCompactedGraph) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    const std::unordered_map<NodeT, NodeT> mapping{{1, 2}, {3, 0}, {5, 3}, {7, 1}};
+    for (const bool directed : {false, true}) {
+        for (const bool weighted : {false, true}) {
+            GraphT G(8, weighted, directed);
+            for (const NodeT u : std::array<NodeT, 4>{0, 2, 4, 6})
+                G.removeNode(u);
+            G.addEdge(1, 3, 11);
+            G.addEdge(3, 5, 17);
+            G.addEdge(5, 1, 23);
+            G.addEdge(5, 5, 29);
+            G.indexEdges();
+            const auto compacted = GraphTools::getCompactedGraph(G, mapping);
+            static_assert(std::is_same_v<decltype(compacted), const GraphT>);
+            EXPECT_EQ(compacted.numberOfNodes(), 4);
+            EXPECT_EQ(compacted.upperNodeIdBound(), 4);
+            EXPECT_EQ(compacted.numberOfEdges(), 4);
+            EXPECT_EQ(compacted.isDirected(), directed);
+            EXPECT_EQ(compacted.isWeighted(), weighted);
+            EXPECT_EQ(compacted.degree(mapping.at(7)), 0);
+            for (const auto &[u, mappedU] : mapping) {
+                for (const auto &[v, mappedV] : mapping) {
+                    ASSERT_EQ(compacted.hasEdge(mappedU, mappedV), G.hasEdge(u, v));
+                    if (G.hasEdge(u, v)) {
+                        EXPECT_EQ(compacted.weight(mappedU, mappedV), G.weight(u, v));
+                    }
+                }
+            }
+        }
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testRemappedAndCompactedEmptyGraphs) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    const std::unordered_map<NodeT, NodeT> emptyMapping;
+    const auto mapper = [](NodeT) -> NodeT {
+        ADD_FAILURE() << "Mapper called for an empty or fully skipped graph";
+        return 0;
+    };
+    for (const bool directed : {false, true}) {
+        for (const count n : {count{0}, count{4}}) {
+            GraphT G(n, true, directed);
+            if (n)
+                G.addEdge(0, 3, 11);
+            const auto skipped =
+                GraphTools::getRemappedGraph(G, 0, mapper, [](NodeT) { return true; });
+            EXPECT_EQ(skipped.numberOfNodes(), 0);
+            EXPECT_EQ(skipped.numberOfEdges(), 0);
+            for (NodeT u = 0; u < static_cast<NodeT>(n); ++u)
+                G.removeNode(u);
+            const auto remapped = GraphTools::getRemappedGraph(G, 0, mapper);
+            const auto compacted = GraphTools::getCompactedGraph(G, emptyMapping);
+            EXPECT_EQ(remapped.numberOfNodes(), 0);
+            EXPECT_EQ(remapped.numberOfEdges(), 0);
+            EXPECT_EQ(compacted.numberOfNodes(), 0);
+            EXPECT_EQ(compacted.numberOfEdges(), 0);
+        }
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testCopyNodes) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    for (const bool directed : {false, true}) {
+        for (const bool weighted : {false, true}) {
+            GraphT G(8, weighted, directed);
+            G.addEdge(1, 3, 2);
+            G.addEdge(3, 5, 3);
+            G.removeNode(0);
+            G.removeNode(6);
+
+            const auto copy = GraphTools::copyNodes(G);
+            static_assert(std::is_same_v<decltype(copy), const GraphT>);
+            EXPECT_EQ(copy.isDirected(), directed);
+            EXPECT_EQ(copy.isWeighted(), weighted);
+            EXPECT_EQ(copy.upperNodeIdBound(), G.upperNodeIdBound());
+            EXPECT_EQ(copy.numberOfNodes(), G.numberOfNodes());
+            EXPECT_EQ(copy.numberOfEdges(), 0);
+            for (NodeT u = 0; u < G.upperNodeIdBound(); ++u)
+                EXPECT_EQ(copy.hasNode(u), G.hasNode(u));
+        }
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testSubgraphAndNeighborsFromNodes) {
+    using NodeT = typename TestFixture::NodeT;
+    using GraphT = typename TestFixture::GraphT;
+    const std::unordered_set<NodeT> selected{2, 5};
+    for (const bool directed : {false, true}) {
+        for (const bool weighted : {false, true}) {
+            GraphT G(9, weighted, directed);
+            G.removeNode(0);
+            G.removeNode(8);
+            G.addEdge(2, 3, 2);
+            G.addEdge(4, 2, 3);
+            G.addEdge(2, 6, 4);
+            if (directed)
+                G.addEdge(6, 2, 5);
+            G.addEdge(2, 5, 6);
+            G.addEdge(2, 2, 7);
+            G.addEdge(3, 4, 8);
+            G.addEdge(3, 7, 9);
+
+            for (const bool out : {false, true}) {
+                for (const bool in : {false, true}) {
+                    const auto S = GraphTools::subgraphAndNeighborsFromNodes(G, selected, out, in);
+                    static_assert(std::is_same_v<decltype(S), const GraphT>);
+                    const bool neighbors = out || in;
+                    const bool has3 = directed ? out : neighbors;
+                    const bool has4 = directed ? in : neighbors;
+                    EXPECT_EQ(S.isDirected(), directed);
+                    EXPECT_EQ(S.isWeighted(), weighted);
+                    EXPECT_EQ(S.upperNodeIdBound(), G.upperNodeIdBound());
+                    EXPECT_EQ(S.numberOfNodes(), 2 + has3 + has4 + neighbors);
+                    EXPECT_EQ(S.numberOfEdges(),
+                              2 + has3 + has4 + (neighbors ? (directed ? 2 : 1) : 0));
+                    for (NodeT u = 0; u < 9; ++u) {
+                        const bool expected = u == 2 || u == 5 || (u == 3 && has3)
+                                              || (u == 4 && has4) || (u == 6 && neighbors);
+                        EXPECT_EQ(S.hasNode(u), expected);
+                    }
+                    EXPECT_EQ(S.weight(2, 5), G.weight(2, 5));
+                    EXPECT_EQ(S.weight(2, 2), G.weight(2, 2));
+                    if (has3) {
+                        EXPECT_EQ(S.weight(2, 3), G.weight(2, 3));
+                    }
+                    if (has4) {
+                        EXPECT_EQ(S.weight(4, 2), G.weight(4, 2));
+                    }
+                    if (neighbors) {
+                        {
+                            EXPECT_EQ(S.weight(2, 6), G.weight(2, 6));
+                        }
+                        if (directed) {
+                            EXPECT_EQ(S.weight(6, 2), G.weight(6, 2));
+                        }
+                    }
+                    if (has3 && has4) {
+                        EXPECT_FALSE(S.hasEdge(3, 4));
+                    }
+                }
+            }
+            const auto defaults = GraphTools::subgraphAndNeighborsFromNodes(G, selected);
+            EXPECT_EQ(defaults.numberOfNodes(), 2);
+            EXPECT_EQ(defaults.numberOfEdges(), 2);
+        }
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testSubgraphAndNeighborsEmptySelection) {
+    using NodeT = typename TestFixture::NodeT;
+    using GraphT = typename TestFixture::GraphT;
+    const std::unordered_set<NodeT> selected;
+    for (const bool directed : {false, true}) {
+        for (const count n : {count{0}, count{4}}) {
+            GraphT G(n, true, directed);
+            if (n)
+                G.addEdge(1, 2, 3);
+            for (const bool out : {false, true}) {
+                for (const bool in : {false, true}) {
+                    const auto S = GraphTools::subgraphAndNeighborsFromNodes(G, selected, out, in);
+                    EXPECT_EQ(S.numberOfNodes(), 0);
+                    EXPECT_EQ(S.numberOfEdges(), 0);
+                    EXPECT_EQ(S.upperNodeIdBound(), G.upperNodeIdBound());
+                }
+            }
+        }
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testSubgraphFromNodes) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    const std::vector<NodeT> selected{1, 3, 5};
+    const std::unordered_set<NodeT> selectedSet(selected.begin(), selected.end());
+
+    for (const bool directed : {false, true}) {
+        for (const bool weighted : {false, true}) {
+            GraphT G(8, weighted, directed);
+            G.removeNode(0);
+            G.removeNode(6);
+            G.addEdge(1, 3, 2);
+            G.addEdge(3, 5, 3);
+            G.addEdge(5, 5, 4);
+            G.addEdge(1, 2, 5);
+            G.addEdge(4, 3, 6);
+
+            const auto preserved = GraphTools::subgraphFromNodes(G, selectedSet);
+            static_assert(std::is_same_v<decltype(preserved), const GraphT>);
+            EXPECT_EQ(preserved.isDirected(), directed);
+            EXPECT_EQ(preserved.isWeighted(), weighted);
+            EXPECT_EQ(preserved.upperNodeIdBound(), G.upperNodeIdBound());
+            EXPECT_EQ(preserved.numberOfNodes(), selected.size());
+            EXPECT_EQ(preserved.numberOfEdges(), 3);
+            for (NodeT u = 0; u < G.upperNodeIdBound(); ++u)
+                EXPECT_EQ(preserved.hasNode(u), selectedSet.contains(u));
+            EXPECT_EQ(preserved.weight(1, 3), G.weight(1, 3));
+            EXPECT_EQ(preserved.weight(3, 5), G.weight(3, 5));
+            EXPECT_EQ(preserved.weight(5, 5), G.weight(5, 5));
+
+            const auto compact =
+                GraphTools::subgraphFromNodes(G, selected.begin(), selected.end(), true);
+            static_assert(std::is_same_v<decltype(compact), const GraphT>);
+            EXPECT_EQ(compact.isDirected(), directed);
+            EXPECT_EQ(compact.isWeighted(), weighted);
+            EXPECT_EQ(compact.upperNodeIdBound(), selected.size());
+            EXPECT_EQ(compact.numberOfNodes(), selected.size());
+            EXPECT_EQ(compact.numberOfEdges(), 3);
+            EXPECT_EQ(compact.weight(0, 1), G.weight(1, 3));
+            EXPECT_EQ(compact.weight(1, 2), G.weight(3, 5));
+            EXPECT_EQ(compact.weight(2, 2), G.weight(5, 5));
+        }
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testDegreesOfEmptyGraphs) {
+    for (const bool directed : {false, true}) {
+        for (const count n : {count{0}, count{4}}) {
+            const typename TestFixture::GraphT G(n, true, directed);
+            EXPECT_EQ(GraphTools::maxDegree(G), 0);
+            EXPECT_EQ(GraphTools::maxInDegree(G), 0);
+            EXPECT_EQ(GraphTools::maxWeightedDegree(G), 0);
+            EXPECT_EQ(GraphTools::maxWeightedInDegree(G), 0);
+        }
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testDensityAndVolumeOfEmptyGraphs) {
+    using NodeT = typename TestFixture::NodeT;
+    for (const bool directed : {false, true}) {
+        for (const count n : {count{0}, count{1}, count{4}}) {
+            typename TestFixture::GraphT G(n, true, directed);
+            const std::array<NodeT, 0> empty{};
+            EXPECT_EQ(GraphTools::density(G), 0);
+            EXPECT_EQ(GraphTools::volume(G), 0);
+            EXPECT_EQ(GraphTools::volume(G, empty.begin(), empty.end()), 0);
+            EXPECT_EQ(GraphTools::inVolume(G, empty.begin(), empty.end()), 0);
+            for (NodeT u = 0; u < static_cast<NodeT>(n); ++u)
+                G.removeNode(u);
+            EXPECT_EQ(GraphTools::density(G), 0);
+            EXPECT_EQ(GraphTools::volume(G), 0);
+            EXPECT_EQ(GraphTools::volume(G, G.nodeRange().begin(), G.nodeRange().end()), 0);
+            EXPECT_EQ(GraphTools::inVolume(G, G.nodeRange().begin(), G.nodeRange().end()), 0);
+        }
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testDensityIgnoresWeightsSelfLoopsAndDeletedNodes) {
+    for (const bool directed : {false, true}) {
+        for (const bool weighted : {false, true}) {
+            typename TestFixture::GraphT G(6, weighted, directed);
+            G.removeNode(0);
+            G.removeNode(5);
+            G.addEdge(1, 2, 10);
+            G.addEdge(1, 3, 20);
+            G.addEdge(3, 3, 30);
+            static_assert(std::is_same_v<decltype(GraphTools::density(G)), double>);
+            EXPECT_DOUBLE_EQ(GraphTools::density(G), directed ? 1.0 / 6 : 1.0 / 3);
+            G.removeNode(4);
+            EXPECT_DOUBLE_EQ(GraphTools::density(G), directed ? 1.0 / 3 : 2.0 / 3);
+            G.addEdge(2, 3, 40);
+            EXPECT_DOUBLE_EQ(GraphTools::density(G), directed ? 0.5 : 1.0);
+        }
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testDirectedVolumes) {
+    using NodeT = typename TestFixture::NodeT;
+    using WeightSumT = std::common_type_t<typename TestFixture::EdgeWeightT, double>;
+    const std::array<NodeT, 2> subset{1, 2};
+    const std::array<NodeT, 2> complement{3, 4};
+    for (const bool weighted : {false, true}) {
+        typename TestFixture::GraphT G(6, weighted, true);
+        G.removeNode(0);
+        G.removeNode(5);
+        G.addEdge(1, 2, 200);
+        G.addEdge(1, 3, 100);
+        G.addEdge(4, 1, 50);
+        G.addEdge(2, 2, 150);
+
+        static_assert(std::is_same_v<decltype(GraphTools::volume(G)), WeightSumT>);
+        static_assert(std::is_same_v<decltype(GraphTools::volume(G, subset.begin(), subset.end())),
+                                     WeightSumT>);
+        static_assert(
+            std::is_same_v<decltype(GraphTools::inVolume(G, subset.begin(), subset.end())),
+                           WeightSumT>);
+        EXPECT_EQ(GraphTools::volume(G), weighted ? 500 : 4);
+        EXPECT_EQ(GraphTools::volume(G, subset.begin(), subset.end()), weighted ? 450 : 3);
+        EXPECT_EQ(GraphTools::inVolume(G, subset.begin(), subset.end()), weighted ? 400 : 3);
+        EXPECT_EQ(GraphTools::volume(G, complement.begin(), complement.end()), weighted ? 50 : 1);
+        EXPECT_EQ(GraphTools::inVolume(G, complement.begin(), complement.end()),
+                  weighted ? 100 : 1);
+        EXPECT_EQ(GraphTools::volume(G, G.nodeRange().begin(), G.nodeRange().end()),
+                  GraphTools::volume(G));
+        EXPECT_EQ(GraphTools::inVolume(G, G.nodeRange().begin(), G.nodeRange().end()),
+                  GraphTools::volume(G));
+        EXPECT_EQ(GraphTools::volume(G, subset.begin(), subset.begin()), 0);
+        EXPECT_EQ(GraphTools::inVolume(G, subset.begin(), subset.begin()), 0);
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testUndirectedVolumesCountSelfLoopsTwice) {
+    using NodeT = typename TestFixture::NodeT;
+    const std::array<NodeT, 2> subset{1, 2};
+    for (const bool weighted : {false, true}) {
+        typename TestFixture::GraphT G(6, weighted);
+        G.removeNode(0);
+        G.removeNode(5);
+        G.addEdge(1, 2, 200);
+        G.addEdge(1, 3, 100);
+        G.addEdge(4, 1, 50);
+        G.addEdge(2, 2, 150);
+
+        // Both the weight sum and individual weighted degrees exceed uint8_t's range.
+        EXPECT_EQ(GraphTools::volume(G), weighted ? 1000 : 8);
+        EXPECT_EQ(GraphTools::volume(G, subset.begin(), subset.end()), weighted ? 850 : 6);
+        EXPECT_EQ(GraphTools::inVolume(G, subset.begin(), subset.end()), weighted ? 850 : 6);
+        EXPECT_EQ(GraphTools::volume(G, G.nodeRange().begin(), G.nodeRange().end()),
+                  GraphTools::volume(G));
+        EXPECT_EQ(GraphTools::inVolume(G, G.nodeRange().begin(), G.nodeRange().end()),
+                  GraphTools::volume(G));
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testSingletonSelfLoopVolumeAndDensity) {
+    using NodeT = typename TestFixture::NodeT;
+    const std::array<NodeT, 1> nodes{0};
+    for (const bool directed : {false, true}) {
+        typename TestFixture::GraphT G(1, true, directed);
+        G.addEdge(0, 0, 200);
+        const auto expected = directed ? 200 : 400;
+        EXPECT_EQ(GraphTools::density(G), 0);
+        EXPECT_EQ(GraphTools::volume(G), expected);
+        EXPECT_EQ(GraphTools::volume(G, nodes.begin(), nodes.end()), expected);
+        EXPECT_EQ(GraphTools::inVolume(G, nodes.begin(), nodes.end()), expected);
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testFractionalVolumes) {
+    using EdgeWeightT = typename TestFixture::EdgeWeightT;
+    using NodeT = typename TestFixture::NodeT;
+    if constexpr (std::is_floating_point_v<EdgeWeightT>) {
+        typename TestFixture::GraphT G(2, true, true);
+        G.addEdge(0, 1, EdgeWeightT{0.25});
+        G.addEdge(1, 1, EdgeWeightT{0.5});
+        const std::array<NodeT, 1> subset{1};
+        EXPECT_EQ(GraphTools::volume(G), 0.75);
+        EXPECT_EQ(GraphTools::volume(G, subset.begin(), subset.end()), 0.5);
+        EXPECT_EQ(GraphTools::inVolume(G, subset.begin(), subset.end()), 0.75);
+    }
+}
+
+TEST(GraphToolsVolumeGTest, testLongDoublePrecision) {
+    AdjListGraph<uint32_t, long double> G(2, true, true);
+    const long double weight = 1.0L + std::numeric_limits<long double>::epsilon();
+    G.addEdge(0, 1, weight);
+    const std::array<uint32_t, 2> nodes{0, 1};
+    static_assert(std::is_same_v<decltype(GraphTools::volume(G)), long double>);
+    static_assert(
+        std::is_same_v<decltype(GraphTools::volume(G, nodes.begin(), nodes.end())), long double>);
+    static_assert(
+        std::is_same_v<decltype(GraphTools::inVolume(G, nodes.begin(), nodes.end())), long double>);
+    EXPECT_EQ(GraphTools::volume(G), weight);
+    EXPECT_EQ(GraphTools::volume(G, nodes.begin(), nodes.end()), weight);
+    EXPECT_EQ(GraphTools::inVolume(G, nodes.begin(), nodes.end()), weight);
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testDirectedDegrees) {
+    typename TestFixture::GraphT G(6, true, true);
+    G.addEdge(0, 1, 2);
+    G.addEdge(0, 2, 3);
+    G.addEdge(1, 2, 4);
+    G.addEdge(3, 2, 5);
+    G.addEdge(4, 0, 1);
+
+    EXPECT_EQ(GraphTools::maxDegree(G), 2);
+    EXPECT_EQ(GraphTools::maxInDegree(G), 3);
+    EXPECT_EQ(GraphTools::maxWeightedDegree(G), 5);
+    EXPECT_EQ(GraphTools::maxWeightedInDegree(G), 12);
+
+    // The helper defaults and the explicit in-degree branch must agree with the public APIs.
+    EXPECT_EQ(GraphTools::computeMaxDegree(G), 2);
+    EXPECT_EQ(GraphTools::computeMaxDegree(G, true), 3);
+    EXPECT_EQ(GraphTools::computeMaxWeightedDegree(G), 5);
+    EXPECT_EQ(GraphTools::computeMaxWeightedDegree(G, true), 12);
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testUndirectedDegreesAndSelfLoops) {
+    for (const bool weighted : {false, true}) {
+        typename TestFixture::GraphT G(4, weighted);
+        G.addEdge(0, 1, 2);
+        G.addEdge(0, 2, 3);
+        G.addEdge(0, 0, 4);
+        EXPECT_EQ(GraphTools::maxDegree(G), 3);
+        EXPECT_EQ(GraphTools::maxInDegree(G), 3);
+        EXPECT_EQ(GraphTools::maxWeightedDegree(G), weighted ? 9 : 3);
+        EXPECT_EQ(GraphTools::maxWeightedInDegree(G), weighted ? 9 : 3);
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testFractionalWeightedDegrees) {
+    using EdgeWeightT = typename TestFixture::EdgeWeightT;
+    if constexpr (std::is_floating_point_v<EdgeWeightT>) {
+        typename TestFixture::GraphT G(3, true, true);
+        G.addEdge(0, 1, EdgeWeightT{0.25});
+        G.addEdge(0, 2, EdgeWeightT{0.5});
+        G.addEdge(1, 2, EdgeWeightT{1.25});
+        EXPECT_EQ(GraphTools::maxWeightedDegree(G), EdgeWeightT{1.25});
+        EXPECT_EQ(GraphTools::maxWeightedInDegree(G), EdgeWeightT{1.75});
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testDegreesWithDeletedNodes) {
+    typename TestFixture::GraphT G(8, true, true);
+    G.addEdge(1, 7, 2);
+    G.addEdge(3, 7, 4);
+    G.removeNode(0);
+    G.removeNode(2);
+    G.removeNode(6);
+    EXPECT_EQ(GraphTools::maxDegree(G), 1);
+    EXPECT_EQ(GraphTools::maxInDegree(G), 2);
+    EXPECT_EQ(GraphTools::maxWeightedDegree(G), 4);
+    EXPECT_EQ(GraphTools::maxWeightedInDegree(G), 6);
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testRandomNodeEmptyAndSingleton) {
+    using NodeT = typename TestFixture::NodeT;
+    typename TestFixture::GraphT G(8);
+    for (NodeT u = 0; u < 7; ++u)
+        G.removeNode(u);
+    for (count i = 0; i < 20; ++i) {
+        const auto sampled = GraphTools::randomNode(G);
+        static_assert(std::is_same_v<decltype(sampled), const NodeT>);
+        EXPECT_EQ(sampled, 7);
+    }
+    G.removeNode(7);
+    EXPECT_EQ(GraphTools::randomNode(G), NullNodeId<NodeT>);
+    EXPECT_EQ(GraphTools::randomNode(typename TestFixture::GraphT{}), NullNodeId<NodeT>);
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testRandomNodeWithDeletedNodes) {
+    using NodeT = typename TestFixture::NodeT;
+    typename TestFixture::GraphT G(16);
+    for (NodeT u = 0; u < 16; ++u) {
+        if (u != 1 && u != 7 && u != 14)
+            G.removeNode(u);
+    }
+    Aux::Random::setSeed(42, false);
+    std::array<count, 16> draws{};
+    for (count i = 0; i < 10000; ++i) {
+        const auto sampled = GraphTools::randomNode(G);
+        ASSERT_TRUE(G.hasNode(sampled));
+        ++draws[sampled];
+    }
+    for (const NodeT u : G.nodeRange())
+        EXPECT_NEAR(static_cast<double>(draws[u]) / 10000, 1.0 / 3, 0.025);
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testRandomNodesWithDeletedNodes) {
+    using NodeT = typename TestFixture::NodeT;
+    typename TestFixture::GraphT G(16);
+    for (NodeT u = 0; u < 16; ++u) {
+        if (u != 1 && u != 4 && u != 7 && u != 14)
+            G.removeNode(u);
+    }
+    Aux::Random::setSeed(42, false);
+    // Exercise no sampling, direct sampling, complement sampling, and copying all nodes.
+    for (const count n : {count{0}, count{1}, count{2}, count{3}, count{4}}) {
+        const auto sampled = GraphTools::randomNodes(G, n);
+        static_assert(std::is_same_v<decltype(sampled), const std::vector<NodeT>>);
+        EXPECT_EQ(sampled.size(), n);
+        const std::unordered_set<NodeT> unique(sampled.begin(), sampled.end());
+        EXPECT_EQ(unique.size(), n);
+        for (const NodeT u : sampled)
+            EXPECT_TRUE(G.hasNode(u));
+    }
+    EXPECT_TRUE(GraphTools::randomNodes(typename TestFixture::GraphT{}, 0).empty());
+    for (const NodeT u : std::vector<NodeT>{1, 4, 7, 14})
+        G.removeNode(u);
+    EXPECT_TRUE(GraphTools::randomNodes(G, 0).empty());
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testRandomNeighbor) {
+    using NodeT = typename TestFixture::NodeT;
+    for (const bool directed : {false, true}) {
+        typename TestFixture::GraphT G(16, false, directed);
+        G.removeNode(0);
+        G.addEdge(1, 7);
+        G.addEdge(7, 14);
+        G.addEdge(7, 7);
+        EXPECT_EQ(GraphTools::randomNeighbor(G, NodeT{4}), NullNodeId<NodeT>);
+        EXPECT_EQ(GraphTools::randomNeighbor(G, NodeT{1}), 7);
+        Aux::Random::setSeed(42, false);
+        for (count i = 0; i < 100; ++i) {
+            const auto sampled = GraphTools::randomNeighbor(G, NodeT{7});
+            static_assert(std::is_same_v<decltype(sampled), const NodeT>);
+            ASSERT_TRUE(G.hasEdge(7, sampled));
+        }
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testRandomEdgesEmptyGraph) {
+    using NodeT = typename TestFixture::NodeT;
+    for (const bool directed : {false, true}) {
+        const typename TestFixture::GraphT empty(0, false, directed);
+        EXPECT_TRUE(GraphTools::randomEdges(empty, 0).empty());
+        EXPECT_THROW(GraphTools::randomEdges(empty, 1), std::runtime_error);
+
+        typename TestFixture::GraphT G(8, false, directed);
+        EXPECT_TRUE(GraphTools::randomEdges(G, 0).empty());
+        EXPECT_THROW(GraphTools::randomEdges(G, 1), std::runtime_error);
+        for (NodeT u = 0; u < 8; ++u)
+            G.removeNode(u);
+        EXPECT_TRUE(GraphTools::randomEdges(G, 0).empty());
+        EXPECT_THROW(GraphTools::randomEdges(G, 1), std::runtime_error);
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testRandomEdgesSampleWithReplacement) {
+    using NodeT = typename TestFixture::NodeT;
+    using Edge = std::pair<NodeT, NodeT>;
+    for (const bool directed : {false, true}) {
+        for (const bool selfLoop : {false, true}) {
+            typename TestFixture::GraphT G(16, true, directed);
+            G.removeNode(0);
+            G.removeNode(15);
+            const NodeT target = selfLoop ? 14 : 2;
+            G.addEdge(14, target, 5);
+            const Edge expected = directed ? Edge{14, target} : Edge{target, 14};
+
+            EXPECT_TRUE(GraphTools::randomEdges(G, 0).empty());
+            for (const count n : {count{1}, count{17}}) {
+                const auto edges = GraphTools::randomEdges(G, n);
+                static_assert(std::is_same_v<decltype(edges), const std::vector<Edge>>);
+                ASSERT_EQ(edges.size(), n);
+                for (const Edge &edge : edges)
+                    EXPECT_EQ(edge, expected);
+            }
+        }
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testRandomEdgesUniformWithDeletedNodesAndSelfLoops) {
+    using NodeT = typename TestFixture::NodeT;
+    using Edge = std::pair<NodeT, NodeT>;
+    constexpr count samples = 20000;
+    const std::array<Edge, 4> canonicalEdges{Edge{1, 14}, Edge{7, 14}, Edge{1, 7}, Edge{7, 7}};
+
+    for (const bool directed : {false, true}) {
+        for (const bool weighted : {false, true}) {
+            typename TestFixture::GraphT G(16, weighted, directed);
+            G.removeNode(0);
+            G.removeNode(3);
+            G.removeNode(15);
+            // Different weights and source degrees must not bias edge selection.
+            G.addEdge(1, 14, 1);
+            G.addEdge(14, 7, 3);
+            G.addEdge(7, 1, 2);
+            G.addEdge(7, 7, 4);
+
+            Aux::Random::setSeed(42, false);
+            const auto edges = GraphTools::randomEdges(G, samples);
+            ASSERT_EQ(edges.size(), samples);
+            std::array<count, 4> draws{};
+            for (const auto &[u, v] : edges) {
+                ASSERT_TRUE(G.hasEdge(u, v));
+                if (!directed) {
+                    EXPECT_LE(u, v);
+                }
+                const Edge canonical{std::min(u, v), std::max(u, v)};
+                const auto it = std::ranges::find(canonicalEdges, canonical);
+                ASSERT_NE(it, canonicalEdges.end());
+                ++draws[static_cast<std::size_t>(it - canonicalEdges.begin())];
+            }
+            for (const count drawn : draws)
+                EXPECT_NEAR(static_cast<double>(drawn) / samples, 0.25, 0.015);
+        }
+    }
+}
+
+template <typename NodeT>
+class GraphToolsRandomEdgeGTest : public testing::Test {};
+
+using RandomEdgeNodeTypes = testing::Types<int, uint16_t, uint32_t, uint64_t>;
+TYPED_TEST_SUITE(GraphToolsRandomEdgeGTest, RandomEdgeNodeTypes);
+
+TYPED_TEST(GraphToolsRandomEdgeGTest, testEmptyGraph) {
+    const AdjListGraph<TypeParam, double> G(4);
+    EXPECT_THROW(GraphTools::randomEdge(G), std::runtime_error);
+    EXPECT_THROW(GraphTools::randomEdge(G, true), std::runtime_error);
+}
+
+TYPED_TEST(GraphToolsRandomEdgeGTest, testDeletedNodesAndSelfLoops) {
+    for (const bool directed : {false, true}) {
+        AdjListGraph<TypeParam, double> G(16, true, directed);
+        G.removeNode(0);
+        G.removeNode(3);
+        G.removeNode(15);
+        G.addEdge(1, 14);
+        G.addEdge(7, 7);
+        G.addEdge(14, 4);
+
+        for (const bool uniform : {false, true}) {
+            Aux::Random::setSeed(1, false);
+            std::array<bool, 3> seen{};
+            for (count i = 0; i < 1000; ++i) {
+                const auto edge = GraphTools::randomEdge(G, uniform);
+                static_assert(
+                    std::is_same_v<decltype(edge), const std::pair<TypeParam, TypeParam>>);
+                ASSERT_TRUE(G.hasEdge(edge.first, edge.second));
+                if (edge.first == 7 && edge.second == 7)
+                    seen[0] = true;
+                else if ((edge.first == 1 && edge.second == 14)
+                         || (!directed && edge.first == 14 && edge.second == 1))
+                    seen[1] = true;
+                else
+                    seen[2] = true;
+            }
+            EXPECT_TRUE(seen[0]);
+            EXPECT_TRUE(seen[1]);
+            EXPECT_TRUE(seen[2]);
+        }
     }
 }
 
@@ -760,7 +1988,9 @@ TEST_P(GraphToolsGTest, testSubgraphFromNodesDirected) {
         EXPECT_EQ(res.numberOfEdges(), 0);
 
         if (compact) {
-            EXPECT_EQ(res.upperNodeIdBound(), 1);
+            {
+                EXPECT_EQ(res.upperNodeIdBound(), 1);
+            }
         } else {
             EXPECT_EQ(res.upperNodeIdBound(), G.upperNodeIdBound());
         }
@@ -818,7 +2048,9 @@ TEST_P(GraphToolsGTest, testTranspose) {
 
     // expect throw error when G is undirected
     if (!G.isDirected()) {
-        EXPECT_ANY_THROW(GraphTools::transpose(G));
+        {
+            EXPECT_ANY_THROW(GraphTools::transpose(G));
+        }
     } else {
         Graph Gtrans = GraphTools::transpose(G);
         // check summation statistics
@@ -850,12 +2082,11 @@ TEST_P(GraphToolsGTest, testToUndirected) {
     constexpr double p = 0.2;
 
     auto testGraphs = [&](const Graph &G, const Graph &G1) {
-        // we need this because we lose edges due to some nodes having both an in edge and an out
-        // edge to the same node.
+        // Each reciprocal pair becomes one undirected edge, so count each pair once.
         count edgesLost = 0;
         if (G.isDirected())
             edgesLost = G.parallelSumForEdges(
-                [&](node u, node v) { return (u != v && G.hasEdge(v, u)) ? 1 : 0; });
+                [&](node u, node v) { return (u < v && G.hasEdge(v, u)) ? 1 : 0; });
 
         EXPECT_EQ(G.numberOfNodes(), G1.numberOfNodes());
         EXPECT_EQ(G.upperNodeIdBound(), G1.upperNodeIdBound());
@@ -898,7 +2129,9 @@ TEST_P(GraphToolsGTest, testToUnWeighted) {
         G.forEdges([&](node u, node v) {
             EXPECT_TRUE(G1.hasEdge(u, v));
             if (G1.isWeighted()) {
-                EXPECT_EQ(G1.weight(u, v), defaultEdgeWeight);
+                {
+                    EXPECT_EQ(G1.weight(u, v), defaultEdgeWeight);
+                }
             }
         });
     };
@@ -979,7 +2212,9 @@ TEST_P(GraphToolsGTest, testMerge) {
 
         Gmerge.forEdges([&](node u, node v, edgeweight w) {
             if (Gorig.hasNode(u) && Gorig.hasNode(v) && Gorig.hasEdge(u, v)) {
-                EXPECT_EQ(Gorig.weight(u, v), w);
+                {
+                    EXPECT_EQ(Gorig.weight(u, v), w);
+                }
             } else {
                 EXPECT_EQ(G1.weight(u, v), w);
             }

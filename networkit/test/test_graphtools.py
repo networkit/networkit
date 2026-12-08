@@ -431,7 +431,7 @@ class TestGraphTools(unittest.TestCase):
 			self.assertEqual(G.upperNodeIdBound(), G1.upperNodeIdBound())
 			edgesLost = 0;
 			for e in G.iterEdges():
-				if G.hasEdge(e[1], e[0]) and e[1] != e[0]:
+				if e[0] < e[1] and G.hasEdge(e[1], e[0]):
 					edgesLost += 1
 			self.assertEqual(G.numberOfEdges() - edgesLost, G1.numberOfEdges())
 			self.assertEqual(G.upperEdgeIdBound(), G1.upperEdgeIdBound())

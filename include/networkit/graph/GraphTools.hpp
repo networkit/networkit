@@ -2,7 +2,10 @@
 #ifndef NETWORKIT_GRAPH_GRAPH_TOOLS_HPP_
 #define NETWORKIT_GRAPH_GRAPH_TOOLS_HPP_
 
+#include <cmath>
+#include <random>
 #include <span>
+#include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -14,6 +17,11 @@
 
 namespace NetworKit {
 namespace GraphTools {
+template <class GraphT>
+count computeMaxDegree(const GraphT &G, bool inDegree = false);
+
+template <class GraphT>
+typename GraphT::EdgeWeightT computeMaxWeightedDegree(const GraphT &G, bool inDegree = false);
 
 /**
  * Returns the maximum out-degree of the graph.
@@ -21,7 +29,10 @@ namespace GraphTools {
  * @param G The input graph.
  * @return The maximum out-degree of the graph.
  */
-count maxDegree(const Graph &G);
+template <class GraphT>
+count maxDegree(const GraphT &G) {
+    return computeMaxDegree(G);
+}
 
 /**
  * Returns the maximum in-degree of the graph.
@@ -29,7 +40,10 @@ count maxDegree(const Graph &G);
  * @param G The input graph.
  * @return The maximum in-degree of the graph.
  */
-count maxInDegree(const Graph &G);
+template <class GraphT>
+count maxInDegree(const GraphT &G) {
+    return computeMaxDegree(G, true);
+}
 
 /**
  * Returns the maximum weighted out-degree of the graph.
@@ -37,7 +51,10 @@ count maxInDegree(const Graph &G);
  * @param G The input graph.
  * @return Maximum weighted degree of the graph.
  */
-edgeweight maxWeightedDegree(const Graph &G);
+template <class GraphT>
+typename GraphT::EdgeWeightT maxWeightedDegree(const GraphT &G) {
+    return computeMaxWeightedDegree(G);
+}
 
 /**
  * Returns the maximum weighted in-degree of the graph.
@@ -45,7 +62,10 @@ edgeweight maxWeightedDegree(const Graph &G);
  * @param G The input graph.
  * @return Maximum weighted in degree of the graph.
  */
-edgeweight maxWeightedInDegree(const Graph &G);
+template <class GraphT>
+typename GraphT::EdgeWeightT maxWeightedInDegree(const GraphT &G) {
+    return computeMaxWeightedDegree(G, true);
+}
 
 /**
  * Returns a random node of the input graph.
@@ -53,7 +73,25 @@ edgeweight maxWeightedInDegree(const Graph &G);
  * @param G The input graph.
  * @return A random node.
  */
-node randomNode(const Graph &G);
+template <class GraphT>
+typename GraphT::NodeT randomNode(const GraphT &G) {
+    using NodeT = typename GraphT::NodeT;
+    if (!G.numberOfNodes())
+        return NullNodeId<NodeT>;
+
+    auto &gen = Aux::Random::getURNG();
+    std::uniform_int_distribution<NodeT> distr{NodeT{0},
+                                               static_cast<NodeT>(G.upperNodeIdBound() - 1)};
+    NodeT v;
+
+    do {
+        // When there are many deleted nodes, we might call Aux::Random::integer
+        // many times, and it is very expensive.
+        v = distr(gen);
+    } while (!G.hasNode(v));
+
+    return v;
+}
 
 /**
  * Returns n distinct random nodes of the input graph.
@@ -62,7 +100,8 @@ node randomNode(const Graph &G);
  * @param n The number of desired nodes.
  * @return A vector of n distinct random nodes.
  */
-std::vector<node> randomNodes(const Graph &G, count n);
+template <class GraphT>
+std::vector<typename GraphT::NodeT> randomNodes(const GraphT &G, count n);
 
 /**
  * Returns a random neighbor of node @a u. Returns none if degree is zero.
@@ -71,7 +110,13 @@ std::vector<node> randomNodes(const Graph &G, count n);
  * @param u Node.
  * @return A random neighbor of @a u.
  */
-node randomNeighbor(const Graph &G, node u);
+template <class GraphT>
+typename GraphT::NodeT randomNeighbor(const GraphT &G, typename GraphT::NodeT u) {
+    if (!G.degree(u))
+        return NullNodeId<typename GraphT::NodeT>;
+
+    return G.getIthNeighbor(u, Aux::Random::integer(G.degree(u) - 1));
+}
 
 /**
  * Returns a random edge. By default a random node u is chosen and then
@@ -85,7 +130,9 @@ node randomNeighbor(const Graph &G, node u);
  * random.
  * @return std::pair<node, node> A random edge.
  */
-std::pair<node, node> randomEdge(const Graph &G, bool uniformDistribution = false);
+template <class GraphT>
+std::pair<typename GraphT::NodeT, typename GraphT::NodeT>
+randomEdge(const GraphT &G, bool uniformDistribution = false);
 
 /**
  * Returns a vector with @a nr random edges. The edges are chosen uniformly
@@ -95,7 +142,9 @@ std::pair<node, node> randomEdge(const Graph &G, bool uniformDistribution = fals
  * @param nr The number of random edges to be returned.
  * @return std::vector<std::pair<node, node>> Vector with random edges.
  */
-std::vector<std::pair<node, node>> randomEdges(const Graph &G, count nr);
+template <class GraphT>
+std::vector<std::pair<typename GraphT::NodeT, typename GraphT::NodeT>> randomEdges(const GraphT &G,
+                                                                                   count nr);
 
 /**
  * Efficiently removes all the edges adjacent to a set of nodes that is
@@ -107,19 +156,23 @@ std::vector<std::pair<node, node>> randomEdges(const Graph &G, count nr);
  * @param last End of the range that contains the nodes in the set.
  * is isolated from the rest of the graph.
  */
-template <class InputIt>
-void removeEdgesFromIsolatedSet(Graph &G, InputIt first, InputIt last) {
+template <class InputIt, class GraphT>
+void removeEdgesFromIsolatedSet(GraphT &G, InputIt first, InputIt last) {
     count removedEdges = 0;
+    count removedSelfLoops = 0;
     while (first != last) {
         const auto u = *first++;
         removedEdges += G.degree(u);
+        removedSelfLoops += G.hasEdge(u, u);
         G.removePartialOutEdges(unsafe, u);
         if (G.isDirected()) {
             G.removePartialInEdges(unsafe, u);
         }
     }
 
-    G.setEdgeCount(unsafe, G.numberOfEdges() - (G.isDirected() ? removedEdges : removedEdges / 2));
+    const count removed = G.isDirected() ? removedEdges : (removedEdges + removedSelfLoops) / 2;
+    G.setEdgeCount(unsafe, G.numberOfEdges() - removed);
+    G.setNumberOfSelfLoops(unsafe, G.numberOfSelfLoops() - removedSelfLoops);
 }
 
 /**
@@ -129,7 +182,10 @@ void removeEdgesFromIsolatedSet(Graph &G, InputIt first, InputIt last) {
  * @return std::pair<count, count> with the number of nodes and the number
  * of edges of the input graph.
  */
-std::pair<node, node> size(const Graph &G) noexcept;
+template <class GraphT>
+std::pair<count, count> size(const GraphT &G) noexcept {
+    return {G.numberOfNodes(), G.numberOfEdges()};
+}
 
 /**
  * Return the density of the input graph.
@@ -138,7 +194,15 @@ std::pair<node, node> size(const Graph &G) noexcept;
  *
  * @return double The density of the input graph.
  */
-double density(const Graph &G) noexcept;
+template <class GraphT>
+double density(const GraphT &G) noexcept {
+    if (G.numberOfNodes() <= 1)
+        return 0;
+    const auto n = static_cast<double>(G.numberOfNodes());
+    const auto m =
+        static_cast<double>((G.numberOfEdges() - G.numberOfSelfLoops()) * (G.isDirected() ? 1 : 2));
+    return m / (n * (n - 1));
+}
 
 /**
  * Returns the volume of the input graph.
@@ -146,42 +210,69 @@ double density(const Graph &G) noexcept;
  * @param G The input graph.
  * @return Volume of the graph.
  */
-double volume(const Graph &G);
+template <class GraphT>
+auto volume(const GraphT &G) -> std::common_type_t<typename GraphT::EdgeWeightT, double> {
+    using WeightSumT = std::common_type_t<typename GraphT::EdgeWeightT, double>;
+    using EdgeWeightT = typename GraphT::EdgeWeightT;
+    using NodeT = typename GraphT::NodeT;
+
+    WeightSumT result = 0;
+    G.forEdges([&](NodeT, NodeT, EdgeWeightT weight, edgeid) {
+        result += static_cast<WeightSumT>(weight);
+    });
+    return G.isDirected() ? result : result * WeightSumT{2};
+}
 
 /**
- * Returns the volume (sum of the out-degree of all nodes) of a range
- * of nodes.
+ * Returns the volume (sum of the weighted out-degree of all nodes) of a range
+ * of nodes. Self-loops are counted twice in undirected graphs.
  *
  * @param G The input graph.
  * @param first,last The range of nodes to insert
  * @return Volume of the graph.
  */
-template <class InputIt>
-double volume(const Graph &G, InputIt first, InputIt last) {
-    double outVolume = 0.0;
+template <class InputIt, typename GraphT>
+auto volume(const GraphT &G, InputIt first, InputIt last)
+    -> std::common_type_t<typename GraphT::EdgeWeightT, double> {
+    using NodeT = typename GraphT::NodeT;
+    using EdgeWeightT = typename GraphT::EdgeWeightT;
+    using WeightSumT = std::common_type_t<EdgeWeightT, double>;
+    WeightSumT outVolume = 0;
 
-    // Compute volume of subgraph
-    for (; first != last; ++first)
-        outVolume += G.weightedDegree(*first, !G.isDirected());
+    for (; first != last; ++first) {
+        const NodeT u = *first;
+        G.forNeighborsOf(u, [&](NodeT, NodeT v, EdgeWeightT weight, edgeid) {
+            const WeightSumT value = static_cast<WeightSumT>(weight);
+            outVolume += !G.isDirected() && u == v ? WeightSumT{2} * value : value;
+        });
+    }
 
     return outVolume;
 }
 
 /**
- * Returns the inVolume (sum of the in-degree of all nodes) of a range
- * of nodes.
+ * Returns the inVolume (sum of the weighted in-degree of all nodes) of a range
+ * of nodes. Self-loops are counted twice in undirected graphs.
  *
  * @param G The input graph.
  * @param first,last The range of nodes to insert
  * @return inVolume of the subgraph.
  */
-template <class InputIt>
-double inVolume(const Graph &G, InputIt first, InputIt last) {
-    double inVolume = 0.0;
+template <class InputIt, typename GraphT>
+auto inVolume(const GraphT &G, InputIt first, InputIt last)
+    -> std::common_type_t<typename GraphT::EdgeWeightT, double> {
+    using NodeT = typename GraphT::NodeT;
+    using EdgeWeightT = typename GraphT::EdgeWeightT;
+    using WeightSumT = std::common_type_t<EdgeWeightT, double>;
+    WeightSumT inVolume = 0;
 
-    // Compute volume of subgraph
-    for (; first != last; ++first)
-        inVolume += G.weightedDegreeIn(*first, !G.isDirected());
+    for (; first != last; ++first) {
+        const NodeT u = *first;
+        G.forInNeighborsOf(u, [&](NodeT, NodeT v, EdgeWeightT weight, edgeid) {
+            const WeightSumT value = static_cast<WeightSumT>(weight);
+            inVolume += !G.isDirected() && u == v ? WeightSumT{2} * value : value;
+        });
+    }
 
     return inVolume;
 }
@@ -193,8 +284,16 @@ double inVolume(const Graph &G, InputIt first, InputIt last) {
  *
  * @return Graph with the same nodes as the input graph (and without any edge).
  */
-Graph copyNodes(const Graph &G);
-
+template <typename GraphT>
+GraphT copyNodes(const GraphT &G) {
+    GraphT C(G.upperNodeIdBound(), G.isWeighted(), G.isDirected());
+    for (typename GraphT::NodeT u = 0; u < G.upperNodeIdBound(); ++u) {
+        if (!G.hasNode(u)) {
+            C.removeNode(u);
+        }
+    }
+    return C;
+}
 /**
  * Returns an induced subgraph of the input graph (including potential edge weights/directions)
  *
@@ -205,7 +304,8 @@ Graph copyNodes(const Graph &G);
  *
  * @return Induced subgraph.
  */
-Graph subgraphFromNodes(const Graph &G, const std::unordered_set<node> &nodes);
+template <typename GraphT>
+GraphT subgraphFromNodes(const GraphT &G, const std::unordered_set<typename GraphT::NodeT> &nodes);
 
 /**
  * Returns an induced subgraph of the input graph (including potential edge weights/directions)
@@ -220,38 +320,41 @@ Graph subgraphFromNodes(const Graph &G, const std::unordered_set<node> &nodes);
  *
  * @return Induced subgraph.
  */
-template <class InputIt>
-Graph subgraphFromNodes(const Graph &G, InputIt first, InputIt last, bool compact = false) {
+template <class InputIt, typename GraphT>
+GraphT subgraphFromNodes(const GraphT &G, InputIt first, InputIt last, bool compact = false) {
+    using NodeT = typename GraphT::NodeT;
+    using EdgeWeightT = typename GraphT::EdgeWeightT;
+
     count subgraphIdBound = 0;
-    std::unordered_map<node, node> reverseMapping;
+    std::unordered_map<NodeT, NodeT> reverseMapping;
 
     if (compact) {
         for (InputIt it = first; it != last; ++it) {
-            reverseMapping[*it] = subgraphIdBound;
+            reverseMapping[*it] = static_cast<NodeT>(subgraphIdBound);
             ++subgraphIdBound;
         }
     } else {
         subgraphIdBound = G.upperNodeIdBound();
     }
 
-    Graph S(subgraphIdBound, G.isWeighted(), G.isDirected());
+    GraphT S(subgraphIdBound, G.isWeighted(), G.isDirected());
 
     if (compact) {
-        for (auto nodeIt : reverseMapping) {
-            node u = nodeIt.first;
-            node localU = nodeIt.second;
-            G.forNeighborsOf(u, [&](node v, edgeweight weight) {
+        for (const auto &mapping : reverseMapping) {
+            const NodeT u = mapping.first;
+            const NodeT localU = mapping.second;
+            G.forNeighborsOf(u, [&](NodeT, NodeT v, EdgeWeightT weight, edgeid) {
                 if (!G.isDirected() && u > v)
                     return;
 
-                auto vMapping = reverseMapping.find(v);
+                const auto vMapping = reverseMapping.find(v);
                 if (vMapping != reverseMapping.end())
                     S.addEdge(localU, vMapping->second, weight);
             });
         }
     } else {
         // First, delete all nodes
-        for (node u = 0; u < G.upperNodeIdBound(); ++u) {
+        for (NodeT u = 0; u < G.upperNodeIdBound(); ++u) {
             S.removeNode(u);
         }
 
@@ -260,15 +363,19 @@ Graph subgraphFromNodes(const Graph &G, InputIt first, InputIt last, bool compac
             S.restoreNode(*it);
         }
 
-        G.forEdges([&](node u, node v, edgeweight w) {
-            // only include edges if at least one endpoint is in nodes
+        G.forEdges([&](NodeT u, NodeT v, EdgeWeightT weight, edgeid) {
             if (S.hasNode(u) && S.hasNode(v)) {
-                S.addEdge(u, v, w);
+                S.addEdge(u, v, weight);
             }
         });
     }
 
     return S;
+}
+
+template <typename GraphT>
+GraphT subgraphFromNodes(const GraphT &G, const std::unordered_set<typename GraphT::NodeT> &nodes) {
+    return subgraphFromNodes(G, nodes.begin(), nodes.end(), false);
 }
 
 /**
@@ -289,9 +396,11 @@ Graph subgraphFromNodes(const Graph &G, InputIt first, InputIt last, bool compac
  *
  * @return Induced subgraph.
  */
-Graph subgraphAndNeighborsFromNodes(const Graph &G, const std::unordered_set<node> &nodes,
-                                    bool includeOutNeighbors = false,
-                                    bool includeInNeighbors = false);
+template <class GraphT>
+GraphT subgraphAndNeighborsFromNodes(const GraphT &G,
+                                     const std::unordered_set<typename GraphT::NodeT> &nodes,
+                                     bool includeOutNeighbors = false,
+                                     bool includeInNeighbors = false);
 
 /**
  * Returns an undirected copy of the input graph.
@@ -300,7 +409,14 @@ Graph subgraphAndNeighborsFromNodes(const Graph &G, const std::unordered_set<nod
  *
  * @return Undirected copy of the input graph.
  */
-Graph toUndirected(const Graph &G);
+template <class GraphT>
+GraphT toUndirected(const GraphT &G) {
+    if (!G.isDirected()) {
+        WARN("The graph is already undirected");
+    }
+
+    return GraphT(G, G.isWeighted(), false);
+}
 
 /**
  * Return an unweighted copy of the input graph.
@@ -309,7 +425,14 @@ Graph toUndirected(const Graph &G);
  *
  * @return Unweighted copy of the input graph.
  */
-Graph toUnweighted(const Graph &G);
+template <class GraphT>
+GraphT toUnweighted(const GraphT &G) {
+    if (!G.isWeighted()) {
+        WARN("The graph is already unweighted");
+    }
+
+    return GraphT(G, false, G.isDirected(), G.hasEdgeIds());
+}
 
 /**
  * Return a weighted copy of the input graph.
@@ -318,7 +441,14 @@ Graph toUnweighted(const Graph &G);
  *
  * @return Weighted copy of the input graph.
  */
-Graph toWeighted(const Graph &G);
+template <class GraphT>
+GraphT toWeighted(const GraphT &G) {
+    if (G.isWeighted()) {
+        WARN("The graph is already weighted");
+    }
+
+    return GraphT(G, true, G.isDirected(), G.hasEdgeIds());
+}
 
 /**
  * Returns the transpose of the input graph. The graph must be directed.
@@ -327,7 +457,8 @@ Graph toWeighted(const Graph &G);
  *
  * @return Transpose of the input graph.
  */
-Graph transpose(const Graph &G);
+template <class GraphT>
+GraphT transpose(const GraphT &G);
 
 /**
  * Appends graph @a G1 to graph @a G as a new subgraph. Performs node id remapping.
@@ -335,7 +466,8 @@ Graph transpose(const Graph &G);
  * @param G Graph where @G1 will be appended to.
  * @param G1 Graph that will be appended to @a G.
  */
-void append(Graph &G, const Graph &G1);
+template <class GraphT>
+void append(GraphT &G, const GraphT &G1);
 
 /**
  * Modifies graph @a G to be the union of it and graph @a G1.
@@ -344,7 +476,8 @@ void append(Graph &G, const Graph &G1);
  * @param G Result of the merge.
  * @param G1 Graph that will be merged with @a G.
  */
-void merge(Graph &G, const Graph &G1);
+template <class GraphT>
+void merge(GraphT &G, const GraphT &G1);
 
 /**
  * Computes a graph with the same structure but with continuous node ids.
@@ -352,153 +485,10 @@ void merge(Graph &G, const Graph &G1);
  * @param  nodeIdMap The map providing the information about the node ids.
  * @return           Returns a compacted Graph.
  */
-Graph getCompactedGraph(const Graph &graph, const std::unordered_map<node, node> &nodeIdMap);
-
-/**
- * Computes a map of node ids.
- * @param	graph	The graph of which the node id map is wanted.
- * @return			Returns the node id map.
- */
-std::unordered_map<node, node> getContinuousNodeIds(const Graph &graph);
-
-/**
- * Computes a map of random node ids
- * @param	graph	The graph of which the node id map is wanted.
- * @return		Returns the node id map.
- */
-std::unordered_map<node, node> getRandomContinuousNodeIds(const Graph &graph);
-
-/**
- * Inverts a given mapping of node ids from a graph with deleted nodes to continuous node ids.
- * @param 	nodeIdMap	The mapping from node ids with gaps to continuous node ids (i.e. from
- * @getContinuousNodeIds)
- * @param 	G 			The compacted graph (currently only needed for the upper node id bound)
- * @return 				A vector of nodes id where the index is the node id of the compacted graph
- * and the value is the node id of the noncontinuous graph.
- */
-std::vector<node> invertContinuousNodeIds(const std::unordered_map<node, node> &nodeIdMap,
-                                          const Graph &G);
-
-/**
- * Constructs a new graph that has the same node ids as before it was compacted.
- * @param  invertedIdMap The node id mapping from continuous node ids to noncontinuous node ids.
- * @param  G             The compacted graph.
- * @return               The original graph.
- */
-Graph restoreGraph(std::span<const node> invertedIdMap, const Graph &G);
-
-/**
- * Augments the input graph in-place as required by ForestCentrality. With respect to the input
- * graph G, the augmented graph has a new root node connected to all the other nodes in the graph.
- */
-node augmentGraph(Graph &G);
-
-/**
- * Constructs an augmented graph as required by ForestCentrality. With respect to the input graph G,
- * the augmented graph has a new root node connected to all the other nodes in the graph.
- */
-std::pair<Graph, node> createAugmentedGraph(const Graph &G);
-
-/**
- * Sorts the adjacency arrays by increasing or decreasing edge weight. Edge ids are used
- * to break ties.
- *
- * @param G The input graph.
- * @param decreasing If true the adjacency arrays are sorted by non-increasing edge weights, if
- * false, the adjacency arrays are sorted by non-decreasing edge weights. Ties are broken by
- * using node ids.
- */
-void sortEdgesByWeight(Graph &G, bool decreasing = false);
-
-/**
- * Given a directed graph G, the topology sort algorithm creates one valid topology order of nodes.
- * Undirected graphs are not accepted as input, since a topology sort is a linear ordering of
- * vertices such that for every edge u -> v, node u comes before v in the ordering.
- * Node ids must either be continuous or you must provide a continuous node id mapping.
- *
- * This is a helper function. Instead of calling it via GraphTools, it is also possible to create a
- * TopologicalSort-object from the base-class.
- * @param   G               Directed input graph
- * @return                  A vector of node-ids sorted according to their topology.
- */
-std::vector<node> topologicalSort(const Graph &G);
-
-/**
- * Given a directed graph G, the topology sort algorithm creates one valid topology order of nodes.
- * Undirected graphs are not accepted as input, since a topology sort is a linear ordering of
- * vertices such that for every edge u -> v, node u comes before v in the ordering.
- * Node ids must either be continuous or you must provide a continuous node id mapping.
- *
- * This is a helper function. Instead of calling it via GraphTools, it is also possible to create a
- * TopologicalSort-object from the base-class.
- * @param   G               Directed input graph
- * @param   nodeIdMapping   Optional continuous node id mapping
- * @param   checkMapping    Check whether the given node id map is continuous.
- * @return                  A vector of node-ids sorted according to their topology.
- */
-std::vector<node> topologicalSort(const Graph &G,
-                                  const std::unordered_map<node, node> &nodeIdMapping,
-                                  bool checkMapping = false);
-
-/**
- * Randomizes the weights of the given graph. The weights are uniformly distributed in
- * the range [0, 1] by default, unless a different distribution is provided. However it
- * is only strictly in-place for already weighted graphs. For unweighted graphs a copy is
- * created before randomizing weights.
- *
- * @param   G           Directed input graph
- * @param   distr       Random distribution
- */
-template <class Distribution = std::uniform_real_distribution<edgeweight>>
-void randomizeWeights(Graph &G, Distribution distr = std::uniform_real_distribution<edgeweight>{
-                                    0, std::nexttoward(1.0, 2.0)}) {
-    if (!G.isWeighted())
-        G = toWeighted(G);
-#pragma omp parallel
-    {
-        std::mt19937 gen;
-        // each thread is given is own seed
-        const auto baseSeed =
-            (GlobalState::getGlobalSeed() != 0 && !GlobalState::getSeedUseThreadId())
-                ? Aux::Random::integer()
-                : Aux::Random::getSeed();
-
-// static combined with giving each thread its own seed ensures that this process is determinisc
-#pragma omp for schedule(static)
-        for (omp_index u = 0; u < G.upperNodeIdBound(); ++u) {
-            // we use the hash of the origin node so that the weights are independent
-            // of  processing order
-            gen.seed(std::hash<node>()(u) + 0x9e3779b9 + (baseSeed << 6) + (baseSeed >> 2));
-            index j = 0;
-            G.forEdgesOf(u, [&](node v) {
-                if (u > v && !G.isDirected()) { // avoid visiting edges twice in undirected graphs
-                    ++j;
-                    return;
-                }
-                edgeweight ew = distr(gen);
-                G.setWeightAtIthNeighbor(Unsafe{}, u, j, ew);
-                ++j;
-                index k = 0;
-                // we need to set the other direction of the edge to the same weight
-                if (G.isDirected()) {
-                    G.forInEdgesOf(v, [&](node w) {
-                        if (w == u) {
-                            G.setWeightAtIthInNeighbor(Unsafe{}, v, k, ew);
-                        }
-                        ++k;
-                    });
-                } else if (u != v) {
-                    G.forEdgesOf(v, [&](node w) {
-                        if (w == u) {
-                            G.setWeightAtIthNeighbor(Unsafe{}, v, k, ew);
-                        }
-                        ++k;
-                    });
-                }
-            });
-        }
-    }
-}
+template <typename GraphT>
+GraphT getCompactedGraph(
+    const GraphT &graph,
+    const std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT> &nodeIdMap);
 
 /**
  * Rename nodes in a graph using a callback which translates each old id to a new one.
@@ -515,30 +505,32 @@ void randomizeWeights(Graph &G, Distribution distr = std::uniform_real_distribut
  *
  * @node preallocate is currently not implemented
  */
-template <typename UnaryIdMapper, typename SkipEdgePredicate>
-Graph getRemappedGraph(const Graph &graph, count numNodes, UnaryIdMapper &&oldIdToNew,
-                       SkipEdgePredicate &&skipNode, bool preallocate = true) {
+template <typename UnaryIdMapper, typename SkipEdgePredicate, typename GraphT>
+GraphT getRemappedGraph(const GraphT &graph, count numNodes, UnaryIdMapper &&oldIdToNew,
+                        SkipEdgePredicate &&skipNode, bool preallocate = true) {
+    using NodeT = typename GraphT::NodeT;
+    using EdgeWeightT = typename GraphT::EdgeWeightT;
     tlx::unused(preallocate); // TODO: Add perallocate as soon as Graph supports it
 
 #ifndef NDEBUG
-    graph.forNodes([&](node u) { assert(skipNode(u) || oldIdToNew(u) < numNodes); });
+    graph.forNodes([&](NodeT u) { assert(skipNode(u) || oldIdToNew(u) < numNodes); });
 #endif // NDEBUG
 
     const auto directed = graph.isDirected();
-    Graph Gnew(numNodes, graph.isWeighted(), directed);
+    GraphT Gnew(numNodes, graph.isWeighted(), directed);
 
-    graph.forNodes([&](const node u) { // TODO: Make parallel when graph support addHalfEdge
+    graph.forNodes([&](const NodeT u) { // TODO: Make parallel when graph support addHalfEdge
         if (skipNode(u))
             return;
 
-        const node mapped_u = oldIdToNew(u);
-        graph.forNeighborsOf(u, [&](node, node v, edgeweight ew) {
+        const NodeT mapped_u = oldIdToNew(u);
+        graph.forNeighborsOf(u, [&](NodeT, NodeT v, EdgeWeightT ew, edgeid) {
             if (!directed && v < u)
                 return;
             if (skipNode(v))
                 return;
 
-            const node mapped_v = oldIdToNew(v);
+            const NodeT mapped_v = oldIdToNew(v);
             Gnew.addEdge(mapped_u, mapped_v, ew);
         });
     });
@@ -546,12 +538,144 @@ Graph getRemappedGraph(const Graph &graph, count numNodes, UnaryIdMapper &&oldId
     return Gnew;
 }
 
-template <typename UnaryIdMapper>
-Graph getRemappedGraph(const Graph &graph, count numNodes, UnaryIdMapper &&oldIdToNew,
-                       bool preallocate = true) {
+template <typename GraphT, typename UnaryIdMapper>
+GraphT getRemappedGraph(const GraphT &graph, count numNodes, UnaryIdMapper &&oldIdToNew,
+                        bool preallocate = true) {
+    using NodeT = typename GraphT::NodeT;
     return getRemappedGraph(
-        graph, numNodes, std::forward<UnaryIdMapper>(oldIdToNew), [](node) { return false; },
+        graph, numNodes, std::forward<UnaryIdMapper>(oldIdToNew), [](NodeT) { return false; },
         preallocate);
+}
+
+/**
+ * Computes a map of node ids.
+ * @param	graph	The graph of which the node id map is wanted.
+ * @return			Returns the node id map.
+ */
+template <typename GraphT>
+std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT>
+getContinuousNodeIds(const GraphT &graph);
+
+/**
+ * Computes a map of random node ids
+ * @param	graph	The graph of which the node id map is wanted.
+ * @return		Returns the node id map.
+ */
+template <typename GraphT>
+std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT>
+getRandomContinuousNodeIds(const GraphT &graph);
+
+/**
+ * Inverts a given mapping of node ids from a graph with deleted nodes to continuous node ids.
+ * @param 	nodeIdMap	The mapping from node ids with gaps to continuous node ids (i.e. from
+ * @getContinuousNodeIds)
+ * @param 	G 			The compacted graph (currently only needed for the upper node id bound)
+ * @return 				A vector of nodes id where the index is the node id of the compacted graph
+ * and the value is the node id of the noncontinuous graph.
+ */
+template <typename GraphT>
+std::vector<typename GraphT::NodeT> invertContinuousNodeIds(
+    const std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT> &nodeIdMap,
+    const GraphT &G);
+
+/**
+ * Constructs a new graph that has the same node ids as before it was compacted.
+ * @param  invertedIdMap The node id mapping from continuous node ids to noncontinuous node ids.
+ * @param  G             The compacted graph.
+ * @return               The original graph.
+ */
+template <typename GraphT>
+GraphT restoreGraph(std::span<const typename GraphT::NodeT> invertedIdMap, const GraphT &G);
+
+/**
+ * Augments the input graph in-place as required by ForestCentrality. With respect to the input
+ * graph G, the augmented graph has a new root node connected to all the other nodes in the graph.
+ */
+template <typename GraphT>
+typename GraphT::NodeT augmentGraph(GraphT &G);
+
+/**
+ * Constructs an augmented graph as required by ForestCentrality. With respect to the input graph G,
+ * the augmented graph has a new root node connected to all the other nodes in the graph.
+ */
+template <typename GraphT>
+std::pair<GraphT, typename GraphT::NodeT> createAugmentedGraph(const GraphT &G);
+
+/**
+ * Sorts the adjacency arrays by increasing or decreasing edge weight. Edge ids are used
+ * to break ties.
+ *
+ * @param G The input graph.
+ * @param decreasing If true the adjacency arrays are sorted by non-increasing edge weights, if
+ * false, the adjacency arrays are sorted by non-decreasing edge weights. Ties are broken by
+ * using node ids.
+ */
+template <typename GraphT>
+void sortEdgesByWeight(GraphT &G, bool decreasing = false);
+
+/**
+ * Given a directed graph G, the topology sort algorithm creates one valid topology order of nodes.
+ * Undirected graphs are not accepted as input, since a topology sort is a linear ordering of
+ * vertices such that for every edge u -> v, node u comes before v in the ordering.
+ * Node ids must either be continuous or you must provide a continuous node id mapping.
+ *
+ * This is a helper function. Instead of calling it via GraphTools, it is also possible to create a
+ * TopologicalSort-object from the base-class.
+ * @param   G               Directed input graph
+ * @return                  A vector of node-ids sorted according to their topology.
+ */
+template <typename GraphT>
+std::vector<typename GraphT::NodeT> topologicalSort(const GraphT &G);
+
+/**
+ * Given a directed graph G, the topology sort algorithm creates one valid topology order of nodes.
+ * Undirected graphs are not accepted as input, since a topology sort is a linear ordering of
+ * vertices such that for every edge u -> v, node u comes before v in the ordering.
+ * Node ids must either be continuous or you must provide a continuous node id mapping.
+ *
+ * This is a helper function. Instead of calling it via GraphTools, it is also possible to create a
+ * TopologicalSort-object from the base-class.
+ * @param   G               Directed input graph
+ * @param   nodeIdMapping   Optional continuous node id mapping
+ * @param   checkMapping    Check whether the given node id map is continuous.
+ * @return                  A vector of node-ids sorted according to their topology.
+ */
+template <typename GraphT>
+std::vector<typename GraphT::NodeT>
+topologicalSort(const GraphT &G,
+                const typename GenericTopologicalSort<GraphT>::NodeIdMapping &nodeIdMapping,
+                bool checkMapping = false);
+
+[[deprecated("Use topologicalSort<Graph>(...) instead.")]]
+inline std::vector<node> topologicalSort(const Graph &G,
+                                         const std::unordered_map<node, node> &nodeIdMapping,
+                                         bool checkMapping = false) {
+    return topologicalSort<Graph>(G, nodeIdMapping, checkMapping);
+}
+
+/**
+ * Randomizes the weights of the given graph. The weights are uniformly distributed in
+ * the range [0, 1] by default, unless a different distribution is provided. Integral
+ * weights use a uniform integer distribution over {0, 1}. However it
+ * is only strictly in-place for already weighted graphs. For unweighted graphs a copy is
+ * created before randomizing weights.
+ *
+ * @param   G           Directed input graph
+ * @param   distr       Random distribution
+ */
+template <class Distribution, class GraphT>
+void randomizeWeights(GraphT &G, Distribution distr);
+
+template <class GraphT>
+void randomizeWeights(GraphT &G) {
+    using EdgeWeightT = typename GraphT::EdgeWeightT;
+    if constexpr (std::is_integral_v<EdgeWeightT>) {
+        randomizeWeights(G, std::uniform_int_distribution<int>{0, 1});
+    } else {
+        using RealT = std::common_type_t<EdgeWeightT, double>;
+        randomizeWeights(
+            G, std::uniform_real_distribution<RealT>{RealT{0}, std::nextafter(RealT{1}, RealT{2})});
+    }
 }
 
 /**
@@ -572,10 +696,13 @@ Graph getRemappedGraph(const Graph &graph, count numNodes, UnaryIdMapper &&oldId
  *         typically defined for undirected graphs.
  * @returns true if the graph is bipartite, else false
  */
-bool isBipartite(const Graph &graph);
+template <typename GraphT>
+bool isBipartite(const GraphT &graph);
 
 } // namespace GraphTools
 
 } // namespace NetworKit
+
+#include "GraphToolsImpl.hpp"
 
 #endif // NETWORKIT_GRAPH_GRAPH_TOOLS_HPP_
