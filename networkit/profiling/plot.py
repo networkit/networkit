@@ -60,6 +60,7 @@ class Theme:
 			raise ValueError("not implemented, yet")
 
 		if style == "light":
+			self.__rcParams = {}
 			self.__defaultColor = (0, 0, 0)
 			self.__defaultWidth = 1
 			self.__backgroundColor = (1, 1, 1)
@@ -83,7 +84,7 @@ class Theme:
 		return (self.__style, self.__color)
 
 		
-	def getRcParams():
+	def getRcParams(self):
 		""" return  matlibplot system parameters used in the theme """
 		return self.__rcParams
 

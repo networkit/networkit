@@ -3,9 +3,19 @@ import multiprocessing
 import unittest
 
 import networkit as nk
+from networkit.profiling import plot
 from networkit.profiling.job import Job
 from networkit.profiling.multiprocessing_helper import ThreadPool
 from networkit.profiling.profiling import Config, Profile
+
+
+class TestTheme(unittest.TestCase):
+	@unittest.skipUnless(plot.have_mpl, "matplotlib is required")
+	def testRcParamsForLightTheme(self):
+		theme = plot.Theme()
+		self.assertEqual(theme.getRcParams(), {})
+		theme.set("light", (1, 0, 0))
+		self.assertEqual(theme.getRcParams(), {})
 
 
 class TestThreadPoolWorkers(unittest.TestCase):
