@@ -5,6 +5,12 @@ from networkit import vizbridges
 import unittest
 from collections import defaultdict
 
+try:
+    import iplotx
+except ImportError:
+    iplotx = None
+
+
 
 class TestVizbridges(unittest.TestCase):
     def getSmallGraph(self, weighted=False, directed=False):
@@ -221,6 +227,7 @@ class TestVizbridges(unittest.TestCase):
             edgeId = graph.edgeId(edge.data["source"], edge.data["target"])
             self.assertEqual(tuple(edge.data["color"]), expected[edgeId])
 
+    @unittest.skipIf(iplotx is None, "iplotx not installed")
     def testIplotXFromGraphDefaultLayout(self):
         for directed, weighted in zip([True, False], [True, False]):
             with self.subTest(directed=directed, weighted=weighted):
