@@ -691,7 +691,7 @@ class NetworkitIplotxNetworkDataProvider(IplotxNetworkDataProvider):
 
         # Deal with deleted nodes
         if len(layout) != nvertices:
-            layout = {i: layout[i] for i in range(nvertices) if network.hasNode(i)}
+            layout = {i: layout[i] for i in range(network.upperNodeIdBound()) if network.hasNode(i)}
 
         return layout
 
