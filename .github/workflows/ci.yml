@@ -474,7 +474,7 @@ jobs:
           pip install -e .
           python -c 'import networkit'
           pip install -r requirements.txt
-          pip install ipycytoscape seaborn plotly anywidget
+          pip install ipycytoscape seaborn plotly anywidget iplotx>=1.9.0
           python -m unittest discover -v networkit/test/
           pip install ipycytoscape plotly seaborn
           python notebooks/test_notebooks.py "notebooks"
