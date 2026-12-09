@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+from contextlib import redirect_stdout
+from io import StringIO
 import unittest
 import os
 import networkit as nk 
@@ -89,6 +91,27 @@ class TestCommunity(unittest.TestCase):
 	def testEvaluateCommunityDetection(self):
 		PLMLL = nk.community.PLM(self.LL)
 		nk.community.evalCommunityDetection(PLMLL, self.LL)
+
+	def testInspectCommunitiesWithoutEdges(self):
+		for n in (0, 2):
+			with self.subTest(n=n):
+				G = nk.Graph(n)
+				P = nk.Partition(n)
+				P.allToSingletons()
+				with redirect_stdout(StringIO()) as output:
+					nk.community.inspectCommunities(P, G)
+				rows = dict(line.rsplit(None, 1) for line in output.getvalue().splitlines()[1:-1])
+				size = 1 if n else 0
+				self.assertEqual(int(rows["# communities"]), n)
+				for label in ("min community size", "max community size", "avg. community size"):
+					self.assertEqual(float(rows[label]), size)
+				if n:
+					self.assertEqual(float(rows["imbalance"]), 1)
+				else:
+					self.assertEqual(rows["imbalance"], "n/a")
+				self.assertEqual(float(rows["edge cut"]), 0)
+				self.assertEqual(rows["edge cut (portion)"], "n/a")
+				self.assertEqual(rows["modularity"], "n/a")
 
 	def testKCoreCommunityDetection(self):
 		with self.assertRaises(RuntimeError) as cm:
