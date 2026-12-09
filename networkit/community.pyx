@@ -1688,17 +1688,18 @@ def inspectCommunities(zeta, G):
 	if not have_tabulate:
 		raise MissingDependencyError("tabulate")
 	communitySizes = zeta.subsetSizes()
-	mod = Modularity().getQuality(zeta, G)
+	nEdges = G.numberOfEdges()
+	mod = Modularity().getQuality(zeta, G) if nEdges else "n/a"
 	eCut = EdgeCut().getQuality(zeta, G)
-	imbalance = GraphClusteringTools.getImbalance(zeta, G)
+	imbalance = GraphClusteringTools.getImbalance(zeta, G) if communitySizes else "n/a"
 	commProps = [
 		["# communities", zeta.numberOfSubsets()],
-		["min community size", min(communitySizes)],
-		["max community size", max(communitySizes)],
-		["avg. community size", sum(communitySizes) / len(communitySizes)],
+		["min community size", min(communitySizes) if communitySizes else 0],
+		["max community size", max(communitySizes) if communitySizes else 0],
+		["avg. community size", sum(communitySizes) / len(communitySizes) if communitySizes else 0],
 		["imbalance", imbalance],
 		["edge cut", eCut],
-		["edge cut (portion)", eCut / G.numberOfEdges() ],
+		["edge cut (portion)", eCut / nEdges if nEdges else "n/a"],
 		["modularity", mod],
 	]
 	print(tabulate.tabulate(commProps))
