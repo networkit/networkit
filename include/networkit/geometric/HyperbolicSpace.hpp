@@ -11,6 +11,8 @@
 #include <cmath>
 #include <map>
 #include <numbers>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 #include <networkit/auxiliary/Random.hpp>
@@ -190,18 +192,28 @@ public:
         double currentR = 2 * std::log(n / v);
         double lowerBound = currentR / 2;
         double upperBound = currentR * 2;
-        assert(getExpectedDegree(n, alpha, lowerBound) > k);
-        assert(getExpectedDegree(n, alpha, upperBound) < k);
-        do {
+        // Bisection of a finite interval of doubles stops shrinking after fewer than 100 steps;
+        // the cap is only a defensive upper bound.
+        constexpr unsigned maxIterations = 200;
+        for (unsigned iteration = 0; iteration < maxIterations; ++iteration) {
             currentR = (lowerBound + upperBound) / 2;
             double currentK = getExpectedDegree(n, alpha, currentR);
+            if (!(abs(currentK - k) > epsilon)) { // same stop condition as before, NaN included
+                return currentR;
+            }
+            if (currentR == lowerBound || currentR == upperBound) {
+                break; // the interval cannot shrink any further
+            }
             if (currentK < k) {
                 upperBound = currentR;
             } else {
                 lowerBound = currentR;
             }
-        } while (abs(getExpectedDegree(n, alpha, currentR) - k) > epsilon);
-        return currentR;
+        }
+        throw std::runtime_error(
+            "HyperbolicSpace: the radius search did not reach the target average degree "
+            + std::to_string(k) + " for n = " + std::to_string(n)
+            + " and alpha = " + std::to_string(alpha) + ".");
     }
 
     static double getTargetRadius(double n, double m, double alpha = 1, double T = 0,
