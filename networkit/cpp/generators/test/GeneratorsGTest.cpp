@@ -724,6 +724,57 @@ TEST_F(GeneratorsGTest, testRmatGenerator) {
     EXPECT_TRUE(G.checkConsistency());
 }
 
+TEST_F(GeneratorsGTest, testRmatGeneratorRejectsTooManyEdges) {
+    RmatGenerator rmat(3, 4, 0.25, 0.25, 0.25, 0.25);
+
+    try {
+        rmat.generate();
+        FAIL() << "Expected an impossible edgeFactor to be rejected";
+    } catch (const std::runtime_error &error) {
+        EXPECT_NE(std::string(error.what()).find("at most 3"), std::string::npos);
+    }
+}
+
+TEST_F(GeneratorsGTest, testRmatGeneratorAcceptsMaximumEdgeFactor) {
+    RmatGenerator rmat(4, 7, 0.25, 0.25, 0.25, 0.25);
+
+    Graph G = rmat.generate();
+
+    EXPECT_EQ(G.numberOfEdges(), 112);
+}
+
+TEST_F(GeneratorsGTest, testRmatGeneratorKeepsSelfLoops) {
+    RmatGenerator rmat(3, 4, 0.25, 0.25, 0.25, 0.25, false, 0, false);
+
+    Graph G = rmat.generate();
+
+    EXPECT_EQ(G.numberOfEdges(), 32);
+}
+
+TEST_F(GeneratorsGTest, testRmatGeneratorReduceNodesRejectsTooManyEdges) {
+    RmatGenerator rmat(3, 3, 0.25, 0.25, 0.25, 0.25, false, 2);
+
+    EXPECT_THROW(rmat.generate(), std::runtime_error);
+}
+
+TEST_F(GeneratorsGTest, testRmatGeneratorReduceNodesAcceptsMaximumEdgeFactor) {
+    RmatGenerator rmat(3, 2, 0.25, 0.25, 0.25, 0.25, false, 2);
+
+    Graph G = rmat.generate();
+
+    EXPECT_EQ(G.numberOfNodes(), 6);
+    EXPECT_EQ(G.numberOfEdges(), 12);
+}
+
+TEST_F(GeneratorsGTest, testWeightedRmatGeneratorAllowsHighEdgeFactor) {
+    RmatGenerator rmat(3, 5, 0.25, 0.25, 0.25, 0.25, true);
+
+    Graph G = rmat.generate();
+
+    EXPECT_TRUE(G.isWeighted());
+    EXPECT_EQ(G.numberOfNodes(), 8);
+}
+
 TEST_F(GeneratorsGTest, testRmatGeneratorDistribution) {
     constexpr count scale = 2;
     constexpr count n = (1 << scale);

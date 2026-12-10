@@ -42,7 +42,9 @@ class RmatGenerator final : public StaticGraphGenerator {
 public:
     /**
      * @param[in] scale Number of nodes = 2^scale
-     * @param[in] edgeFactor Number of edges = number of nodes * edgeFactor
+     * @param[in] edgeFactor Number of edges = number of nodes * edgeFactor. Unweighted
+     * generation throws std::runtime_error if edgeFactor exceeds (n' - 1) / 2, or
+     * (n' + 1) / 2 when self-loops are kept, where n' = 2^scale - reduceNodes.
      * @param[in] a Probability for quadrant upper left
      * @param[in] b Probability for quadrant upper right
      * @param[in] c Probability for quadrant lower left
