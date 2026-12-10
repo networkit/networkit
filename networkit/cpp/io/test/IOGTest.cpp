@@ -991,6 +991,28 @@ TEST_F(IOGTest, testNetworkitBinaryKonectInMemory) {
     });
 }
 
+TEST_F(IOGTest, testNetworkitBinaryLegacyFiles) {
+    const Graph expected = KONECTGraphReader{}.read("input/foodweb-baydry.konect");
+
+    for (const std::string_view path :
+         {"input/foodweb-baydry.nkbg002", "input/foodweb-baydry.nkbg003"}) {
+        SCOPED_TRACE(path);
+        const Graph graph = NetworkitBinaryReader{}.read(path);
+
+        EXPECT_EQ(graph.numberOfNodes(), expected.numberOfNodes());
+        EXPECT_EQ(graph.numberOfEdges(), expected.numberOfEdges());
+        EXPECT_EQ(graph.upperNodeIdBound(), expected.upperNodeIdBound());
+        EXPECT_EQ(graph.isDirected(), expected.isDirected());
+        EXPECT_EQ(graph.isWeighted(), expected.isWeighted());
+        expected.forEdges([&](node u, node v, edgeweight weight) {
+            ASSERT_TRUE(graph.hasEdge(u, v));
+            EXPECT_DOUBLE_EQ(graph.weight(u, v), weight);
+        });
+    }
+
+    EXPECT_NO_THROW(NetworkitBinaryReader{}.read("input/foodweb-baydry.nkbg004"));
+}
+
 TEST_F(IOGTest, testNetworkitBinaryKonectIndexed) {
     KONECTGraphReader reader2;
     Graph G = reader2.read("input/foodweb-baydry.konect");

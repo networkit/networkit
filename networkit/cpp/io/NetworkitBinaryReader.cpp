@@ -251,7 +251,8 @@ Graph NetworkitBinaryReader::readData(const T &source) {
     for (uint64_t i = 0; i < nodes; ++i) {
         uint8_t flag;
         memcpy(&flag, startIt + header.offsetBaseData + i, sizeof(flag));
-        if (flag & nkbg::DELETED_BIT)
+        const bool deleted = version < 4 ? !(flag & nkbg::DELETED_BIT) : flag & nkbg::DELETED_BIT;
+        if (deleted)
             G.removeNode(i);
     }
 
