@@ -176,13 +176,13 @@ Graph RmatGenerator::generate() {
     count numNodes = n - reduceNodes;
     count neighborLimit = discardSelfLoops ? numNodes - 1 : numNodes + 1;
     if (!weighted && edgeFactor > neighborLimit / 2) {
-        throw std::runtime_error(
-            "RmatGenerator: edgeFactor " + std::to_string(edgeFactor) + " is too large for "
-            + std::to_string(numNodes) + " nodes; at most "
-            + std::to_string(neighborLimit / 2) + " is possible for an unweighted graph"
-            + (discardSelfLoops ? " without self-loops" : " with self-loops")
-            + ". Use a smaller edgeFactor or a larger scale"
-            + (reduceNodes > 0 ? ", or fewer reduceNodes" : "") + ".");
+        throw std::runtime_error("RmatGenerator: edgeFactor " + std::to_string(edgeFactor)
+                                 + " is too large for " + std::to_string(numNodes)
+                                 + " nodes; at most " + std::to_string(neighborLimit / 2)
+                                 + " is possible for an unweighted graph"
+                                 + (discardSelfLoops ? " without self-loops" : " with self-loops")
+                                 + ". Use a smaller edgeFactor or a larger scale"
+                                 + (reduceNodes > 0 ? ", or fewer reduceNodes" : "") + ".");
     }
     // when nodes are deleted, all nodes have less neighbors
     count numEdges = n * edgeFactor * n * 1.0 / static_cast<double>(n - reduceNodes);
