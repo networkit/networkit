@@ -680,6 +680,16 @@ class TestGraphTools(unittest.TestCase):
 		G.removeNode(2)
 		self.assertTrue(nk.graphtools.isBipartite(G))
 
+	def testMaxDegreeFunctionsDeletedNodes(self):
+		G = nk.Graph(10, weighted=True)
+		for u in range(9):
+			G.addEdge(u, u + 1, 1.0)
+		G.removeNode(5)
+		self.assertEqual(nk.graphtools.maxDegree(G), 2)
+		self.assertEqual(nk.graphtools.maxInDegree(G), 2)
+		self.assertAlmostEqual(nk.graphtools.maxWeightedDegree(G), 2.0)
+		self.assertAlmostEqual(nk.graphtools.maxWeightedInDegree(G), 2.0)
+
 	def testIsBipartiteGrid5x5DistArchGraph(self):
 		G = nk.readGraph("input/grid-5x5-dist-arch.graph", nk.Format.METIS)
 		self.assertTrue(nk.graphtools.isBipartite(G))
