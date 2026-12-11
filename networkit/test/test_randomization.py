@@ -173,5 +173,22 @@ class TestRandomization(unittest.TestCase):
             G2 = algo.getGraph()
             check_graphs(G, G2)
 
+    def testEdgeSwitchingDeletedNodes(self):
+        # Sampling must not call degree() on deleted ids and must never build a
+        # uniform_int_distribution{0, degree - 1} with degree == 0.
+        G = nk.Graph(10)
+        for u in range(9):
+            G.addEdge(u, u + 1)
+        G.removeNode(5)
+        G.removeNode(2)
+        es = nk.randomization.EdgeSwitching(G, 10.0, False)
+        es.run()
+        H = es.getGraph()
+        self.assertEqual(H.numberOfNodes(), G.numberOfNodes())
+        self.assertEqual(H.numberOfEdges(), G.numberOfEdges())
+        esInPlace = nk.randomization.EdgeSwitchingInPlace(G, 10.0)
+        esInPlace.run()
+        self.assertEqual(G.numberOfEdges(), 5)
+
 if __name__ == "__main__":
     unittest.main()

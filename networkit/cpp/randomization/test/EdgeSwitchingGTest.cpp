@@ -183,4 +183,25 @@ TEST_P(EdgeSwitchingGTest, testPreprocessing) {
     }
 }
 
+TEST_P(EdgeSwitchingGTest, testDeletedNodes) {
+    // Graphs with deleted nodes: sampling must not call degree() on deleted ids
+    // (assert in debug / stale reads in release) and must never build a
+    // uniform_int_distribution{0, degree - 1} with degree == 0.
+    Graph G(10, false, isDirected());
+    for (node u = 0; u < 9; ++u)
+        G.addEdge(u, u + 1);
+    G.removeNode(5);
+    G.removeNode(2);
+    ASSERT_EQ(G.numberOfNodes(), 8u);
+    ASSERT_EQ(G.upperNodeIdBound(), 10u);
+
+    EdgeSwitchingInPlace es(G, 10.0);
+    es.run();
+    ASSERT_EQ(es.getGraph().numberOfEdges(), G.numberOfEdges());
+
+    EdgeSwitching esCopy(G, 10.0, false);
+    esCopy.run();
+    ASSERT_EQ(esCopy.getGraph().numberOfEdges(), G.numberOfEdges());
+}
+
 } // namespace NetworKit

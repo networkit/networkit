@@ -15,18 +15,26 @@ void EdgeSwitchingInPlace::run() {
         return;
 
     if (!hasRun) {
+        // Sample positions index into the list of live node ids: node ids can be larger
+        // than numberOfNodes() when nodes were deleted, and calling degree() on a
+        // deleted node asserts (debug) / reads a stale slot (release). Nodes with
+        // degree 0 get weight 0 and are therefore never sampled, which also avoids the
+        // uniform_int_distribution{0, degree - 1} underflow below.
+        liveNodeIds.clear();
+        liveNodeIds.reserve(graph.numberOfNodes());
+        graph.forNodes([&](node u) { liveNodeIds.push_back(u); });
         degreeDistribution = std::discrete_distribution<node>(
-            graph.numberOfNodes(), //
-            0.0, static_cast<double>(graph.numberOfNodes()),
-            [&](double x) { return graph.degree(static_cast<node>(x)); });
+            liveNodeIds.size(), //
+            0.0, static_cast<double>(liveNodeIds.size()),
+            [&](double x) { return graph.degree(liveNodeIds[static_cast<index>(x)]); });
     }
 
     auto &urng = Aux::Random::getURNG();
     Aux::SignalHandler handler;
     while (numberOfSwitches--) {
         handler.assureRunning();
-        const auto s1 = degreeDistribution(urng);
-        const auto s2 = degreeDistribution(urng);
+        const auto s1 = liveNodeIds[degreeDistribution(urng)];
+        const auto s2 = liveNodeIds[degreeDistribution(urng)];
 
         // we avoid GraphTools::randomNeighbor to avoid the implicit cost of accessing the
         // Aux::Random::getURNG
