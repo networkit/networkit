@@ -24,11 +24,7 @@ std::pair<std::vector<double>, std::vector<double>> PrecisionRecallMetric::gener
             precision = 1.0 * static_cast<double>(truePositives.at(i))
                         / static_cast<double>(truePositives.at(i) + falsePositives.at(i));
         }
-        if (!points.first.empty() && points.first.back() == recall) {
-            points.second.pop_back();
-        } else {
-            points.first.push_back(recall);
-        }
+        points.first.push_back(recall);
         points.second.push_back(precision);
     }
     return points;

@@ -38,18 +38,25 @@ EvaluationMetric::getCurve(std::vector<LinkPredictor::prediction> predictions,
     if (predictions.size() + 1 < numThresholds || numThresholds == 0) {
         numThresholds = predictions.size() + 1;
     }
+    // The extraction of statistical measures requires sorted predictions
+    PredictionsSorter::sortByScore(predictions);
     std::set<index> thresholdSet;
     count numPredictions = predictions.size();
     for (index i = 0; i < numThresholds; ++i) {
         // Percentile calculation through nearest rank method.
         // This calculation is numerically instable. This is why we use a set to make sure that
         // we obtain pairwise different thresholds.
-        thresholdSet.insert(
-            std::ceil(numPredictions * (1.0 * i / static_cast<double>(numThresholds - 1))));
+        index threshold =
+            std::ceil(numPredictions * (1.0 * i / static_cast<double>(numThresholds - 1)));
+        // Predictions with equal scores cannot be separated by a threshold on the score. Move
+        // the threshold to the end of the block of tied predictions, so that the result does not
+        // depend on the node-pair order used to break ties when sorting.
+        while (threshold > 0 && threshold < numPredictions
+               && predictions[threshold - 1].second == predictions[threshold].second)
+            ++threshold;
+        thresholdSet.insert(threshold);
     }
     thresholds.assign(thresholdSet.begin(), thresholdSet.end());
-    // The extraction of statistical measures requires sorted predictions
-    PredictionsSorter::sortByScore(predictions);
     this->predictions = predictions;
     calculateStatisticalMeasures();
     generatedPoints = generatePoints();
@@ -171,8 +178,10 @@ void EvaluationMetric::sortPointsOfCurve(
     // Create a permutation that you would use in sorting the x-values ascendingly
     std::vector<int> permutation(curve.first.size());
     std::iota(permutation.begin(), permutation.end(), 0);
-    Aux::Parallel::sort(permutation.begin(), permutation.end(),
-                        [&](int i, int j) { return curve.first[i] < curve.first[j]; });
+    // Keep the order of points with equal x-values (e.g. vertical segments of a ROC curve).
+    Aux::Parallel::sort(permutation.begin(), permutation.end(), [&](int i, int j) {
+        return curve.first[i] < curve.first[j] || (curve.first[i] == curve.first[j] && i < j);
+    });
     // Actually sort x-vector
     Aux::Parallel::sort(curve.first.begin(), curve.first.end());
     // Apply the permutation to the y-vector

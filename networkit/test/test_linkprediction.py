@@ -92,11 +92,12 @@ class TestLinkprediction(unittest.TestCase):
 		PRM = nk.linkprediction.PrecisionRecallMetric(self.L)
 		PRM.setTestGraph(self.L)
 		pred = [((0,1),5), ((2,3), 2.5), ((4,7), 3)]
-		self.assertListEqual(PRM.getCurve(pred)[0], [0.0, 0.5, 1.0])
+		self.assertListEqual(PRM.getCurve(pred)[0], [0.0, 0.5, 0.5, 1.0])
 		self.assertEqual(PRM.getCurve(pred)[1][0], 1.0)
-		self.assertEqual(PRM.getCurve(pred)[1][1], 0.5)
-		self.assertAlmostEqual(PRM.getCurve(pred)[1][2], 0.667, 3)
-		self.assertAlmostEqual(PRM.getAreaUnderCurve(), 0.667 , 3)
+		self.assertEqual(PRM.getCurve(pred)[1][1], 1.0)
+		self.assertEqual(PRM.getCurve(pred)[1][2], 0.5)
+		self.assertAlmostEqual(PRM.getCurve(pred)[1][3], 0.667, 3)
+		self.assertAlmostEqual(PRM.getAreaUnderCurve(), 0.792, 3)
 
 	def testRandomLinkSampler(self):
 		RLS = nk.linkprediction.RandomLinkSampler(self.L, 50)
@@ -107,8 +108,8 @@ class TestLinkprediction(unittest.TestCase):
 		RM = nk.linkprediction.ROCMetric(self.L)
 		RM.setTestGraph(self.L)
 		pred = [((0,1),5), ((2,3), 2.5), ((4,7), 3)]
-		self.assertTupleEqual(RM.getCurve(pred), ([0.0, 1.0], [0.5, 1.0]))	
-		self.assertEqual(RM.getAreaUnderCurve(), 0.75)	
+		self.assertTupleEqual(RM.getCurve(pred), ([0.0, 0.0, 1.0, 1.0], [0.0, 0.5, 0.5, 1.0]))
+		self.assertEqual(RM.getAreaUnderCurve(), 0.5)	
 
 	def testResourceAllocationIndex(self):		
 		I = nk.linkprediction.ResourceAllocationIndex()
