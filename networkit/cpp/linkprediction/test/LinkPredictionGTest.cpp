@@ -205,30 +205,70 @@ TEST_F(LinkPredictionGTest, testROCMetric) {
     ROCMetric roc(G);
     std::pair<std::vector<double>, std::vector<double>> curve = roc.getCurve(predictions);
     double auc = roc.getAreaUnderCurve();
-    EXPECT_EQ(auc, 0.8125);
+    // Predictions (score, in G): (3, yes), (2, no), (2, no), (2, yes), (1, no), (1, no).
+    // Mann-Whitney AUC with half credit for ties: (4 + 1 + 0.5 + 0.5 + 1 + 1) / 8.
+    EXPECT_EQ(auc, 0.875);
+    ASSERT_EQ(4, curve.first.size());
     EXPECT_EQ(0, curve.first[0]);
-    EXPECT_EQ(0.5, curve.second[0]);
-    EXPECT_EQ(0.25, curve.first[1]);
+    EXPECT_EQ(0, curve.second[0]);
+    EXPECT_EQ(0, curve.first[1]);
     EXPECT_EQ(0.5, curve.second[1]);
     EXPECT_EQ(0.5, curve.first[2]);
     EXPECT_EQ(1, curve.second[2]);
-    EXPECT_EQ(0.75, curve.first[3]);
+    EXPECT_EQ(1, curve.first[3]);
     EXPECT_EQ(1, curve.second[3]);
-    EXPECT_EQ(1, curve.first[4]);
-    EXPECT_EQ(1, curve.second[4]);
+}
+
+TEST_F(LinkPredictionGTest, testROCMetricTiedScoresDoNotDependOnNodeIds) {
+    // Positives (0, 1) and (2, 3); negatives (4, 5) and (6, 7). The positive (0, 1) ties with
+    // the negative (4, 5). The Mann-Whitney AUC with half credit for ties is
+    // (0.5 + 1 + 0 + 1) / 4 = 0.625.
+    Graph testGraph(8);
+    testGraph.addEdge(0, 1);
+    testGraph.addEdge(2, 3);
+    std::vector<LinkPredictor::prediction> preds = {
+        {{0, 1}, 1.0}, {{4, 5}, 1.0}, {{2, 3}, 0.5}, {{6, 7}, 0.2}};
+    ROCMetric roc(testGraph);
+    roc.getCurve(preds);
+    EXPECT_DOUBLE_EQ(0.625, roc.getAreaUnderCurve());
+
+    // Same scores, but the tied positive now has the larger node pair.
+    Graph relabeledTestGraph(8);
+    relabeledTestGraph.addEdge(4, 5);
+    relabeledTestGraph.addEdge(2, 3);
+    std::vector<LinkPredictor::prediction> relabeledPreds = {
+        {{4, 5}, 1.0}, {{0, 1}, 1.0}, {{2, 3}, 0.5}, {{6, 7}, 0.2}};
+    ROCMetric relabeledRoc(relabeledTestGraph);
+    relabeledRoc.getCurve(relabeledPreds);
+    EXPECT_DOUBLE_EQ(0.625, relabeledRoc.getAreaUnderCurve());
+}
+
+TEST_F(LinkPredictionGTest, testROCMetricWithoutTiesMatchesMannWhitney) {
+    // Ranking: P N P N N, i.e. 1 + 1 + 1 + 0 + 1 + 1 = 5 of 6 (P, N) pairs ordered correctly.
+    Graph testGraph(10);
+    testGraph.addEdge(0, 1);
+    testGraph.addEdge(4, 5);
+    std::vector<LinkPredictor::prediction> preds = {
+        {{0, 1}, 0.9}, {{2, 3}, 0.8}, {{4, 5}, 0.7}, {{6, 7}, 0.6}, {{8, 9}, 0.5}};
+    ROCMetric roc(testGraph);
+    roc.getCurve(preds);
+    EXPECT_DOUBLE_EQ(5.0 / 6, roc.getAreaUnderCurve());
 }
 
 TEST_F(LinkPredictionGTest, testPRMetric) {
     PrecisionRecallMetric pr(G);
     std::pair<std::vector<double>, std::vector<double>> curve = pr.getCurve(predictions);
     double auc = pr.getAreaUnderCurve();
-    EXPECT_EQ(auc, 0.5);
+    EXPECT_EQ(auc, 0.875);
+    ASSERT_EQ(4, curve.first.size());
     EXPECT_EQ(0, curve.first[0]);
     EXPECT_EQ(1, curve.second[0]);
     EXPECT_EQ(0.5, curve.first[1]);
-    EXPECT_EQ(1.0 / 3, curve.second[1]);
+    EXPECT_EQ(1, curve.second[1]);
     EXPECT_EQ(1, curve.first[2]);
-    EXPECT_EQ(1.0 / 3, curve.second[2]);
+    EXPECT_EQ(0.5, curve.second[2]);
+    EXPECT_EQ(1, curve.first[3]);
+    EXPECT_EQ(1.0 / 3, curve.second[3]);
 }
 
 TEST_F(LinkPredictionGTest, testKatzRunOnOrdering) {

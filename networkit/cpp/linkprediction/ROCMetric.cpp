@@ -20,11 +20,7 @@ std::pair<std::vector<double>, std::vector<double>> ROCMetric::generatePoints() 
     points.second.reserve(thresholds.size());
     for (index i = 0; i < thresholds.size(); ++i) {
         double falsePositiveRatio = 1.0 * falsePositives.at(i) / numNegatives;
-        if (!points.first.empty() && points.first.back() == falsePositiveRatio) {
-            points.second.pop_back();
-        } else {
-            points.first.push_back(falsePositiveRatio);
-        }
+        points.first.push_back(falsePositiveRatio);
         points.second.push_back(1.0 * truePositives.at(i) / numPositives);
     }
     return points;
