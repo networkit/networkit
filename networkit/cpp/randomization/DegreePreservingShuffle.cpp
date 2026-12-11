@@ -7,6 +7,7 @@
 #include <omp.h>
 
 #include <algorithm>
+#include <limits>
 #include <numeric>
 #include <vector>
 
@@ -140,11 +141,22 @@ DegreePreservingShuffle::DegreePreservingShuffle(const Graph &G) : G(&G) {}
 DegreePreservingShuffle::~DegreePreservingShuffle() = default;
 
 void DegreePreservingShuffle::run() {
-    const auto n = G->numberOfNodes();
+    // The permutation is indexed by node id, and node ids range up to
+    // upperNodeIdBound() - 1 even when nodes were deleted, so all structures must be
+    // sized by upperNodeIdBound(). Deleted nodes receive a sentinel degree that sorts
+    // after every real degree: they then form their own group at the end and can never
+    // end up in a live node's permutation slot.
+    const auto z = G->upperNodeIdBound();
 
     if (G->isDirected()) {
         // generate sequence of tuple (u, deg(u)) for each u
-        std::vector<DegreePreservingShuffleDetails::DirectedNodeDegree> nodeDegrees(n);
+        std::vector<DegreePreservingShuffleDetails::DirectedNodeDegree> nodeDegrees(z);
+
+        for (node v = 0; v < z; ++v) {
+            nodeDegrees[v].id = v;
+            nodeDegrees[v].degree = {std::numeric_limits<count>::max(),
+                                     std::numeric_limits<count>::max()};
+        }
 
         G->parallelForNodes([&](const node u) {
             nodeDegrees[u].id = u;
@@ -155,7 +167,12 @@ void DegreePreservingShuffle::run() {
 
     } else {
         // generate sequence of tuple (u, deg(u)) for each u
-        std::vector<DegreePreservingShuffleDetails::UndirectedNodeDegree> nodeDegrees(n);
+        std::vector<DegreePreservingShuffleDetails::UndirectedNodeDegree> nodeDegrees(z);
+
+        for (node v = 0; v < z; ++v) {
+            nodeDegrees[v].id = v;
+            nodeDegrees[v].degree = std::numeric_limits<count>::max();
+        }
 
         G->parallelForNodes([&](const node u) {
             nodeDegrees[u].id = u;
@@ -168,12 +185,18 @@ void DegreePreservingShuffle::run() {
 
 Graph DegreePreservingShuffle::getGraph() const {
     const auto n = G->numberOfNodes();
-    assert(permutation.size() == n);
+    assert(permutation.size() == G->upperNodeIdBound());
     // localPerm introduced due to a bug in AppleClang 11.03. Direct access to permutation
     // vector creates a seqfault in the compiler.
     const std::vector<node> &localPerm = permutation;
 
-    return GraphTools::getRemappedGraph(*G, n, [&localPerm](node u) { return localPerm[u]; });
+    // The permutation maps live node ids to (possibly other) live node ids; compress
+    // them to 0..n-1 for the output graph.
+    std::vector<node> rankOf(G->upperNodeIdBound(), 0);
+    count rank = 0;
+    G->forNodes([&](node u) { rankOf[u] = rank++; });
+
+    return GraphTools::getRemappedGraph(*G, n, [&](node u) { return rankOf[localPerm[u]]; });
 }
 
 } // namespace NetworKit
