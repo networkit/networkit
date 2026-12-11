@@ -7,6 +7,7 @@ import numpy as np
 import scipy
 import random
 from contextlib import contextmanager
+from itertools import permutations
 
 @contextmanager
 def run_single_thread():
@@ -174,6 +175,80 @@ class TestCentrality(unittest.TestCase):
         self.assertEqual(len(CLL.edgeScores()), 0)
         self.assertAlmostEqual(CLL.centralization(), 1.22, 2)
         self.assertEqual(CLL.maximum(), 28.0)
+
+    def testPercolationCentralityAgainstShortestPathEnumeration(self):
+        for directed in [False, True]:
+            with self.subTest(directed=directed):
+                G = nk.Graph(7, directed=directed)
+                G.removeNode(4)
+                for u, v in [(0, 1), (0, 2), (1, 3), (2, 3), (3, 5), (5, 1), (3, 3)]:
+                    G.addEdge(u, v)
+                states = [0.2, 0.5, 0.0, 0.8, 1.0, 0.3, 0.4]
+                nodes = list(G.iterNodes())
+
+                def simple_paths(path, target):
+                    if path[-1] == target:
+                        yield path
+                        return
+                    for w in G.iterNeighbors(path[-1]):
+                        if w not in path:
+                            yield from simple_paths(path + [w], target)
+
+                expected = [0.0] * G.upperNodeIdBound()
+                for s, t in permutations(nodes, 2):
+                    paths = list(simple_paths([s], t))
+                    if not paths:
+                        continue
+                    shortest_length = min(map(len, paths))
+                    shortest_paths = [p for p in paths if len(p) == shortest_length]
+                    for v in nodes:
+                        fraction = sum(v in p[1:-1] for p in shortest_paths) / len(shortest_paths)
+                        other_state = sum(states[w] for w in nodes if w != v)
+                        expected[v] += fraction * states[s] / other_state / (len(nodes) - 2)
+
+                algorithm = nk.centrality.PercolationCentrality(G, states).run()
+                np.testing.assert_allclose(algorithm.scores(), expected, rtol=1e-12)
+                np.testing.assert_allclose(algorithm.run().scores(), expected, rtol=1e-12)
+
+                uniform = nk.centrality.PercolationCentrality(G, [0.5] * 7).run()
+                betweenness = nk.centrality.Betweenness(G, normalized=True).run()
+                np.testing.assert_allclose(uniform.scores(), betweenness.scores(), rtol=1e-12)
+
+    def testPercolationCentralityDegenerateStates(self):
+        for n in [0, 1, 2, 3]:
+            with self.subTest(n=n):
+                G = nk.Graph(n)
+                for u in range(n - 1):
+                    G.addEdge(u, u + 1)
+                self.assertEqual(
+                    nk.centrality.PercolationCentrality(G, [0.0] * n).run().scores(),
+                    [0.0] * n,
+                )
+                if n < 3:
+                    self.assertEqual(
+                        nk.centrality.PercolationCentrality(G, [1.0] * n).run().scores(),
+                        [0.0] * n,
+                    )
+
+    def testPercolationCentralityTinyState(self):
+        G = nk.Graph(3)
+        G.addEdge(0, 1)
+        G.addEdge(1, 2)
+        # The middle node's state is excluded from its own denominator.
+        for source_state, expected in [(0.0, 0.0), (math.ulp(0.0), 1.0)]:
+            algorithm = nk.centrality.PercolationCentrality(G, [source_state, 1.0, 0.0])
+            self.assertEqual(algorithm.run().scores(), [0.0, expected, 0.0])
+
+    def testPercolationCentralityRejectsInvalidInput(self):
+        G = nk.Graph(3)
+        invalid_states = [[0.0] * 2, [0.0] * 4]
+        invalid_states.extend([0.0, 0.0, x] for x in [-0.1, 1.1, math.inf, math.nan])
+        for states in invalid_states:
+            with self.subTest(states=states):
+                with self.assertRaises(ValueError):
+                    nk.centrality.PercolationCentrality(G, states)
+        with self.assertRaises(ValueError):
+            nk.centrality.PercolationCentrality(nk.Graph(3, weighted=True), [0.0] * 3)
 
     def testCloseness(self):
         CL = nk.centrality.Closeness(

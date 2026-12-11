@@ -52,6 +52,7 @@
 #include <networkit/centrality/LocalPartitionCoverage.hpp>
 #include <networkit/centrality/LocalSquareClusteringCoefficient.hpp>
 #include <networkit/centrality/PageRank.hpp>
+#include <networkit/centrality/PercolationCentrality.hpp>
 #include <networkit/centrality/PermanenceCentrality.hpp>
 #include <networkit/centrality/Sfigality.hpp>
 #include <networkit/centrality/SpanningEdgeCentrality.hpp>
@@ -338,6 +339,49 @@ TEST_F(CentralityGTest, testBetweennessCentralityWeighted) {
     EXPECT_NEAR(23.0, bc[5], tol);
     EXPECT_NEAR(0.0, bc[6], tol);
     EXPECT_NEAR(0.0, bc[7], tol);
+}
+
+TEST_F(CentralityGTest, testPercolationCentrality) {
+    /* Graph:
+     0 - 1 - 2 - 3
+    Only node 0 has a positive state, so only paths starting at node 0 count.
+    */
+    Graph G(4);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+
+    PercolationCentrality pc(G, {1.0, 0.0, 0.0, 0.0});
+    pc.run();
+    const std::vector<double> expected = {0.0, 1.0, 0.5, 0.0};
+    G.forNodes([&](node u) { EXPECT_DOUBLE_EQ(pc.score(u), expected[u]); });
+    EXPECT_DOUBLE_EQ(pc.maximum(), 1.0);
+}
+
+TEST_F(CentralityGTest, testPercolationCentralityUniformStatesEqualBetweenness) {
+    Aux::Random::setSeed(42, false);
+    for (const bool directed : {false, true}) {
+        Graph G = ErdosRenyiGenerator(60, 0.08, directed).generate();
+        G.removeNode(7);
+        // The state of the deleted node is ignored.
+        std::vector<double> states(G.upperNodeIdBound(), 0.5);
+        states[7] = 1.0;
+
+        PercolationCentrality pc(G, states);
+        pc.run();
+        Betweenness bc(G, true);
+        bc.run();
+        G.forNodes([&](node u) { EXPECT_NEAR(pc.score(u), bc.score(u), 1e-12); });
+    }
+}
+
+TEST_F(CentralityGTest, testPercolationCentralityInvalidInput) {
+    Graph G(3);
+    EXPECT_THROW(PercolationCentrality(G, {0.0, 0.0}), std::invalid_argument);
+    EXPECT_THROW(PercolationCentrality(G, {0.0, 0.0, -0.1}), std::invalid_argument);
+    EXPECT_THROW(PercolationCentrality(G, {0.0, 0.0, 1.1}), std::invalid_argument);
+    EXPECT_THROW(PercolationCentrality(G, {0.0, 0.0, std::nan("")}), std::invalid_argument);
+    EXPECT_THROW(PercolationCentrality(Graph(3, true), {0.0, 0.0, 0.0}), std::invalid_argument);
 }
 
 // TODO: replace by smaller graph
