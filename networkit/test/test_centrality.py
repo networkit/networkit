@@ -658,6 +658,21 @@ class TestCentrality(unittest.TestCase):
         gd = nk.centrality.GroupDegree(self.L)
         self.assertEqual(gd.scoreOfGroup([0, 1, 2]), 5)
 
+    def testGroupDegreeDeletedNodes(self):
+        # k must not exceed the number of LIVE nodes: with deleted nodes,
+        # upperNodeIdBound() overestimates the group size and run() would pop
+        # from an empty priority queue (assert/OOB on the garbage node).
+        G = nk.Graph(5)
+        for u in range(4):
+            G.addEdge(u, u + 1)
+        G.removeNode(4)
+        G.removeNode(3)
+        self.assertEqual(G.numberOfNodes(), 3)
+        with self.assertRaises(RuntimeError):
+            nk.centrality.GroupDegree(G, 4)
+        gd = nk.centrality.GroupDegree(G, 3)
+        gd.run()
+
     def testGroupClosenessLocalSearch(self):
         g = nk.readGraph("input/celegans_metabolic.graph", nk.Format.METIS)
         k = 5
