@@ -220,6 +220,17 @@ class TestCommunity(unittest.TestCase):
 		Mod = nk.community.Modularity()
 		self.assertAlmostEqual(Mod.getQuality(PLPLLP, self.LL),0.25, delta=0.75)	
 
+	def testNMIDistanceEmptyGraph(self):
+		# n == 0 divided by zero in the cluster probabilities (NaN); unassigned
+		# elements indexed size_* with index::none.
+		G = nk.Graph(0)
+		P = nk.Partition(0)
+		self.assertEqual(nk.community.NMIDistance().getDissimilarity(G, P, P), 0.0)
+		G3 = nk.Graph(3)
+		Q = nk.Partition(3)
+		Q.addToSubset(0, 0)
+		self.assertRaises(ValueError, nk.community.NMIDistance().getDissimilarity, G3, Q, Q)
+
 	def testPartitionIntersection(self):
 		CL = nk.community.CutClustering(self.L, 0.2)
 		CLL = nk.community.CutClustering(self.LL, 0.2)
