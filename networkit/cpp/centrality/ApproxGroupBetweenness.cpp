@@ -40,7 +40,18 @@ void ApproxGroupBetweenness::run() {
         std::ceil(static_cast<double>(groupSize) * std::log(n) / (epsilon * epsilon)));
     std::vector<std::vector<count>> hyperEdgesPerSample(samples);
     Aux::BucketPQ nodeDegrees(bucketInitializer, -static_cast<int64_t>(samples), 1);
-    std::vector<BFS> bfss(omp_get_max_threads(), BFS(G, 0, true, true));
+    // The per-thread SSSP/BFS instances are constructed with an initial source; if
+    // that node was deleted, the SSSP constructor throws inside/around the parallel
+    // region (std::terminate for Betweenness/ApproxBetweenness). Use the first live
+    // node as the initial source (setSource overwrites it before run()).
+    node initialSource = none;
+    G.forNodes([&](node u) {
+        if (initialSource == none)
+            initialSource = u;
+    });
+    if (initialSource == none)
+        initialSource = 0; // empty graph: constructor throws as before
+    std::vector<BFS> bfss(omp_get_max_threads(), BFS(G, initialSource, true, true));
 
 #pragma omp parallel for
     for (omp_index l = 0; l < static_cast<omp_index>(samples); ++l) {
