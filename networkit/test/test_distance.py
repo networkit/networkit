@@ -173,6 +173,13 @@ class TestDistance(unittest.TestCase):
 		D.run()
 		self.assertTupleEqual(D.getDiameter(), (5,0))
 
+	def testNeighborhoodFunctionHeuristicSingleNode(self):
+		# run() never terminated (and wrote out of bounds) for a single-node graph.
+		G = nk.Graph(1)
+		nfh = nk.distance.NeighborhoodFunctionHeuristic(G)
+		nfh.run()
+		self.assertEqual(len(nfh.getNeighborhoodFunction()), 0)
+
 	def testEccentricity(self):
 		E = nk.distance.Eccentricity()
 		E.getValue(self.LL, 0)
