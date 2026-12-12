@@ -86,6 +86,11 @@ void DynamicHyperbolicGenerator::initializeMovement() {
 }
 
 void DynamicHyperbolicGenerator::initializeQuadTree() {
+    // The quadtree must cover the full point radius: the default-constructed tree
+    // has maxRadius 1 while points reach up to R (which can exceed 1), so points
+    // outside the tree's region were rejected (assert in debug builds, silently
+    // dropped in release). Mirror the static HyperbolicGenerator's construction.
+    quad = Quadtree<index, false>(R, false, alpha, 10, 0.5);
     for (index i = 0; i < nodeCount; i++) {
         assert(radii[i] < R);
         quad.addContent(i, angles[i], radii[i]);
