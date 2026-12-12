@@ -304,6 +304,29 @@ class TestCommunity(unittest.TestCase):
 				reconstructedSet.append(j)
 		self.assertEqual(set(self.LL.iterNodes()), set(reconstructedSet))
 
+	def testDirectedPL(self):
+		G = nk.Graph(9, weighted=True, directed=True)
+		G.removeNode(1)
+		G.removeNode(4)
+		for u, v, weight in [(0, 2, 3.0), (2, 0, 1.0), (2, 3, 2.0),
+				(3, 0, 2.0), (3, 5, 0.5), (5, 6, 4.0), (6, 5, 2.0),
+				(6, 7, 1.0), (7, 5, 3.0), (0, 0, 0.25), (7, 7, 0.5)]:
+			G.addEdge(u, v, weight)
+		previousThreads = nk.getMaxNumberOfThreads()
+		try:
+			for threads in (1, 4):
+				with self.subTest(threads=threads):
+					nk.setNumberOfThreads(threads)
+					algorithm = nk.community.ParallelLeiden(G, iterations=3, randomize=False)
+					partition = algorithm.run().getPartition()
+					groups = {frozenset(partition.getMembers(c)) for c in partition.getSubsetIds()}
+					self.assertEqual(groups, {frozenset((0, 2, 3)), frozenset((5, 6, 7)), frozenset((8,))})
+					self.assertAlmostEqual(nk.community.Modularity().getQuality(partition, G), 36.0 / 77.0)
+		finally:
+			nk.setNumberOfThreads(previousThreads)
+		with self.assertRaises(ValueError):
+			nk.community.ParallelLeiden(G, gamma=-1.0)
+
 	def testPLP(self):
 		PLPL = nk.community.PLP(self.L)
 		PLPLL = nk.community.PLP(self.LL)

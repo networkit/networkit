@@ -1,6 +1,7 @@
 #ifndef NETWORKIT_COMMUNITY_PARALLEL_LEIDEN_HPP_
 #define NETWORKIT_COMMUNITY_PARALLEL_LEIDEN_HPP_
 
+#include <algorithm>
 #include <mutex>
 #include <networkit/Globals.hpp>
 #include <networkit/auxiliary/Parallel.hpp>
@@ -16,6 +17,10 @@ public:
     /**
      * Parallel Leiden algorithm for community detection.
      *
+     * Directed and undirected inputs use parallel moving, refinement, and aggregation.
+     * Edge weights and gamma must be finite and nonnegative, and the total edge weight
+     * must be finite.
+     *
      * @param graph A networkit graph
      * @param iterations Number of Leiden Iterations to be run
      * @param randomize Randomize node order?
@@ -29,12 +34,27 @@ public:
     int VECTOR_OVERSIZE = 10000;
 
 private:
-    inline double modularityDelta(double cutD, double degreeV, double volD) const {
-        return cutD - gamma * degreeV * volD * inverseGraphVolume;
-    };
+    friend class CommunityGTest;
 
-    inline double modularityThreshold(double cutC, double volC, double degreeV) const {
-        return cutC - gamma * (volC - degreeV) * degreeV * inverseGraphVolume;
+    inline double normalizedWeight(edgeweight weight) const {
+        // Divide first: an inverse can overflow for tiny positive totals, while 2*m
+        // can overflow for large finite totals. Directed strengths use m, undirected 2*m.
+        return (weight / totalEdgeWeight) * (G->isDirected() ? 1.0 : 0.5);
+    }
+
+    inline long double modularityDelta(double cut, double degree, double inDegree, double volume,
+                                       double inVolume) const {
+        const long double penalty = G->isDirected()
+                                        ? static_cast<long double>(degree) * inVolume
+                                              + static_cast<long double>(inDegree) * volume
+                                        : static_cast<long double>(degree) * volume;
+        return static_cast<long double>(cut) - static_cast<long double>(gamma) * penalty;
+    }
+
+    inline long double modularityThreshold(double cut, double degree, double inDegree,
+                                           double volume, double inVolume) const {
+        return modularityDelta(cut, degree, inDegree, std::max(0.0, volume - degree),
+                               std::max(0.0, inVolume - inDegree));
     }
 
     static inline void lockLowerFirst(index a, index b, std::vector<std::mutex> &locks) {
@@ -55,9 +75,15 @@ private:
 
     Partition parallelRefine(const Graph &graph);
 
-    double inverseGraphVolume; // 1/vol(V)
+    double totalEdgeWeight = 0;
 
     std::vector<double> communityVolumes;
+
+    std::vector<double> communityInVolumes;
+
+    std::vector<double> nodeVolumes;
+
+    std::vector<double> nodeInVolumes;
 
     std::vector<std::vector<node>> mappings;
 
@@ -65,7 +91,7 @@ private:
 
     double gamma; // Resolution parameter
 
-    bool changed;
+    bool changed = false;
 
     int numberOfIterations;
 

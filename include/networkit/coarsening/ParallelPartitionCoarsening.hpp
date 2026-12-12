@@ -18,6 +18,9 @@ namespace NetworKit {
  */
 class ParallelPartitionCoarsening final : public GraphCoarsening {
 public:
+    /**
+     * Aggregate edge weights according to @a zeta, preserving edge direction.
+     */
     ParallelPartitionCoarsening(const Graph &G, const Partition &zeta, bool parallel = true);
 
     void run() override;
