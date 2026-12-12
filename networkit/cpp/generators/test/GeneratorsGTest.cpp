@@ -1495,6 +1495,19 @@ TEST_F(GeneratorsGTest, testMocnikGeneratorBasic) {
     EXPECT_NEAR(G.numberOfEdges() * 1. / G.numberOfNodes(), std::pow(k, dim), 10000);
 }
 
+
+TEST_F(GeneratorsGTest, testMocnikGeneratorBasicInvalidParams) {
+    // generate() only guarded dim/n/k with asserts (debug abort, release: silently
+    // wrong generation). The constructor now throws for invalid parameters.
+    EXPECT_THROW(MocnikGeneratorBasic gen(2, 20, 1), std::invalid_argument);
+    EXPECT_THROW(MocnikGeneratorBasic gen(2, 20, 0.5), std::invalid_argument);
+    EXPECT_THROW(MocnikGeneratorBasic gen(0, 20, 2.0), std::invalid_argument);
+    EXPECT_THROW(MocnikGeneratorBasic gen(2, 0, 2.0), std::invalid_argument);
+    MocnikGeneratorBasic gen(2, 40, 2.0);
+    Graph G = gen.generate();
+    EXPECT_EQ(G.numberOfNodes(), 40u);
+}
+
 TEST_F(GeneratorsGTest, testPowerLawDegreeSequenceFromDegreeSequence) {
     std::vector<double> inputVector = {2, 4, 3, 2, 1, 6};
     double sum = 0.0;
