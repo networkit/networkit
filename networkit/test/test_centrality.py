@@ -638,6 +638,25 @@ class TestCentrality(unittest.TestCase):
         LCC.run()
         self.assertEqual(len(LC.ranking()), len(LCC.ranking()))
 
+    def testLaplacianCentralityDegenerateGraphs(self):
+        # Normalized Laplacian centrality must not return nan on graphs without
+        # edges, on isolated nodes, or on empty graphs (issue #1487).
+        G = nk.Graph(3)
+        scores = nk.centrality.LaplacianCentrality(G, True).run().scores()
+        self.assertEqual(scores, [0.0] * 3)
+
+        G = nk.Graph(4, True)
+        G.addEdge(0, 1, 2.0)
+        G.removeNode(3)
+        unnorm = nk.centrality.LaplacianCentrality(G, False).run()
+        self.assertEqual(unnorm.score(0), 16.0)
+        self.assertEqual(unnorm.score(1), 16.0)
+        self.assertEqual(unnorm.score(2), 0.0)
+        norm = nk.centrality.LaplacianCentrality(G, True).run()
+        self.assertEqual(norm.score(0), 1.0)
+        self.assertEqual(norm.score(1), 1.0)
+        self.assertEqual(norm.score(2), 0.0)
+
     def testLocalClustetingCoefficient(self):
         LCC = nk.centrality.LocalClusteringCoefficient(self.L)
         LCC.run()
