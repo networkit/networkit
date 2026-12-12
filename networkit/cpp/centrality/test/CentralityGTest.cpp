@@ -2728,4 +2728,29 @@ TEST_F(CentralityGTest, testComplexPathsAllNodes) {
     }
 }
 
+TEST_F(CentralityGTest, testApproxClosenessDisconnected) {
+    // orderNodesByIncreasingDistance used to assert that Dijkstra reaches all nodes and
+    // left the remaining order slots at node id 0, which corrupted the scores in release
+    // builds on disconnected graphs.
+    Graph G(5, false, false);
+    G.addEdge(0, 4, 0.5);
+    G.addEdge(0, 2, 1.0);
+    G.addEdge(1, 3, 1.0);
+
+    ApproxCloseness ac(G, 20);
+    ac.run();
+    auto scores = ac.scores();
+    ASSERT_EQ(scores.size(), 5u);
+    for (node u = 0; u < 5; ++u) {
+        EXPECT_TRUE(std::isfinite(scores[u]) || std::isinf(scores[u])) << u;
+    }
+
+    Graph GW(4, true, false);
+    GW.addEdge(0, 1, 0.5);
+    GW.addEdge(2, 3, 0.5);
+    ApproxCloseness acw(GW, 20);
+    acw.run();
+    EXPECT_EQ(acw.scores().size(), 4u);
+}
+
 } /* namespace NetworKit */

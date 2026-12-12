@@ -402,7 +402,11 @@ void ApproxCloseness::orderNodesByIncreasingDistance(node c, std::vector<node> &
             });
         }
 
-        assert(idx == G.numberOfNodes());
+        assert(idx <= G.numberOfNodes());
+        // On disconnected graphs only the reachable part of the graph is ordered; shrink
+        // the vector so that the remaining slots (which would default to node id 0 and be
+        // processed a second time by the caller) do not corrupt the scores.
+        order.resize(idx);
     } else { // use BFS to compute distance from pivot and the respective order
         std::queue<node> q;
         q.push(c);
@@ -422,6 +426,7 @@ void ApproxCloseness::orderNodesByIncreasingDistance(node c, std::vector<node> &
                 }
             });
         }
+        order.resize(idx);
     }
 }
 
