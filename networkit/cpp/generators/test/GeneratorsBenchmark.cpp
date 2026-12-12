@@ -139,7 +139,22 @@ TEST_F(GeneratorsBenchmark, benchmarkDynamicHyperbolicGeneratorOnNodeMovement) {
 
 TEST_F(GeneratorsBenchmark, benchmarkParallelQuadtreeConstruction) {
     count n = 33554432;
-    Quadtree<index> quad(n, 1.0);
+    count capacity = 1000;
+    double s = 1;
+    double alpha = 1;
+    double R = s * HyperbolicSpace::hyperbolicAreaToRadius(n);
+    // The point radii must live in the same radius/coordinate system as the tree,
+    // otherwise points near the boundary fall outside the tree's region and
+    // addContent asserts (or silently drops points in release builds).
+    double treeRadius = HyperbolicSpace::hyperbolicRadiusToEuclidean(R);
+    vector<double> angles(n);
+    vector<double> radii(n);
+    HyperbolicSpace::fillPoints(angles, radii, treeRadius, alpha);
+    vector<index> content(n);
+    for (count i = 0; i < n; ++i)
+        content[i] = i;
+
+    Quadtree<index> quad(angles, radii, content, s, false, alpha, capacity);
     EXPECT_EQ(quad.size(), n);
 }
 
@@ -149,11 +164,15 @@ TEST_F(GeneratorsBenchmark, benchmarkSequentialQuadtreeConstruction) {
     double s = 1;
     double alpha = 1;
     double R = s * HyperbolicSpace::hyperbolicAreaToRadius(n);
+    // The point radii must live in the same radius/coordinate system as the tree,
+    // otherwise points near the boundary fall outside the tree's region and
+    // addContent asserts (or silently drops points in release builds).
+    double treeRadius = HyperbolicSpace::hyperbolicRadiusToEuclidean(R);
     vector<double> angles(n);
     vector<double> radii(n);
-    HyperbolicSpace::fillPoints(angles, radii, s, alpha);
+    HyperbolicSpace::fillPoints(angles, radii, treeRadius, alpha);
 
-    Quadtree<index> quad(HyperbolicSpace::hyperbolicRadiusToEuclidean(R), false, alpha, capacity);
+    Quadtree<index> quad(treeRadius, false, alpha, capacity);
 
     for (index i = 0; i < n; i++) {
         quad.addContent(i, angles[i], radii[i]);
