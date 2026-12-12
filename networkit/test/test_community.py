@@ -304,6 +304,25 @@ class TestCommunity(unittest.TestCase):
 				reconstructedSet.append(j)
 		self.assertEqual(set(self.LL.iterNodes()), set(reconstructedSet))
 
+	def testParallelLeidenDeletedNodes(self):
+		# Deleted nodes used to make ParallelLeiden crash (out-of-bounds accesses) or
+		# loop forever instead of terminating with a proper clustering.
+		G = nk.Graph(5)
+		for u, v in [(0, 1), (1, 2), (2, 3), (3, 4), (4, 0)]:
+			G.addEdge(u, v)
+		G.removeNode(2)
+		PL = nk.community.ParallelLeiden(G)
+		PL.run()
+		p = PL.getPartition()
+		nodes = set(G.iterNodes())
+		assigned = set()
+		for sid in p.getSubsetIds():
+			for member in p.getMembers(sid):
+				self.assertIn(member, nodes)
+				self.assertNotIn(member, assigned)
+				assigned.add(member)
+		self.assertEqual(assigned, nodes)
+
 	def testPLP(self):
 		PLPL = nk.community.PLP(self.L)
 		PLPLL = nk.community.PLP(self.LL)
