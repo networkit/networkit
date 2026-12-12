@@ -71,4 +71,25 @@ TEST_F(FiniteEmbeddingTest, testFiniteEmbeddingOnSmallGraph) {
     EXPECT_TRUE(allFinite(features));
 }
 
+
+TEST_F(FiniteEmbeddingTest, testNode2VecInvalidParameters) {
+    // Non-positive walk length / walk count / dimension used to segfault
+    // (N = 0: empty walk loops with out-of-bounds accesses).
+    Graph G(6, false, false);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 0);
+    G.addEdge(3, 4);
+    G.addEdge(4, 5);
+    G.addEdge(5, 3);
+    G.addEdge(0, 3);
+    EXPECT_THROW((Node2Vec{G, 1, 1, 5, 0, 8}), std::invalid_argument);
+    EXPECT_THROW((Node2Vec{G, 1, 1, 5, 10, 0}), std::invalid_argument);
+    EXPECT_THROW((Node2Vec{G, 1, 1, 0, 10, 8}), std::invalid_argument);
+    auto algo = Node2Vec{G, 1, 1, 5, 2, 4};
+    algo.run();
+    EXPECT_EQ(algo.getFeatures().size(), 6u);
+}
+
 } // namespace NetworKit
+

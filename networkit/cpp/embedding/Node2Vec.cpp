@@ -30,6 +30,12 @@ namespace NetworKit {
 
 Node2Vec::Node2Vec(const Graph &G, double P, double Q, count L, count N, count D)
     : G(&G), P(P), Q(Q), L(L), N(N), D(D) {
+    // Non-positive walk length / walk count / dimension lead to empty loops and
+    // out-of-bounds accesses during the random walks (segfault with N = 0).
+    if (L < 1 || N < 1 || D < 1) {
+        throw std::invalid_argument(
+            "Walk length, walk count and embedding dimension must be positive.");
+    }
     if (G.numberOfNodes() != G.upperNodeIdBound()) {
         throw std::runtime_error("The node ids of the graph must be continuous.");
     }
