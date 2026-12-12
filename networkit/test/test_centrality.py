@@ -1073,6 +1073,19 @@ class TestCentralityParameterValidation(unittest.TestCase):
         with self.assertRaises(ValueError):
             nk.centrality.ApproxCloseness(G, 6, -1.0)
 
+    def testDynKatzInvalidK(self):
+        # k = 0 left an empty active ranking (assert / OOB read of
+        # activeRanking[k-1] in run()); k > numberOfNodes() overran the
+        # partial sort. Both now throw ValueError.
+        G = nk.Graph(6)
+        for u in range(5):
+            G.addEdge(u, u + 1)
+        with self.assertRaises(ValueError):
+            nk.centrality.DynKatzCentrality(G, 0)
+        with self.assertRaises(ValueError):
+            nk.centrality.DynKatzCentrality(G, 7)
+        d = nk.centrality.DynKatzCentrality(G, 2)
+        d.run()
 
 if __name__ == "__main__":
     unittest.main()
