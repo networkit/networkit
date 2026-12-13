@@ -721,6 +721,19 @@ class TestGraphTools(unittest.TestCase):
 			self.assertEqual(len(nodes), 5)
 			self.assertEqual(len(set(nodes)), 5)
 			self.assertTrue(all(G.hasNode(u) for u in nodes))
+	def testGetCompactedGraphInvalidMap(self):
+		# Regression: incomplete maps dereferenced end() (release UB) and
+		# out-of-range values produced OOB remapping; both now ValueError.
+		G = nk.Graph(4)
+		G.addEdge(0, 1)
+		G.addEdge(2, 3)
+		self.assertRaises(ValueError, nk.graphtools.getCompactedGraph, G, {0: 0, 1: 1})
+		self.assertRaises(
+			ValueError, nk.graphtools.getCompactedGraph, G, {0: 0, 1: 1, 2: 2, 3: 99}
+		)
+		H = nk.graphtools.getCompactedGraph(G, {0: 0, 1: 1, 2: 2, 3: 3})
+		self.assertEqual(H.numberOfNodes(), 4)
+		self.assertEqual(H.numberOfEdges(), 2)
 
 if __name__ == "__main__":
 	unittest.main()
