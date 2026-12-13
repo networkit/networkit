@@ -117,5 +117,26 @@ class TestComponent(unittest.TestCase):
 		WCC.run()
 		self.assertListEqual(WCC.getComponents(),[[0, 1, 2, 3], [4, 5, 6, 7, 8, 9]])
 
+	def testDynWeaklyConnectedComponentsRemovalAfterBidirectionalPair(self):
+		# Regression: opposite directed edges share one edge id internally;
+		# an isTree index desync made a subsequent edge removal a silent
+		# no-op, leaving disconnected nodes in the same component.
+		G = nk.Graph(4, directed=True)
+		G.addEdge(2, 3)
+		G.addEdge(3, 2)
+
+		dw = nk.components.DynWeaklyConnectedComponents(G)
+		dw.run()
+		self.assertEqual(dw.numberOfComponents(), 3)
+
+		G.addEdge(0, 1)
+		dw.update(nk.dynamics.GraphEvent(nk.dynamics.GraphEventType.EDGE_ADDITION, 0, 1, 1))
+		self.assertEqual(dw.numberOfComponents(), 2)
+
+		G.removeEdge(0, 1)
+		dw.update(nk.dynamics.GraphEvent(nk.dynamics.GraphEventType.EDGE_REMOVAL, 0, 1, 1))
+		self.assertEqual(dw.numberOfComponents(), 3)
+		self.assertNotEqual(dw.getPartition()[0], dw.getPartition()[1])
+
 if __name__ == "__main__":
 	unittest.main()
