@@ -123,6 +123,29 @@ TEST_F(CentralityGTest, testBetweennessCentrality) {
     G.forNodes([&](node u) { EXPECT_NEAR(result[u] / pairs, bc[u], tol); });
 }
 
+TEST_F(CentralityGTest, testBetweennessCentralityNormalizationSmallN) {
+    // Normalization divided the scores by (n - 1) * (n - 2), which is 0 for n < 3,
+    // turning every normalized score into NaN (0/0).
+    Graph single(1);
+    Betweenness bcSingle(single, true);
+    bcSingle.run();
+    EXPECT_THAT(bcSingle.scores(), testing::ElementsAre(0.0));
+
+    Graph pair(2);
+    pair.indexEdges();
+    pair.addEdge(0, 1);
+    Betweenness bcPair(pair, true, true);
+    bcPair.run();
+    EXPECT_THAT(bcPair.scores(), testing::ElementsAre(0.0, 0.0));
+
+    // Weighted graph: covers the Dijkstra branch of Betweenness::run().
+    Graph pairW(2, true);
+    pairW.addEdge(0, 1, 2.0);
+    Betweenness bcPairW(pairW, true);
+    bcPairW.run();
+    EXPECT_THAT(bcPairW.scores(), testing::ElementsAre(0.0, 0.0));
+}
+
 TEST_F(CentralityGTest, testBetweenness2Centrality) {
     /* Graph:
           0    3
