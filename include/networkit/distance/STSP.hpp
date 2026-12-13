@@ -118,7 +118,11 @@ public:
      * @param newSource The new source node.
      */
     void setSource(node newSource) {
-        assert(G->hasNode(newSource));
+        // was a debug-only assert — and being header-inline it was even
+        // compiled out of the python extension (-DNDEBUG there), letting
+        // invalid ids flow into run()'s vectors (out-of-bounds writes).
+        if (!G->hasNode(newSource))
+            throw std::runtime_error("Error: source node not in the graph!");
         source = newSource;
     }
 
@@ -128,7 +132,8 @@ public:
      * @param newTarget The new target node.
      */
     void setTarget(node newTarget) {
-        assert(G->hasNode(newTarget));
+        if (!G->hasNode(newTarget))
+            throw std::runtime_error("Error: target node not in the graph!");
         target = newTarget;
         targets.clear();
     }
@@ -140,7 +145,8 @@ public:
      */
     template <class InputIt>
     void setTargets(InputIt targetsFirst, InputIt targetsLast) {
-        assert(std::all_of(targetsFirst, targetsLast, [&](auto u) { return G->hasNode(u); }));
+        if (!std::all_of(targetsFirst, targetsLast, [&](auto u) { return G->hasNode(u); }))
+            throw std::runtime_error("Error: target node not in the graph!");
         targets.assign(targetsFirst, targetsLast);
     }
 

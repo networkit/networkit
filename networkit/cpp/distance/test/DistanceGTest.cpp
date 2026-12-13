@@ -1555,4 +1555,33 @@ TEST_P(DistanceGTest, testDynPrunedLandmarkLabelingBuildClique) {
     }
 }
 
+class STSPValidationGTest : public ::testing::Test {};
+
+TEST_F(STSPValidationGTest, testSettersRejectInvalidNodes) {
+    // Regression: setSource/setTarget/setTargets guarded with debug-only
+    // asserts — and being header-inline they were even compiled out of the
+    // python extension (-DNDEBUG there), so invalid ids flowed silently
+    // into run()'s vectors (out-of-bounds writes) or wrong results.
+    Graph G(5);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 4);
+
+    BidirectionalDijkstra bd(G, 0, 4);
+    EXPECT_THROW(bd.setSource(999), std::runtime_error);
+    EXPECT_THROW(bd.setTarget(999), std::runtime_error);
+    EXPECT_NO_THROW(bd.setSource(1));
+    EXPECT_NO_THROW(bd.setTarget(3));
+
+    AStar astar(G, std::vector<double>(5, 0.0), 0, 4); // zero heuristic
+    EXPECT_THROW(astar.setSource(999), std::runtime_error);
+    EXPECT_THROW(astar.setTarget(999), std::runtime_error);
+
+    const std::vector<node> badTargets{1, 999};
+    EXPECT_THROW(bd.setTargets(badTargets.begin(), badTargets.end()), std::runtime_error);
+    const std::vector<node> okTargets{1, 2};
+    EXPECT_NO_THROW(bd.setTargets(okTargets.begin(), okTargets.end()));
+}
+
 } /* namespace NetworKit */
