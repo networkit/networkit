@@ -9,6 +9,7 @@
 #include <networkit/simulation/EpidemicSimulationSEIR.hpp>
 
 #include <array>
+#include <stdexcept>
 
 namespace NetworKit {
 
@@ -309,5 +310,27 @@ TEST_F(EpidemicSimulationSEIRTest, testStartNoneChoosesRandomNode) {
     EXPECT_EQ(SEIR[2], 1);
     EXPECT_EQ(SEIR[3], 0);
     expectTotal(SEIR, 4);
+}
+
+TEST_F(EpidemicSimulationSEIRTest, testThrowsOnInvalidStartNode) {
+    // Empty graph: the random start node resolves to none and infecting it would index
+    // out of bounds (debug/heap corruption in release).
+    Graph empty(0);
+    EpidemicSimulationSEIR simEmpty(empty, 5, 0.5, 2, 2, none);
+    EXPECT_THROW(simEmpty.run(), std::invalid_argument);
+
+    Graph graph(4);
+    graph.addEdge(0, 1);
+    graph.removeNode(2);
+
+    EpidemicSimulationSEIR simDeleted(graph, 5, 0.5, 2, 2, 2);
+    EXPECT_THROW(simDeleted.run(), std::invalid_argument);
+
+    EpidemicSimulationSEIR simOutOfRange(graph, 5, 0.5, 2, 2, 100);
+    EXPECT_THROW(simOutOfRange.run(), std::invalid_argument);
+
+    // Control: a valid start node still runs.
+    EpidemicSimulationSEIR simValid(graph, 1, 0.5, 2, 2, 0);
+    EXPECT_NO_THROW(simValid.run());
 }
 } // namespace NetworKit

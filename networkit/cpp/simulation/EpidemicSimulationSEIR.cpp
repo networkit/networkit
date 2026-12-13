@@ -5,6 +5,8 @@
  *      Author: Christian Staudt
  */
 
+#include <stdexcept>
+
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/auxiliary/Random.hpp>
 #include <networkit/graph/GraphTools.hpp>
@@ -77,6 +79,9 @@ void EpidemicSimulationSEIR::run() {
     // if starting node node provided, start with random node
     if (start == none) {
         start = GraphTools::randomNode(*G);
+    }
+    if (start == none || !G->hasNode(start)) {
+        throw std::invalid_argument("EpidemicSimulationSEIR::run: start node is not in the graph");
     }
     INFO("zero node: ", start);
     setState(start, State::Infectious); // infect node zero
