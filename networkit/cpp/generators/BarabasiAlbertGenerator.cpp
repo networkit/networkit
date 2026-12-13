@@ -100,12 +100,15 @@ Graph BarabasiAlbertGenerator::generateParallel() {
     if (initGraph.numberOfNodes() == 0) {
         seedGraphData.reserve(2 * n0 + 2 * (n - n0) * k);
 
-        // initialize n0 connected nodes
-        for (index v = 0; v < n0 - 1; ++v) {
-            addSeedGraphEdge(v, v + 1);
+        // initialize n0 connected nodes; n0 == 0 would underflow the
+        // unsigned n0 - 1 below into a runaway loop (bus error)
+        if (n0 > 0) {
+            for (index v = 0; v < n0 - 1; ++v) {
+                addSeedGraphEdge(v, v + 1);
+            }
+            if (n0 > 2)
+                addSeedGraphEdge(0, n0 - 1);
         }
-        if (n0 > 2)
-            addSeedGraphEdge(0, n0 - 1);
     } else {
         seedGraphData.reserve(2 * initGraph.numberOfEdges()
                               + 2 * (n - initGraph.numberOfNodes()) * k);
@@ -183,11 +186,14 @@ Graph BarabasiAlbertGenerator::generateBatagelj() {
     if (initGraph.numberOfNodes() == 0) {
         M.reserve(2 * n0 + 2 * (n - n0) * k);
 
-        // initialize n0 connected nodes
-        for (index v = 0; v < n0 - 1; ++v) {
-            addEdge(v, v + 1);
+        // initialize n0 connected nodes; n0 == 0 would underflow the
+        // unsigned n0 - 1 below into a runaway loop (bus error)
+        if (n0 > 0) {
+            for (index v = 0; v < n0 - 1; ++v) {
+                addEdge(v, v + 1);
+            }
+            addEdge(0, n0 - 1);
         }
-        addEdge(0, n0 - 1);
     } else {
         M.reserve(2 * initGraph.numberOfEdges() + 2 * (n - initGraph.numberOfNodes()) * k);
 
