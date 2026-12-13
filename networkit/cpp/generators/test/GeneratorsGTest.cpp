@@ -1525,3 +1525,19 @@ TEST_F(GeneratorsGTest, testPowerLawDegreeSequenceFromGraph) {
 
 } // namespace
 } // namespace NetworKit
+TEST_F(GeneratorsGTest, testRmatGeneratorDegenerateParametersThrow) {
+    // Regression: scale=0 hung the alias-table construction in the ctor;
+    // an edgeFactor too large for the node count made the unweighted
+    // generate() loop ("while edges < wantedEdges") spin forever — a
+    // simple graph on N nodes has at most N*(N-1)/2 edges.
+    EXPECT_THROW(RmatGenerator(0, 8, 0.4, 0.2, 0.2, 0.2).generate(),
+                 std::invalid_argument);
+    EXPECT_THROW(RmatGenerator(1, 8, 0.4, 0.2, 0.2, 0.2).generate(),
+                 std::invalid_argument);
+    EXPECT_THROW(RmatGenerator(4, 8, 0.4, 0.2, 0.2, 0.2).generate(),
+                 std::invalid_argument);
+    EXPECT_NO_THROW(RmatGenerator(5, 8, 0.4, 0.2, 0.2, 0.2).generate()); // 32 nodes, 256 <= 496
+    EXPECT_NO_THROW(RmatGenerator(3, 2, 0.4, 0.2, 0.2, 0.2).generate()); // 8 nodes, 16 <= 28
+}
+
+} /* namespace NetworKit */

@@ -272,5 +272,24 @@ class TestGraph(unittest.TestCase):
         self.assertEqual(G.numberOfEdges(), n * nbrs)
 
 
+    def testRmatGeneratorDegenerateParameters(self):
+        # Regression: scale=0 hung the ctor alias table; edgeFactor > n-1
+        # hung generate() forever (simple-graph edge bound).
+        self.assertRaises(
+            ValueError, nk.generators.RmatGenerator, 0, 8, 0.4, 0.2, 0.2, 0.2
+        )
+        self.assertRaises(
+            ValueError,
+            nk.generators.RmatGenerator(1, 8, 0.4, 0.2, 0.2, 0.2).generate,
+        )
+        self.assertRaises(
+            ValueError,
+            nk.generators.RmatGenerator(4, 8, 0.4, 0.2, 0.2, 0.2).generate,
+        )
+        G = nk.generators.RmatGenerator(5, 8, 0.4, 0.2, 0.2, 0.2).generate()
+        self.assertEqual(G.numberOfNodes(), 32)
+        G2 = nk.generators.RmatGenerator(3, 2, 0.4, 0.2, 0.2, 0.2).generate()
+        self.assertEqual(G2.numberOfNodes(), 8)
+
 if __name__ == "__main__":
     unittest.main()

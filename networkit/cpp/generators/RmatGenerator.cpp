@@ -78,6 +78,11 @@ RmatGenerator::RmatGenerator(count scale, count edgeFactor, double a, double b, 
       discardSelfLoops(discardSelfLoops) {
     if (scale > 63)
         throw std::runtime_error("Cannot generate more than 2^63 nodes");
+    if (scale == 0) {
+        // 2^0 = 1 node: degenerate for the R-Mat model, and the alias-table
+        // construction used to hang for this size.
+        throw std::invalid_argument("RmatGenerator: scale must be at least 1 (2^scale nodes)");
+    }
     double sum = a + b + c + d;
     INFO("sum of probabilities: ", sum);
     if (!Aux::NumericTools::equal(sum, 1.0, 0.0001))
