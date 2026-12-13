@@ -26,10 +26,15 @@ void PivotMDS::run() {
     }
     std::vector<node> pivots = GraphTools::randomNodes(*G, numPivots);
 
+    // All node-id-indexed containers must cover the full id range: on graphs
+    // with deleted nodes, live ids (pivots, Dijkstra relaxations, triplets)
+    // reach upperNodeIdBound()-1 while numberOfNodes() is smaller.
+    const count z = G->upperNodeIdBound();
+
     std::vector<Triplet> triplets;
     for (index j = 0; j < numPivots; ++j) { // compute distances from pivots to other nodes
-        Aux::PrioQueue<edgeweight, node> PQ(n);
-        std::vector<edgeweight> dist(n, std::numeric_limits<edgeweight>::infinity());
+        Aux::PrioQueue<edgeweight, node> PQ(z);
+        std::vector<edgeweight> dist(z, std::numeric_limits<edgeweight>::infinity());
 
         dist[pivots[j]] = 0;
         PQ.insert(0, pivots[j]);
@@ -46,7 +51,7 @@ void PivotMDS::run() {
     }
 
     // double center the squared distance matrix
-    std::vector<double> rowMean(n, 0.0);
+    std::vector<double> rowMean(z, 0.0);
     std::vector<double> colMean(numPivots, 0.0);
 
     for (Triplet &triplet : triplets) {
@@ -57,7 +62,7 @@ void PivotMDS::run() {
     double grandMean = 0.0;
     double rowDivisor = 1.0 / (2.0 * (double)n);
     double colDivisor = 1.0 / (2.0 * (double)numPivots);
-    for (index i = 0; i < n; ++i) {
+    for (index i = 0; i < z; ++i) { // rows of deleted nodes stay 0
         grandMean += rowMean[i] * rowDivisor;
     }
 
@@ -69,7 +74,7 @@ void PivotMDS::run() {
         triplet.value = triplet.value - rowMean[triplet.row] - colMean[triplet.column] + grandMean;
     }
 
-    CSRMatrix C(n, numPivots, triplets);
+    CSRMatrix C(z, numPivots, triplets);
 
     // compute C^T * C
     CSRMatrix CC = CSRMatrix::mTmMultiply(C, C);
@@ -84,7 +89,7 @@ void PivotMDS::run() {
         Vector pos = C * eigenvector;
 
 #pragma omp parallel for
-        for (omp_index i = 0; i < static_cast<omp_index>(n); ++i) {
+        for (omp_index i = 0; i < static_cast<omp_index>(z); ++i) {
             vertexCoordinates[i][d] = pos[i];
         }
 

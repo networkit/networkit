@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 
 import unittest
+import math
+
 import networkit as nk
 
 
@@ -158,6 +160,23 @@ class TestViz(unittest.TestCase):
 
         ldme = maxent.ldme()
         self.assertIsInstance(ldme, float)
+
+    def testPivotMDSDeletedNodes(self):
+        # Regression: dist/rowMean/CSRMatrix sized by numberOfNodes() but
+        # indexed by node id (OOB with deleted nodes); coordinates loop
+        # skipped live ids >= numberOfNodes().
+        G = nk.Graph(6)
+        G.addEdge(1, 2)
+        G.addEdge(2, 3)
+        G.addEdge(3, 4)
+        G.addEdge(4, 5)
+        G.removeNode(0)  # live ids 1..5, numberOfNodes=5 < upper=6
+        m = nk.viz.PivotMDS(G, 2, 2)
+        m.run()
+        coords = m.getCoordinates()
+        self.assertEqual(len(coords), G.upperNodeIdBound())
+        for u in (1, 2, 3, 4, 5):
+            self.assertFalse(math.isnan(coords[u][0]))
 
 if __name__ == "__main__":
     unittest.main()
