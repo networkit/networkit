@@ -2721,6 +2721,22 @@ TEST_F(GraphToolsGTest, testRandomNodesDeletedNodes) {
             EXPECT_TRUE(G.hasNode(u));
         }
     }
-}
+    class GraphToolsPlainGTest : public ::testing::Test {};
+
+    TEST_F(GraphToolsPlainGTest, testRandomNeighborInvalidNodeThrows) {
+        // Regression: randomNeighbor called G.degree(u) on an unvalidated u —
+        // out-of-range/deleted nodes hit the debug assert (SIGABRT at
+        // AdjListGraph.hpp:1015) or read outEdges OOB in release builds.
+        Graph G(5);
+        G.addEdge(0, 1);
+        G.addEdge(1, 2);
+        G.removeNode(2);
+
+        EXPECT_THROW(GraphTools::randomNeighbor(G, 100), std::invalid_argument);
+        EXPECT_THROW(GraphTools::randomNeighbor(G, 2), std::invalid_argument); // deleted
+        EXPECT_EQ(GraphTools::randomNeighbor(G, 3), none); // isolated live -> none
+        const node n = GraphTools::randomNeighbor(G, 0);
+        EXPECT_TRUE(G.hasEdge(0, n));
+    }
 
 } // namespace NetworKit

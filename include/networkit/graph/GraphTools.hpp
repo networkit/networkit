@@ -5,6 +5,7 @@
 #include <cmath>
 #include <random>
 #include <span>
+#include <stdexcept>
 #include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
@@ -116,6 +117,9 @@ std::vector<typename GraphT::NodeT> randomNodes(const GraphT &G, count n);
  */
 template <class GraphT>
 typename GraphT::NodeT randomNeighbor(const GraphT &G, typename GraphT::NodeT u) {
+    if (!G.hasNode(u)) {
+        throw std::invalid_argument("GraphTools::randomNeighbor: node is not in the graph");
+    }
     if (!G.degree(u))
         return NullNodeId<typename GraphT::NodeT>;
 
