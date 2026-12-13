@@ -84,6 +84,26 @@ TEST_F(IndependentSetGTest, testLubyWithDeletedNodes) {
     ASSERT_THAT(independentSet, SizeIs(G.upperNodeIdBound()));
     EXPECT_FALSE(independentSet[0]);
     EXPECT_TRUE(luby.isIndependentSet(independentSet, G));
+TEST_F(IndependentSetGTest, testLubyWithDeletedNodesAndSelfLoops) {
+    // Regression: Luby::run sized its internal vectors by numberOfNodes()
+    // while indexing them by node id (out of bounds with deleted nodes) and
+    // never deactivated nodes with self-loops (infinite loop).
+    Aux::Random::setSeed(42, true);
+    Graph G(10);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(3, 4);
+    G.addEdge(7, 8);
+    G.removeNode(0);
+    G.removeNode(5);
+    G.addEdge(6, 6); // self-loop
+
+    Luby luby;
+    std::vector<bool> I = luby.run(G);
+
+    EXPECT_EQ(I.size(), G.upperNodeIdBound());
+    EXPECT_FALSE(I[6]);
+    EXPECT_TRUE(luby.isIndependentSet(I, G));
 }
 
 } /* namespace NetworKit */

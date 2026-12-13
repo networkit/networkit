@@ -18,7 +18,11 @@ std::vector<bool> Luby::run(const Graph &G) {
     std::vector<bool> I(G.upperNodeIdBound(), false); // independent set $I = \emptyset$
     // instead of pruning the graph, store here whether a node in G is still in G'
     std::vector<bool> V(G.upperNodeIdBound(), false);
-    G.forNodes([&](node u) { V[u] = true; });
+
+    // Deleted nodes are never active; nodes with self-loops can never be part
+    // of an independent set, so they must not stay active (this previously
+    // led to an infinite loop).
+    G.forNodes([&](node u) { V[u] = !G.hasEdge(u, u); });
 
     // test if there are no active nodes left (G' is empty)
     auto empty = [&]() {

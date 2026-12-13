@@ -46,6 +46,22 @@ class TestGraphTools(unittest.TestCase):
 		self.assertFalse(res[0])
 		self.assertTrue(luby.isIndependentSet(res, G))
 		self.assertGreaterEqual(sum(res), 1)
+	def testLubyWithDeletedNodesAndSelfLoops(self):
+		# Regression: internal vectors were sized to numberOfNodes() but
+		# indexed by node id (out of bounds with deleted nodes) and nodes
+		# with self-loops were never deactivated (infinite loop).
+		G = nk.Graph(10)
+		for u, v in [(0, 1), (1, 2), (3, 4), (7, 8)]:
+			G.addEdge(u, v)
+		G.removeNode(0)
+		G.removeNode(5)
+		G.addEdge(6, 6)
+
+		luby = nk.independentset.Luby()
+		res = luby.run(G)
+		self.assertEqual(len(res), G.upperNodeIdBound())
+		self.assertFalse(res[6])
+		self.assertTrue(luby.isIndependentSet(res, G))
 
 if __name__ == "__main__":
 	unittest.main()
