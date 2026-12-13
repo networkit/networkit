@@ -1073,6 +1073,27 @@ class TestCentralityParameterValidation(unittest.TestCase):
         with self.assertRaises(ValueError):
             nk.centrality.ApproxCloseness(G, 6, -1.0)
 
+    def testGedWalkInvalidWeightsAndAlpha(self):
+        # Regression: weights outside [0,1] hit a debug-only assert inside
+        # parallelForEdges (SIGABRT); alpha too large hit debug-only
+        # asserts. Both are ValueError now.
+        G = nk.Graph(6, weighted=True)
+        for i in range(6):
+            G.addEdge(i, (i + 1) % 6, 2.0)
+        self.assertRaises(ValueError, nk.centrality.GedWalk, G, 2, 0.1)
+        G2 = nk.Graph(6, weighted=True)
+        for i in range(6):
+            G2.addEdge(i, (i + 1) % 6, 0.5)
+        nk.centrality.GedWalk(G2, 2, 0.1)  # valid weights: no throw
+        self.assertRaises(
+            ValueError,
+            nk.centrality.GedWalk,
+            G2,
+            2,
+            0.1,
+            1.0,
+            nk.centrality.BoundStrategy.GEOMETRIC,
+        )
 
 if __name__ == "__main__":
     unittest.main()

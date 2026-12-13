@@ -3169,4 +3169,32 @@ TEST_F(CentralityGTest, testComplexPathsAllNodes) {
     }
 }
 
+class GedWalkValidationGTest : public ::testing::Test {};
+
+TEST_F(GedWalkValidationGTest, testGedWalkValidatesWeightsAndAlpha) {
+    // Regression: edge weights outside [0,1] hit a debug-only assert
+    // inside parallelForEdges (SIGABRT; three threads aborted in one
+    // python run); release builds proceeded with invalid bounds. An
+    // alpha too large for the bound formulas hit debug-only asserts in
+    // scoreOfGroup; release produced negative/undefined bounds.
+    Graph G(6, true); // weighted
+    for (int i = 0; i < 6; i++) {
+        G.addEdge(i, (i + 1) % 6, 2.0); // weights > 1
+    }
+    EXPECT_THROW(GedWalk(G, 2, 0.1), std::invalid_argument);
+
+    Graph G2(6, true);
+    for (int i = 0; i < 6; i++) {
+        G2.addEdge(i, (i + 1) % 6, 0.5); // weights within [0,1]
+    }
+    EXPECT_NO_THROW(GedWalk(G2, 2, 0.1));
+
+    // alpha = 1.0 with degInMax = 1 -> alpha * degInMax >= 1
+    EXPECT_THROW(
+        GedWalk(G2, 2, 0.1, 1.0, GedWalk::BoundStrategy::GEOMETRIC),
+        std::invalid_argument);
+    // automatic alpha (<= 0) stays valid
+    EXPECT_NO_THROW(GedWalk(G2, 2, 0.1, -1.0));
+}
+
 } /* namespace NetworKit */
