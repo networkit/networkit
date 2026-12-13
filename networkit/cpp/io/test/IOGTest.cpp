@@ -1187,6 +1187,20 @@ TEST_F(IOGTest, testBinaryEdgeListPartitionWriterAndReader) {
     EXPECT_EQ(Q.upperBound(), P[4] + 1);
 }
 
+TEST_F(IOGTest, testKONECTGraphReaderMalformedFiles) {
+    // Empty/truncated/garbage files dereferenced the end iterator of the memory
+    // mapped file (SIGSEGV). They must raise instead.
+    KONECTGraphReader reader;
+    std::string path = "output/test_malformed.konect";
+    const std::vector<std::string> contents = {"", "\n\n", std::string(64, '\0'), "%\n1 2\n"};
+    for (const auto &content : contents) {
+        std::ofstream file(path.data(), std::ios::binary | std::ios::out);
+        file << content;
+        file.close();
+        EXPECT_THROW(reader.read(path), std::runtime_error);
+    }
+}
+
 TEST_F(IOGTest, testKONECTGraphReader) {
     KONECTGraphReader reader;
     Graph G = reader.read("input/foodweb-baydry.konect");
