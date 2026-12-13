@@ -6,12 +6,17 @@
  */
 
 #include <networkit/distance/Eccentricity.hpp>
+
+#include <stdexcept>
 #include <networkit/graph/BFS.hpp>
 
 namespace NetworKit {
 
 std::pair<node, count> Eccentricity::getValue(const Graph &G, node u) {
-    assert(G.hasNode(u));
+    // Public entry point (also exposed to Python): a deleted/invalid node used to
+    // hit a debug assert and read stale adjacency slots in release builds.
+    if (!G.hasNode(u))
+        throw std::invalid_argument("Eccentricity::getValue: node not in the graph");
     count ecc = 0;
     node res = none;
     Traversal::BFSfrom(G, u, [&](node v, count dist) {
