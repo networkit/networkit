@@ -26,14 +26,16 @@ GenericCover<IndexType>::GenericCover(const GenericPartition<IndexType> &p)
 
 template <IntegralValue IndexType>
 bool GenericCover<IndexType>::contains(IndexType e) const {
-    // e is in the element index range and the entry is not empty
-    return (e <= z) && (!data[e].empty());
+    // e is in the element index range and the entry is not empty. Bound by
+    // data.size(), not z: degenerate covers (default-constructed, or Cover(0)
+    // whose z member underflows) have fewer entries than z claims.
+    return (e < data.size()) && (!data[e].empty());
 }
 
 template <IntegralValue IndexType>
 bool GenericCover<IndexType>::inSameSubset(IndexType e1, IndexType e2) const {
-    assert(e1 <= z);
-    assert(e2 <= z);
+    assert(e1 < data.size());
+    assert(e2 < data.size());
     assert(!data[e1].empty());
     // elements cannot be unassigned - it may be possible to change this behavior
     assert(!data[e2].empty());
@@ -47,7 +49,7 @@ template <IntegralValue IndexType>
 std::set<IndexType> GenericCover<IndexType>::getMembers(IndexType s) const {
     assert(s <= omega);
     std::set<IndexType> members;
-    for (IndexType e = 0; e <= this->z; ++e) {
+    for (IndexType e = 0; e < data.size(); ++e) {
         for (IndexType t : data[e]) {
             if (t == s) {
                 members.insert(e);
@@ -90,7 +92,7 @@ IndexType GenericCover<IndexType>::toSingleton(IndexType e) {
 
 template <IntegralValue IndexType>
 void GenericCover<IndexType>::allToSingletons() {
-    for (IndexType e = 0; e <= this->z; ++e) {
+    for (IndexType e = 0; e < data.size(); ++e) {
         toSingleton(e);
     }
 }
@@ -101,7 +103,7 @@ void GenericCover<IndexType>::mergeSubsets(IndexType s, IndexType t) {
     assert(t <= omega);
     if (s != t) {
         IndexType m = newSubsetId(); // new id for merged set
-        for (IndexType e = 0; e <= this->z; ++e) {
+        for (IndexType e = 0; e < data.size(); ++e) {
             typename std::set<IndexType>::iterator its = data[e].find(s);
             typename std::set<IndexType>::iterator itt = data[e].find(t);
             if (its != data[e].end()) {

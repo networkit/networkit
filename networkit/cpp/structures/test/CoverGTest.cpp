@@ -12,6 +12,8 @@
 #include <cstdint>
 #include <set>
 
+#include <networkit/centrality/CoreDecomposition.hpp>
+#include <networkit/graph/Graph.hpp>
 #include <networkit/structures/Cover.hpp>
 
 namespace NetworKit {
@@ -282,6 +284,37 @@ using GenericCoverTestTypes =
 INSTANTIATE_TYPED_TEST_SUITE_P(TestGenericCover, GenericCoverGTest, GenericCoverTestTypes, );
 
 static_assert(std::same_as<Cover, GenericCover<index>>);
+
+class GenericCoverEdgeGTest : public ::testing::Test {};
+
+TEST_F(GenericCoverEdgeGTest, testDegenerateCoversDoNotCrash) {
+    // Regression: degenerate covers had inconsistent state — the default
+    // cover claims 1 element (z=0 -> numberOfElements()==z+1) while data is
+    // empty, and Cover(0) underflows the z member to 2^64-1. Iterations
+    // bounded by z read data out of bounds (SIGSEGV); they are now bounded
+    // by data.size().
+    Cover def;
+    EXPECT_EQ(def.numberOfSubsets(), 0);
+    EXPECT_FALSE(def.contains(0));
+    EXPECT_NO_THROW(def.allToSingletons());
+    EXPECT_TRUE(def.getMembers(0).empty());
+
+    Cover zero(0);
+    EXPECT_EQ(zero.numberOfElements(), 0);
+    EXPECT_EQ(zero.numberOfSubsets(), 0);
+    EXPECT_FALSE(zero.contains(0));
+}
+
+TEST_F(GenericCoverEdgeGTest, testCoreDecompositionEmptyGraphCover) {
+    // Regression: CoreDecomposition::getCover() on an empty graph returned
+    // a Cover(0)-state cover whose z member underflowed; a subsequent
+    // numberOfSubsets() read data out of bounds (SIGSEGV).
+    Graph G(0);
+    CoreDecomposition cd(G);
+    cd.run();
+    Cover c = cd.getCover();
+    EXPECT_EQ(c.numberOfSubsets(), 0);
+}
 
 } // namespace
 } // namespace NetworKit

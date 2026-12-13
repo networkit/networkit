@@ -231,7 +231,7 @@ private:
 template <IntegralValue IndexType>
 template <typename Callback>
 inline void GenericCover<IndexType>::forEntries(Callback handle) const {
-    for (IndexType e = 0; e <= this->z; e += 1) {
+    for (IndexType e = 0; e < data.size(); e += 1) {
         handle(e, data[e]);
     }
 }
@@ -240,7 +240,7 @@ template <IntegralValue IndexType>
 template <typename Callback>
 inline void GenericCover<IndexType>::parallelForEntries(Callback handle) const {
 #pragma omp parallel for
-    for (omp_index e = 0; e <= static_cast<omp_index>(this->z); e += 1) {
+    for (omp_index e = 0; e < static_cast<omp_index>(data.size()); e += 1) {
         handle(static_cast<IndexType>(e), data[static_cast<IndexType>(e)]);
     }
 }

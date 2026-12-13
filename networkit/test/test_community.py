@@ -471,6 +471,14 @@ class TestCommunity(unittest.TestCase):
 			partial[u] = 0
 		with self.assertRaises(ValueError):
 			Cov.getQuality(partial, G)
+	def testCoreDecompositionEmptyGraphCover(self):
+		# Regression: getCover() on an empty graph returned a degenerate
+		# Cover whose z member underflowed (Cover(0) -> z = 2^64-1); the
+		# caller's numberOfSubsets() then read data out of bounds (SIGSEGV).
+		cd = nk.community.CoreDecomposition(nk.Graph(0))
+		cd.run()
+		cover = cd.getCover()
+		self.assertEqual(cover.numberOfSubsets(), 0)
 
 if __name__ == "__main__":
 	unittest.main()
