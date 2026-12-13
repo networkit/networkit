@@ -39,4 +39,25 @@ TEST_F(DistMeasuresGTest, testAlgebraicDistanceIndex) {
     EXPECT_GE(1e-12, adSum) << "algebraic distances should converge towards zero";
 }
 
+TEST_F(DistMeasuresGTest, testAlgebraicDistanceIndexDeletedNodesAndIsolated) {
+    // Regression: loads was sized by numberOfNodes() while indexed by node
+    // id (out of bounds with deleted nodes), and isolated nodes produced
+    // NaN loads (0/0 in the update step) that run() masked to 0.
+    Graph G(6);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 4);
+    G.removeNode(0); // live ids 1..5; node 5 isolated; numberOfNodes=5 < upper=6
+
+    AlgebraicDistanceIndex ad(G, 2, 3, 0.5);
+    ad.preprocess();
+
+    EXPECT_NO_THROW(ad.run(1, 4));
+    const double d = ad.run(1, 5);
+    EXPECT_FALSE(std::isnan(d));
+    // with the NaN guard the isolated node's load decays from its random
+    // initialization instead of being masked to exactly 0
+    EXPECT_GT(d, 0.0);
+}
+
 } /* namespace NetworKit */

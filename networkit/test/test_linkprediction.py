@@ -24,6 +24,21 @@ class TestLinkprediction(unittest.TestCase):
 		ADI.preprocess()
 		self.assertAlmostEqual(ADI.run(0,7), 0.31, delta=0.25)	
 	
+	def testAlgebraicDistanceIndexDeletedNodesAndIsolated(self):
+		# Regression: loads sized by numberOfNodes() but indexed by node id
+		# (OOB with deleted nodes); isolated nodes produced NaN loads that
+		# run() masked to 0.
+		G = nk.Graph(6)
+		G.addEdge(1, 2)
+		G.addEdge(2, 3)
+		G.addEdge(3, 4)
+		G.removeNode(0)  # live ids 1..5, node 5 isolated, numberOfNodes=5 < upper=6
+		adi = nk.linkprediction.AlgebraicDistanceIndex(G, 2, 3)
+		adi.preprocess()
+		d = adi.run(1, 5)
+		# assertGreater fails on NaN and on the masked 0.0
+		self.assertGreater(d, 0.0)
+
 	def testCommonNeighborsIndex(self):
 		CNI = nk.linkprediction.CommonNeighborsIndex()
 		CNI.setGraph(self.L)
