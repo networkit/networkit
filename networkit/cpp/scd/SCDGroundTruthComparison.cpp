@@ -1,4 +1,6 @@
+#include <stdexcept>
 #include <string>
+
 #include <networkit/auxiliary/SignalHandling.hpp>
 #include <networkit/scd/SCDGroundTruthComparison.hpp>
 
@@ -6,7 +8,16 @@ namespace NetworKit {
 SCDGroundTruthComparison::SCDGroundTruthComparison(const Graph &g, const Cover &groundTruth,
                                                    const std::map<node, std::set<node>> &found,
                                                    bool ignoreSeeds)
-    : g(&g), groundTruth(&groundTruth), found(&found), ignoreSeeds(ignoreSeeds) {}
+    : g(&g), groundTruth(&groundTruth), found(&found), ignoreSeeds(ignoreSeeds) {
+    // run() indexes the cover by node id (up to upperNodeIdBound()-1); a
+    // cover with fewer elements would be an out-of-bounds read (segfault).
+    // (upperBound() is subset-based, so numberOfElements() is the right check.)
+    if (groundTruth.numberOfElements() < g.upperNodeIdBound()) {
+        throw std::invalid_argument(
+            "SCDGroundTruthComparison: ground truth cover must provide an entry "
+            "for each node id (numberOfElements >= upperNodeIdBound())");
+    }
+}
 
 void SCDGroundTruthComparison::run() {
     Aux::SignalHandler handler;
@@ -30,6 +41,12 @@ void SCDGroundTruthComparison::run() {
     });
 
     for (const auto &it : *found) {
+        // foundSizes is indexed by the seed node id; an out-of-range seed
+        // would be an out-of-bounds write.
+        if (it.first >= g->upperNodeIdBound()) {
+            throw std::invalid_argument(
+                "SCDGroundTruthComparison: found community seed node is out of range");
+        }
         for (node u : it.second) {
             if (g->hasNode(u)) {
                 ++foundSizes[it.first];

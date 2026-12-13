@@ -22,6 +22,7 @@
 #include <networkit/scd/LocalTightnessExpansion.hpp>
 #include <networkit/scd/PageRankNibble.hpp>
 #include <networkit/scd/RandomBFS.hpp>
+#include <networkit/scd/SCDGroundTruthComparison.hpp>
 #include <networkit/scd/SelectiveCommunityDetector.hpp>
 #include <networkit/scd/SetConductance.hpp>
 #include <networkit/scd/TCE.hpp>
@@ -461,6 +462,36 @@ TEST_F(SelectiveCDGTest, testDeletedSeedIsRejected) {
     EXPECT_THAT([&]() -> void { LocalT(G).expandOneCommunity(deletedSeed); }, notANode);
     EXPECT_THAT([&]() -> void { CliqueDetect(G).expandOneCommunity(2); }, notANode);
     EXPECT_THAT([&]() -> void { TwoPhaseL(G).run(deletedSeed); }, notANode);
+TEST_F(SelectiveCDGTest, testSCDGroundTruthComparisonValidatesCoverAndSeeds) {
+    // Regression: run() indexed the ground-truth cover and the foundSizes
+    // vector by node id without validation; a too-small cover (e.g. sized
+    // numberOfNodes() on a graph with deleted nodes) was an out-of-bounds
+    // read (segfault) and an out-of-range seed an out-of-bounds write.
+    Graph G(6);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 4);
+    G.addEdge(4, 5);
+    G.addEdge(5, 0);
+    G.removeNode(0);
+
+    Cover smallCover(G.numberOfNodes()); // smaller than upperNodeIdBound()
+    smallCover.allToSingletons();
+    std::map<node, std::set<node>> found{{1, {1}}};
+    EXPECT_THROW(SCDGroundTruthComparison(G, smallCover, found, false),
+                 std::invalid_argument);
+
+    Cover full(G.upperNodeIdBound());
+    full.allToSingletons();
+    std::map<node, std::set<node>> badSeed{{99, {1}}};
+    SCDGroundTruthComparison cmpBad(G, full, badSeed, false);
+    EXPECT_THROW(cmpBad.run(), std::invalid_argument);
+
+    std::map<node, std::set<node>> ok{{1, {1}}};
+    SCDGroundTruthComparison cmpOk(G, full, ok, false);
+    EXPECT_NO_THROW(cmpOk.run());
+    EXPECT_GT(cmpOk.getAverageF1(), 0.0);
 }
 
 } /* namespace NetworKit */
