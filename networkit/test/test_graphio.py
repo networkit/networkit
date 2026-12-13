@@ -227,6 +227,31 @@ class TestGraphIO(unittest.TestCase):
                 G1 = nk.graphio.readGraph(filename, format, *kargs)
             self.checkStatic(G, G1)
 
+    def testSnapWriterDeletedNodes(self):
+        # Regression: the SNAP writer emitted ORIGINAL node ids with a
+        # numberOfNodes header -> self-inconsistent file on hole graphs.
+        # (SNAPGraphReader expects real SNAP files and cannot parse the
+        # writer's makeshift "p" format — a pre-existing mismatch; the
+        # file content is verified directly here.)
+        G = nk.Graph(8)
+        G.addEdge(1, 2)
+        G.addEdge(2, 4)
+        G.addEdge(4, 5)
+        G.removeNode(0)
+        G.removeNode(3)
+        G.removeNode(7)
+        path = "output/testSnapWriterDeletedNodes.snap"
+        nk.writeGraph(G, path, nk.Format.SNAP)
+        with open(path) as f:
+            lines = [l.strip() for l in f if l.strip()]
+        self.assertEqual(lines[0], "p 5 3 u u 0")
+        for l in lines[1:]:
+            u, v = map(int, l.split())
+            self.assertLess(u, 5)
+            self.assertLess(v, 5)
+        self.assertEqual(len(lines) - 1, 3)
+        os.remove(path)
+
     def testGuessFormat(self):
         instances = [
             ("airfoil1.graph", nk.Format.METIS),

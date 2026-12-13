@@ -15,6 +15,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
@@ -2311,6 +2312,47 @@ TEST_F(IOGTest, testWriteReadNonContinuousDirectedEdgesIndexed) {
         EXPECT_TRUE(readGraph.hasEdge(u, v)) << "edgeById(" << id << ") gives non-edge";
         EXPECT_EQ(readGraph.edgeId(u, v), id) << "edgeId(edgeById(" << id << "))";
     }
+}
+
+TEST_F(IOGTest, testSNAPGraphWriterDeletedNodes) {
+    // Regression: write() emitted ORIGINAL node ids while the header
+    // declared numberOfNodes(); on graphs with deleted nodes the edges
+    // referenced ids beyond the declared count (a self-inconsistent
+    // file). Ids are compacted now, like the other writers do.
+    // NOTE: SNAPGraphReader expects real SNAP files (no "p" header) and
+    // cannot parse the writer's makeshift format — that writer/reader
+    // mismatch predates this fix (see the writer's FIXME comment); this
+    // test verifies the file content directly.
+    Graph G(8);
+    G.addEdge(1, 2);
+    G.addEdge(2, 4);
+    G.addEdge(4, 5);
+    G.removeNode(0);
+    G.removeNode(3);
+    G.removeNode(7);
+
+    SNAPGraphWriter writer;
+    writer.write(G, "output/snap_deleted_nodes.snap");
+
+    std::ifstream file("output/snap_deleted_nodes.snap");
+    ASSERT_TRUE(file);
+    std::string header;
+    std::getline(file, header);
+    EXPECT_EQ(header, "p 5 3 u u 0");
+    std::string line;
+    count edges = 0;
+    while (std::getline(file, line)) {
+        if (line.empty()) {
+            continue;
+        }
+        std::istringstream iss(line);
+        node u, v;
+        ASSERT_TRUE(iss >> u >> v);
+        EXPECT_LT(u, 5u);
+        EXPECT_LT(v, 5u);
+        ++edges;
+    }
+    EXPECT_EQ(edges, 3);
 }
 
 } /* namespace NetworKit */
