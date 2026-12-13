@@ -1196,4 +1196,29 @@ TEST_F(CommunityGTest, testLFM) {
     Aux::setNumberOfThreads(numThreads);
 }
 
+TEST_F(CommunityGTest, testRandMeasuresRejectUnassignedNodes) {
+    // Regression: unassigned partition nodes hit assert(C != none) (debug
+    // abort) or indexed the size vectors at `none` (release OOB write) in
+    // NodeStructuralRandMeasure / AdjustedRandMeasure / JaccardMeasure.
+    Graph G(4);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 0);
+
+    Partition unassigned(4); // every node unassigned (none)
+
+    NodeStructuralRandMeasure nsrm;
+    AdjustedRandMeasure arm;
+    JaccardMeasure jaccard;
+    EXPECT_THROW(nsrm.getDissimilarity(G, unassigned, unassigned), std::invalid_argument);
+    EXPECT_THROW(arm.getDissimilarity(G, unassigned, unassigned), std::invalid_argument);
+    EXPECT_THROW(jaccard.getDissimilarity(G, unassigned, unassigned), std::invalid_argument);
+
+    // assigned partitions still compute
+    ClusteringGenerator generator;
+    Partition assigned = generator.makeContinuousBalancedClustering(G, 2);
+    EXPECT_NO_THROW(nsrm.getDissimilarity(G, assigned, assigned));
+}
+
 } /* namespace NetworKit */
