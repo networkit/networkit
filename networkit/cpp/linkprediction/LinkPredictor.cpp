@@ -26,6 +26,19 @@ void LinkPredictor::setGraph(const Graph &newGraph) {
 
 std::vector<LinkPredictor::prediction>
 LinkPredictor::runOn(std::vector<std::pair<node, node>> nodePairs) {
+    // Validate before the parallel region: an exception escaping an OpenMP
+    // region calls std::terminate, so the per-pair run() checks below would
+    // otherwise abort the process instead of reporting the bad input.
+    if (G == nullptr) {
+        throw std::logic_error("Set a graph first.");
+    } else if (G->isDirected()) {
+        throw std::invalid_argument("Only undirected graphs accepted.");
+    }
+    for (const auto &pair : nodePairs) {
+        if (!G->hasNode(pair.first) || !G->hasNode(pair.second)) {
+            throw std::invalid_argument("Invalid node provided.");
+        }
+    }
     std::vector<prediction> predictions(nodePairs.size());
     Aux::Parallel::sort(nodePairs.begin(), nodePairs.end());
 #pragma omp parallel for schedule(dynamic) shared(predictions)
@@ -50,6 +63,9 @@ double LinkPredictor::run(node u, node v) {
 }
 
 std::vector<LinkPredictor::prediction> LinkPredictor::runAll() {
+    if (G == nullptr) {
+        throw std::logic_error("Set a graph first.");
+    }
     std::vector<std::pair<node, node>> nodePairs;
     // Exclude all node-pairs that are already connected and ensure u != v for all node-pairs (u,
     // v).

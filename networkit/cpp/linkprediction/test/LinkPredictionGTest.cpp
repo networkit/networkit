@@ -337,4 +337,22 @@ TEST_F(LinkPredictionGTest, testSameCommunityIndex) {
     }
 }
 
+TEST_F(LinkPredictionGTest, testRunOnRunAllValidateBeforeParallelRegion) {
+    // Regression: run()/runOn()/runAll() validation used to throw inside
+    // the OpenMP parallel region (or dereference a null graph); an
+    // exception escaping an OMP region calls std::terminate (the process
+    // aborts instead of reporting the bad input).
+    CommonNeighborsIndex cni(G);
+    EXPECT_THROW(cni.runOn({{0, 100}}), std::invalid_argument);
+    EXPECT_NO_THROW(cni.runOn({{0, 1}}));
+
+    Graph directed(4, false, true); // (n, weighted, directed)
+    directed.addEdge(0, 1);
+    CommonNeighborsIndex dni(directed);
+    EXPECT_THROW(dni.runAll(), std::invalid_argument);
+
+    KatzIndex katz; // no graph set
+    EXPECT_THROW(katz.runOn({{0, 1}}), std::logic_error);
+}
+
 } // namespace NetworKit

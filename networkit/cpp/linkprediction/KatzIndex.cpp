@@ -9,6 +9,8 @@
 #include <unordered_map>
 
 #include <networkit/auxiliary/Parallel.hpp>
+#include <stdexcept>
+
 #include <networkit/linkprediction/KatzIndex.hpp>
 #include <networkit/linkprediction/PredictionsSorter.hpp>
 
@@ -61,6 +63,19 @@ double KatzIndex::runImpl(node u, node v) {
 
 std::vector<LinkPredictor::prediction>
 KatzIndex::runOn(std::vector<std::pair<node, node>> nodePairs) {
+    // Validate before the parallel region and before dereferencing G (an
+    // exception escaping an OpenMP region calls std::terminate); see the
+    // base class runOn for the rationale.
+    if (G == nullptr) {
+        throw std::logic_error("Set a graph first.");
+    } else if (G->isDirected()) {
+        throw std::invalid_argument("Only undirected graphs accepted.");
+    }
+    for (const auto &pair : nodePairs) {
+        if (!G->hasNode(pair.first) || !G->hasNode(pair.second)) {
+            throw std::invalid_argument("Invalid node provided.");
+        }
+    }
     // Make sure the nodePairs are sorted. This will make use of the caching of the Katz index
     // and will exploit locality in the form of cpu caching as well.
     Aux::Parallel::sort(nodePairs.begin(), nodePairs.end());
