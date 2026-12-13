@@ -502,6 +502,33 @@ class TestCentrality(unittest.TestCase):
 		self.assertEqual(dynOne.getSigmax(0,3), 1.0)
 		self.assertEqual(dynOne.getbcx(), 4.0)	"""
 
+    def testDynBetweennessOneNodeShutdownNoDoubleFree(self):
+        # Regression: DynBetweennessOneNode.__dealloc__ deleted the C++
+        # object without nulling the pointer; the base class
+        # Algorithm.__dealloc__ then ran in the MRO chain and deleted the
+        # same dangling pointer again -> double free -> SIGSEGV at
+        # interpreter shutdown (this is why the DynBetweennessOneNode
+        # tests above are commented out upstream). The check runs a child
+        # process and asserts a clean exit code.
+        import subprocess
+        import sys
+
+        code = (
+            "import networkit as nk\n"
+            "G = nk.Graph(4)\n"
+            "G.addEdge(0, 1); G.addEdge(1, 2); G.addEdge(2, 3); G.addEdge(0, 3)\n"
+            "d = nk.centrality.DynBetweennessOneNode(G, 0)\n"
+            "d.run()\n"
+            "G.addEdge(1, 3)\n"
+            "d.update(nk.dynamics.GraphEvent(nk.dynamics.GraphEventType.EDGE_ADDITION, 1, 3, 1))\n"
+            "print('ok')\n"
+        )
+        p = subprocess.run(
+            [sys.executable, "-c", code], capture_output=True, text=True, timeout=120
+        )
+        self.assertEqual(p.returncode, 0, msg=p.stderr[-500:])
+        self.assertIn("ok", p.stdout)
+
     def testDynKatzCentrality(self):
         CL = nk.centrality.DynKatzCentrality(self.L, 9)
         CL.run()
