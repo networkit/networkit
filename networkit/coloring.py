@@ -27,9 +27,14 @@ class SpectralColoring(object):
 		This function does not need to be called, it is sufficient to call run()
 		for the SpectralColoring-object.
 		"""
-		n = self.graph.numberOfNodes()
+		n = self.graph.upperNodeIdBound()
 		# Ask for as many eigenvectors as the solver allows: eigsh needs k < n, eigs (directed)
-		# needs k < n - 1, and graphs with n <= 2 are solved densely.
+		# needs k < n - 1, and graphs with n <= 2 are solved densely. The matrix
+		# spans the full node id range, and deleted nodes contribute zero-row
+		# eigenvectors that are useless for splitting, so the budget must be
+		# computed against upperNodeIdBound() — against numberOfNodes() the
+		# recursion runs out of eigenvectors on graphs with deleted nodes even
+		# though a proper coloring exists.
 		if n <= 2:
 			cutoff = n - 1
 		elif self.graph.isDirected():
@@ -118,6 +123,23 @@ class SpectralColoring(object):
 		"""
 		if self.graph.numberOfNodes() == 0:
 			self.coloring = {}
+			return
+
+		# A graph with self-loops has no proper coloring at all; the split
+		# recursion could never resolve it (it would only "run out of
+		# eigenvectors" with a misleading message).
+		if self.graph.numberOfSelfLoops() > 0:
+			raise ValueError(
+				"SpectralColoring: graphs with self-loops have no proper coloring"
+			)
+
+		# Without edges every node can share a single color (optimal), and
+		# the zero adjacency matrix would make ARPACK fail with
+		# "Starting vector is zero".
+		if self.graph.numberOfEdges() == 0:
+			self.colors = {0: set(self.graph.iterNodes())}
+			self.nextColor = 1
+			self.buildReverseDict()
 			return
 
 		self.prepareSpectrum()
