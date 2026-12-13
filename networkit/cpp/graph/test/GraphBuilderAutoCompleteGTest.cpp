@@ -546,4 +546,20 @@ TEST_P(GraphBuilderAutoCompleteGTest, testParallelForNodePairs) {
     }
 }
 
+
+TEST_P(GraphBuilderAutoCompleteGTest, testInWeightPreconditions) {
+    // setInWeight/increaseInWeight guarded weighted+directed with asserts only;
+    // in release builds they wrote to the empty in-edge weight array (OOB).
+    GraphBuilder undirected(6, true, false);
+    EXPECT_THROW(undirected.setInWeight(0, 1, 1.0), std::invalid_argument);
+    EXPECT_THROW(undirected.increaseInWeight(0, 1, 1.0), std::invalid_argument);
+
+    GraphBuilder undirectedUnweighted(6, false, false);
+    EXPECT_THROW(undirectedUnweighted.setInWeight(0, 1, 1.0), std::invalid_argument);
+
+    // (the directed happy path is covered by the existing suite; here only the
+    // precondition matters)
+}
+
 } /* namespace NetworKit */
+
