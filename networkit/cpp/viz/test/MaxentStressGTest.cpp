@@ -209,4 +209,31 @@ TEST_F(MaxentStressGTest, testGraphWithDeletedNodes) {
     EXPECT_EQ(warmStart.getCoordinates()[1], start[1]);
 }
 
+TEST_F(MaxentStressGTest, testUserCoordinatesValidation) {
+    // Regression: user coordinates were assigned directly as
+    // vertexCoordinates while coordinatesOf() indexes by ORIGINAL ids;
+    // a per-live-node vector on a hole graph read/wrote out of bounds
+    // (ASan: container-overflow at MaxentStress.cpp:117). The ctor now
+    // requires full id coverage and sufficient dimensions.
+    Graph G(6);
+    for (int i = 0; i < 5; i++) {
+        G.addEdge(i, i + 1);
+    }
+    G.removeNode(0); // live ids 1..5; numberOfNodes=5 < upper=6
+
+    // per-live-node vector (shorter than the id range) -> throw
+    EXPECT_THROW(
+        MaxentStress(G, 2, std::vector<Point<double>>(5, Point<double>(2)), 1, 0.001),
+        std::invalid_argument);
+
+    // full coverage (original-id indexed) works
+    std::vector<Point<double>> coords(G.upperNodeIdBound(), Point<double>(2));
+    MaxentStress ms(G, 2, coords, 1, 0.001);
+    EXPECT_NO_THROW(ms.run());
+    EXPECT_EQ(ms.getCoordinates().size(), G.upperNodeIdBound());
+
+    // points with too few dimensions -> throw
+    EXPECT_THROW(MaxentStress(G, 3, coords, 1, 0.001), std::invalid_argument);
+}
+
 } /* namespace NetworKit */
