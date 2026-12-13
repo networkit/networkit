@@ -330,6 +330,24 @@ class TestDistance(unittest.TestCase):
 					algoDyn.updateBatch(batch)
 					self.assertIsInstance(algoDyn.modified(), bool)
 
+	def testPrunedLandmarkLabelingInvalidNodes(self):
+		# query() must not read out of bounds for nodes that are not in the graph
+		g = nk.Graph(6)
+		g.addEdge(0, 1)
+		g.addEdge(1, 2)
+		g.removeNode(3)
+		for cls in (nk.distance.PrunedLandmarkLabeling, nk.distance.DynPrunedLandmarkLabeling):
+			pll = cls(g)
+			pll.run()
+			self.assertEqual(pll.query(0, 2), 2)
+			with self.assertRaises(ValueError):
+				pll.query(3, 0)
+			with self.assertRaises(ValueError):
+				pll.query(0, 3)
+			with self.assertRaises(ValueError):
+				pll.query(0, 100)
+			with self.assertRaises(ValueError):
+				pll.query(100, 0)
 	def testPrunedLandmarkLabeling(self):
 		for g in self.genERGraphs():
 			pll = nk.distance.PrunedLandmarkLabeling(g)

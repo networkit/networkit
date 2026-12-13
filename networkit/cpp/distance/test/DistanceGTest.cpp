@@ -1555,4 +1555,28 @@ TEST_P(DistanceGTest, testDynPrunedLandmarkLabelingBuildClique) {
     }
 }
 
+TEST_F(DistanceGTest, testPLLQueryThrowsWithInvalidNodes) {
+    Graph G(10);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.removeNode(4);
+
+    PrunedLandmarkLabeling pll(G);
+    pll.run();
+
+    EXPECT_EQ(pll.query(0, 2), 2);
+    EXPECT_THROW(pll.query(4, 0), std::invalid_argument);
+    EXPECT_THROW(pll.query(0, 4), std::invalid_argument);
+    EXPECT_THROW(pll.query(100, 0), std::invalid_argument);
+    EXPECT_THROW(pll.query(0, 100), std::invalid_argument);
+    EXPECT_THROW(pll.query(none, none), std::invalid_argument);
+
+    DynPrunedLandmarkLabeling dyn_pll(G);
+    dyn_pll.run();
+
+    EXPECT_EQ(dyn_pll.query(0, 2), 2);
+    EXPECT_THROW(dyn_pll.query(4, 0), std::invalid_argument);
+    EXPECT_THROW(dyn_pll.query(0, 100), std::invalid_argument);
+}
+
 } /* namespace NetworKit */

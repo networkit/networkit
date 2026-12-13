@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <queue>
+#include <stdexcept>
 #include <vector>
 
 #include <networkit/auxiliary/Log.hpp>
@@ -125,6 +126,9 @@ count PrunedLandmarkLabeling::queryImpl(node u, node v, node upperBound) const {
 
 count PrunedLandmarkLabeling::query(node u, node v) const {
     assureFinished();
+    if (!G->hasNode(u) || !G->hasNode(v)) {
+        throw std::invalid_argument("PrunedLandmarkLabeling::query: node is not in the graph");
+    }
     return queryImpl(u, v);
 }
 
