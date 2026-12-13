@@ -136,6 +136,20 @@ class TestLinkprediction(unittest.TestCase):
 		VI.setGraph(self.L)
 		self.assertEqual(VI.run(0,7), 3.0)													
 
+	def testMissingLinksFinderInvalidNode(self):
+		# Regression: findFromNode indexed visited[u] unvalidated (OOB write
+		# for out-of-range nodes, ASan-proven; deleted nodes silently []).
+		G = nk.Graph(5)
+		G.addEdge(0, 1)
+		mlf = nk.linkprediction.MissingLinksFinder(G)
+		self.assertRaises(ValueError, mlf.findFromNode, 100, 2)
+		G2 = nk.Graph(4)
+		G2.addEdge(0, 1)
+		G2.removeNode(0)
+		mlf2 = nk.linkprediction.MissingLinksFinder(G2)
+		self.assertRaises(ValueError, mlf2.findFromNode, 0, 2)
+		mlf2.findFromNode(1, 2)  # valid node still works
+
 if __name__ == "__main__":
 	unittest.main()
 

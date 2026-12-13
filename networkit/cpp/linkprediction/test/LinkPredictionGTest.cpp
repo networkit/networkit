@@ -337,4 +337,18 @@ TEST_F(LinkPredictionGTest, testSameCommunityIndex) {
     }
 }
 
+TEST_F(LinkPredictionGTest, testMissingLinksFinderInvalidNodeThrows) {
+    // Regression: findFromNode indexed visited[u] (sized upperNodeIdBound)
+    // without validation; an out-of-range node was a heap OOB write (ASan:
+    // __bit_reference operator= at MissingLinksFinder.cpp:54) and a deleted
+    // node silently returned [].
+    Graph H(4);
+    H.addEdge(0, 1);
+    H.removeNode(0);
+    MissingLinksFinder mlf(H);
+    EXPECT_THROW(mlf.findFromNode(100, 2), std::invalid_argument);
+    EXPECT_THROW(mlf.findFromNode(0, 2), std::invalid_argument); // deleted
+    EXPECT_NO_THROW(mlf.findFromNode(1, 2));                     // live
+}
+
 } // namespace NetworKit
