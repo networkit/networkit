@@ -173,5 +173,16 @@ class TestRandomization(unittest.TestCase):
             G2 = algo.getGraph()
             check_graphs(G, G2)
 
+    def testEdgeSwitchingSetSwitchesValidates(self):
+        # Regression: setNumberOfSwitchesPerEdge lacked `except +` — the
+        # C++ invalid_argument escaped Cython -> std::terminate (SIGABRT)
+        # instead of a Python exception.
+        G = nk.Graph(4)
+        for e in [(0, 1), (1, 2), (2, 3), (3, 0)]:
+            G.addEdge(*e)
+        es = nk.randomization.EdgeSwitching(G)
+        self.assertRaises(ValueError, es.setNumberOfSwitchesPerEdge, -1.0)
+        es.setNumberOfSwitchesPerEdge(2.0)  # valid value: no throw
+
 if __name__ == "__main__":
     unittest.main()

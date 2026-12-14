@@ -15,14 +15,14 @@ cdef extern from "<networkit/randomization/EdgeSwitching.hpp>":
 		_Graph getGraph() except +
 		count getNumberOfAffectedEdges()
 		double getNumberOfSwitchesPerEdge()
-		void setNumberOfSwitchesPerEdge(double)
+		void setNumberOfSwitchesPerEdge(double) except +
 
 	cdef cppclass _EdgeSwitchingInPlace "NetworKit::EdgeSwitchingInPlace"(_Algorithm):
 		_EdgeSwitchingInPlace(_Graph, double) except +
 		void run(count) except + nogil
 		count getNumberOfAffectedEdges()
 		double getNumberOfSwitchesPerEdge()
-		void setNumberOfSwitchesPerEdge(double)
+		void setNumberOfSwitchesPerEdge(double) except +
 
 
 cdef class EdgeSwitching(Algorithm):
