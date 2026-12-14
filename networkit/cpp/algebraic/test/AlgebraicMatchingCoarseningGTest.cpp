@@ -52,4 +52,33 @@ TEST_F(AlgebraicMatchingCoarseningGTest, testContraction) {
     }
 }
 
+TEST_F(AlgebraicMatchingCoarseningGTest, testDeletedNodes) {
+    // Regression: nodeMapping/triplets were sized by numberOfNodes() while
+    // indexed by node id (OOB on graphs with deleted nodes), and P was
+    // sized by numberOfNodes() while A = adjacencyMatrix(graph) is
+    // upperNodeIdBound()-sized — a P^T*A*P dimension mismatch (debug
+    // abort / release OOB reads).
+    Graph G(6);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 4);
+    G.addEdge(4, 5);
+    G.removeNode(0); // live {1..5}; numberOfNodes=5 < upper=6
+
+    Matching M(G.upperNodeIdBound());
+    M.match(1, 2);
+    M.match(3, 4);
+
+    AlgebraicMatchingCoarsening<CSRMatrix> amc(G, M);
+    amc.run();
+    Graph Gc = amc.getCoarseGraph();
+    EXPECT_EQ(Gc.numberOfNodes(), 3); // carried over: 1, 3, 5
+
+    // A matching referencing a deleted node is rejected.
+    Matching MB(G.upperNodeIdBound());
+    MB.match(1, 0); // 0 was deleted
+    EXPECT_THROW(AlgebraicMatchingCoarsening<CSRMatrix> amcB(G, MB),
+                 std::invalid_argument);
+}
+
 } /* namespace NetworKit */

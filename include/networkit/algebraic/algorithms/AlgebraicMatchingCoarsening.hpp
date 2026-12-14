@@ -51,13 +51,24 @@ AlgebraicMatchingCoarsening<Matrix>::AlgebraicMatchingCoarsening(const Graph &gr
     : GraphCoarsening(graph), A(Matrix::adjacencyMatrix(graph)), noSelfLoops(noSelfLoops) {
     if (G->isDirected())
         throw std::runtime_error("Only defined for undirected graphs.");
-    nodeMapping.resize(graph.numberOfNodes());
-    std::vector<Triplet> triplets(graph.numberOfNodes());
+    // nodeMapping/triplets are indexed by node id — on graphs with deleted
+    // nodes live ids reach upperNodeIdBound()-1 — and P must match the
+    // dimensions of A = adjacencyMatrix(graph), which is upperNodeIdBound()-
+    // sized. Sizing these by numberOfNodes() was an out-of-bounds write
+    // (and a P^T*A*P dimension mismatch: debug abort / release OOB reads).
+    nodeMapping.resize(graph.upperNodeIdBound());
+    std::vector<Triplet> triplets;
+    triplets.reserve(graph.numberOfNodes());
 
     count numCoarse = graph.numberOfNodes() - matching.size(graph);
     index idx = 0;
     graph.forNodes([&](node u) {
         index mate = matching.mate(u);
+        if (mate != none && !G->hasNode(mate)) {
+            throw std::invalid_argument(
+                "AlgebraicMatchingCoarsening: matching references a node "
+                "that is not in the graph");
+        }
         if ((mate == none) || (u < mate)) {
             // vertex u is carried over to the new level
             nodeMapping[u] = idx;
@@ -67,10 +78,10 @@ AlgebraicMatchingCoarsening<Matrix>::AlgebraicMatchingCoarsening(const Graph &gr
             nodeMapping[u] = nodeMapping[mate];
         }
 
-        triplets[u] = {u, nodeMapping[u], 1};
+        triplets.push_back({u, nodeMapping[u], 1});
     });
 
-    P = Matrix(graph.numberOfNodes(), numCoarse, triplets); // dimensions: fine x coarse
+    P = Matrix(graph.upperNodeIdBound(), numCoarse, triplets); // fine x coarse
 }
 
 template <class Matrix>
