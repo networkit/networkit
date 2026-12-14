@@ -539,4 +539,36 @@ TEST_F(GraphBLASGTest, columnReductionTest) {
     EXPECT_EQ(-1, columnReduction[3]);
 }
 
+TEST_F(GraphBLASGTest, testMxMRectangularSizing) {
+    // Regression: MxM sized the SparseAccumulator by B.numberOfRows()
+    // but scatters by B's COLUMN index j — rectangular B with nCols >
+    // nRows scattered out of bounds (debug: SparseAccumulator assert
+    // abort; release: heap corruption), and temp was built with B.nRows
+    // columns instead of B.nCols (inconformable with C). A(2,3) all-ones
+    // times B(3,5) all-ones = C(2,5) all-3s.
+    std::vector<Triplet> aTrip, bTrip;
+    for (NetworKit::index i = 0; i < 2; i++)
+        for (NetworKit::index j = 0; j < 3; j++)
+            aTrip.push_back({i, j, 1.0});
+    for (NetworKit::index i = 0; i < 3; i++)
+        for (NetworKit::index j = 0; j < 5; j++)
+            bTrip.push_back({i, j, 1.0});
+    CSRMatrix A(2, 3, aTrip);
+    CSRMatrix B(3, 5, bTrip);
+
+    CSRMatrix C = GraphBLAS::MxM<ArithmeticSemiring>(A, B);
+    ASSERT_EQ(2, C.numberOfRows());
+    ASSERT_EQ(5, C.numberOfColumns());
+    for (NetworKit::index i = 0; i < 2; i++)
+        for (NetworKit::index j = 0; j < 5; j++)
+            EXPECT_DOUBLE_EQ(3.0, C(i, j));
+
+    // 3-arg variant (C += A*B)
+    CSRMatrix C2(2, 5, std::vector<Triplet>{});
+    GraphBLAS::MxM<ArithmeticSemiring>(A, B, C2);
+    for (NetworKit::index i = 0; i < 2; i++)
+        for (NetworKit::index j = 0; j < 5; j++)
+            EXPECT_DOUBLE_EQ(3.0, C2(i, j));
+}
+
 } /* namespace NetworKit */
