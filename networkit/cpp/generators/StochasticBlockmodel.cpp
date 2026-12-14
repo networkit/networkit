@@ -29,16 +29,23 @@ StochasticBlockmodel::StochasticBlockmodel(count n, count nBlocks,
     if (membership.size() != n) {
         throw std::runtime_error("membership list must be of size nNodes");
     }
+    // generate() asserted the membership range (debug-only); release builds
+    // threw std::out_of_range from inside forNodePairs with a partially
+    // built graph. Validate up front.
+    for (const auto &m : membership) {
+        if (m >= static_cast<index>(nBlocks)) {
+            throw std::runtime_error("membership values must be in [0, nBlocks)");
+        }
+    }
 }
 
 Graph StochasticBlockmodel::generate() {
     Graph G(n);
 
     G.forNodePairs([&](node u, node v) {
+        // ranges validated by the constructor
         index a = membership.at(u);
         index b = membership.at(v);
-        assert(a < affinity.size());
-        assert(b < affinity.size());
         double p = affinity.at(a).at(b);
         double r = Aux::Random::real();
         if (r <= p) {
