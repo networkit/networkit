@@ -461,6 +461,25 @@ TEST_F(SelectiveCDGTest, testDeletedSeedIsRejected) {
     EXPECT_THAT([&]() -> void { LocalT(G).expandOneCommunity(deletedSeed); }, notANode);
     EXPECT_THAT([&]() -> void { CliqueDetect(G).expandOneCommunity(2); }, notANode);
     EXPECT_THAT([&]() -> void { TwoPhaseL(G).run(deletedSeed); }, notANode);
+TEST_F(SelectiveCDGTest, testCliqueDetectMultiEdgeSeeds) {
+    // Regression: parallel edges to seeds inflated the adjacency counts
+    // past seeds.size() — a debug assert ("Graph has probably
+    // multi-edges!") aborted, and release builds made wrong
+    // "adjacent to all seeds" decisions. Counts are per distinct seed now.
+    Graph G(5);
+    G.addEdge(0, 4);
+    G.addEdge(0, 4); // parallel
+    G.addEdge(1, 4);
+    G.addEdge(1, 4); // parallel
+    G.addEdge(2, 4);
+
+    CliqueDetect cd(G);
+    const std::set<node> result = cd.expandOneCommunity(std::set<node>{0, 1, 2});
+    EXPECT_TRUE(result.count(4) == 1);
+    EXPECT_TRUE(result.count(0) == 1);
+    EXPECT_TRUE(result.count(1) == 1);
+    EXPECT_TRUE(result.count(2) == 1);
+    EXPECT_EQ(result.size(), 4u);
 }
 
 } /* namespace NetworKit */

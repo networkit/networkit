@@ -1,4 +1,5 @@
 #include <unordered_map>
+#include <unordered_set>
 
 #include <networkit/auxiliary/IncrementalUniformRandomSelector.hpp>
 #include <networkit/clique/MaximalCliques.hpp>
@@ -55,9 +56,13 @@ std::set<node> CliqueDetect::expandOneCommunity(const std::set<node> &seeds) {
 
         // Count for each neighbor to how many other seed nodes it is adjacent
         for (auto it = ++seeds.begin(); it != seeds.end(); ++it) {
+            // Count each candidate once per DISTINCT seed: parallel edges
+            // used to inflate the count past seeds.size() (debug assert;
+            // release: wrong "adjacent to all seeds" decisions).
+            std::unordered_set<node> countedFromThisSeed;
             g->forNeighborsOf(*it, [&](node v, edgeweight weight) {
                 auto it = sn.find(v);
-                if (it != sn.end()) {
+                if (it != sn.end() && countedFromThisSeed.insert(v).second) {
                     ++it->second.first;
                     it->second.second += weight;
                 }
@@ -73,7 +78,7 @@ std::set<node> CliqueDetect::expandOneCommunity(const std::set<node> &seeds) {
         }
 
         for (auto it : sn) {
-            assert(it.second.first <= seeds.size() && "Graph has probably multi-edges!");
+            // first <= seeds.size() holds by construction (distinct-seed counting)
             if (it.second.first == seeds.size()) {
                 neighbors.push_back(it.first);
                 if (g->isWeighted()) {
