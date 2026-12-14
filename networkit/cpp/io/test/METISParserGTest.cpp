@@ -127,4 +127,23 @@ TEST(METISParserGTest, testReaderThrowsOnMalformedWeightedLine) {
 }
 
 } // namespace
+TEST(METISParserGTest, testThrowsOnShortHeader) {
+    // Regression (io audit H6): getHeader indexed tokens[0]/tokens[1]
+    // unchecked — a header line with <2 tokens ("5") or a comments-only
+    // file read OOB (release: garbage n/m → huge Graph allocation).
+    const TemporaryDirectory directory;
+    EXPECT_THAT(
+        [&]() -> void {
+            METISParser parser(directory.writeFile("graph.metis", "5\n"));
+            parser.getHeader();
+        },
+        ThrowsMessage<std::runtime_error>(HasSubstr("METIS header")));
+    EXPECT_THAT(
+        [&]() -> void {
+            METISParser parser(directory.writeFile("graph.metis", "% only a comment\n"));
+            parser.getHeader();
+        },
+        ThrowsMessage<std::runtime_error>(HasSubstr("METIS header")));
+}
+
 } // namespace NetworKit
