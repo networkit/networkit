@@ -1033,6 +1033,84 @@ TEST_F(CentralityGTest, testApproxClosenessCentralityOnDirectedToyGraph) {
     EXPECT_NEAR(cc[5], 0.41, tol);
 }
 
+TEST_F(CentralityGTest, testApproxClosenessSingleNodeAndEmptyGraph) {
+    for (bool directed : {false, true}) {
+        for (bool normalized : {false, true}) {
+            Graph G(1, false, directed);
+            ApproxCloseness acc(G, 1, 0.1, normalized);
+            acc.run();
+
+            EXPECT_TRUE(std::isfinite(acc.score(0)));
+            EXPECT_DOUBLE_EQ(acc.score(0), 0.0);
+            EXPECT_TRUE(std::isfinite(acc.maximum()));
+            EXPECT_DOUBLE_EQ(acc.maximum(), 0.0);
+            if (!directed) {
+                EXPECT_TRUE(std::isfinite(acc.getSquareErrorEstimates()[0]));
+            }
+        }
+    }
+
+    Graph emptyGraph(0, false, false);
+    ApproxCloseness emptyAcc(emptyGraph, 1, 0.1, false);
+    emptyAcc.run();
+    EXPECT_TRUE(emptyAcc.scores().empty());
+    EXPECT_TRUE(std::isfinite(emptyAcc.maximum()));
+    EXPECT_DOUBLE_EQ(emptyAcc.maximum(), 0.0);
+
+    Graph deletedGraph(2, false, false);
+    deletedGraph.removeNode(1);
+    for (bool normalized : {false, true}) {
+        ApproxCloseness acc(deletedGraph, 1, 0.1, normalized);
+        acc.run();
+        EXPECT_TRUE(std::isfinite(acc.score(0)));
+        EXPECT_DOUBLE_EQ(acc.score(0), 0.0);
+        EXPECT_TRUE(std::isfinite(acc.maximum()));
+        EXPECT_DOUBLE_EQ(acc.maximum(), 0.0);
+    }
+}
+
+TEST_F(CentralityGTest, testApproxClosenessIsolatedNodes) {
+    for (bool weighted : {false, true}) {
+        Graph G(3, weighted, false);
+        if (weighted) {
+            G.addEdge(0, 1, 2.0);
+        } else {
+            G.addEdge(0, 1);
+        }
+        const double edgeWeight = weighted ? 2.0 : 1.0;
+
+        for (bool normalized : {false, true}) {
+            ApproxCloseness allSampled(G, 3, 0.1, normalized);
+            allSampled.run();
+
+            EXPECT_TRUE(std::isfinite(allSampled.maximum()));
+            EXPECT_DOUBLE_EQ(allSampled.maximum(), 0.5);
+            EXPECT_TRUE(std::isfinite(allSampled.score(2)));
+            EXPECT_DOUBLE_EQ(allSampled.score(2), 0.0);
+            const double expectedConnected = (normalized ? 2.0 : 1.0) / edgeWeight;
+            EXPECT_DOUBLE_EQ(allSampled.score(0), expectedConnected);
+            EXPECT_DOUBLE_EQ(allSampled.score(1), expectedConnected);
+        }
+
+        Aux::Random::setSeed(42, false);
+        for (count samples : {count{1}, count{2}}) {
+            for (int trial = 0; trial < 10; ++trial) {
+                for (bool normalized : {false, true}) {
+                    ApproxCloseness partial(G, samples, 0.1, normalized);
+                    partial.run();
+
+                    const auto errEst = partial.getSquareErrorEstimates();
+                    for (node u : G.nodeRange()) {
+                        EXPECT_TRUE(std::isfinite(partial.score(u)));
+                        EXPECT_TRUE(std::isfinite(errEst[u]));
+                    }
+                    EXPECT_DOUBLE_EQ(partial.score(2), 0.0);
+                }
+            }
+        }
+    }
+}
+
 TEST_F(CentralityGTest, testBetweennessMaximum) {
     /* Graph:
      0    3
