@@ -286,23 +286,26 @@ TEST_F(SpanningGTest, testPrimMinimumSpanningForestRerun) {
     expectTotalWeightSurvivesRerun<PrimMSF>();
 }
 
-TEST_F(SpanningGTest, testPrimMinimumSpanningForestRemovedNodes) {
-    Graph g(100, true);
-    g.addEdge(97, 98, 1.5);
-    g.addEdge(98, 99, 2.5);
-    g.addEdge(97, 99, 5);
-    for (node u = 0; u < 97; ++u) {
+TYPED_TEST_P(PrimMSFGTest, testPrimMinimumSpanningForestRemovedNodes) {
+    using NodeT = typename TestFixture::NodeT;
+    using EdgeWeightT = typename TestFixture::EdgeWeightT;
+    // Scale fractional weights for integral graph types, without truncation.
+    constexpr double scale = std::is_integral_v<EdgeWeightT> ? 2.0 : 1.0;
+    typename TestFixture::GraphT g(100, true);
+    g.addEdge(NodeT{97}, NodeT{98}, static_cast<EdgeWeightT>(1.5 * scale));
+    g.addEdge(NodeT{98}, NodeT{99}, static_cast<EdgeWeightT>(2.5 * scale));
+    g.addEdge(NodeT{97}, NodeT{99}, static_cast<EdgeWeightT>(5.0 * scale));
+    for (NodeT u = 0; u < NodeT{97}; ++u) {
         g.removeNode(u);
     }
 
-    PrimMSF msf(g);
+    typename TestFixture::PrimMSFT msf(g);
     msf.run();
-    Graph T = msf.getForest();
+    const auto &forest = msf.getForest();
 
-    isValidForest(g, T);
-    EXPECT_EQ(T.numberOfEdges(), 2u);
-    EXPECT_FALSE(T.hasEdge(97, 99));
-    EXPECT_EQ(msf.getTotalWeight(), 4);
+    expectSpanningForest(g, forest, 1);
+    EXPECT_FALSE(forest.hasEdge(NodeT{97}, NodeT{99}));
+    EXPECT_EQ(msf.getTotalWeight(), 4.0 * scale);
 }
 
 template <class MSF>
@@ -329,10 +332,26 @@ TEST_F(SpanningGTest, testKruskalMinimumSpanningForestKeepsEdgeWeights) {
     expectForestKeepsEdgeWeights<KruskalMSF>();
 }
 
-TEST_F(SpanningGTest, testPrimMinimumSpanningForestKeepsEdgeWeights) {
-    expectForestKeepsEdgeWeights<PrimMSF>();
-}
+TYPED_TEST_P(PrimMSFGTest, testPrimMinimumSpanningForestKeepsEdgeWeights) {
+    using NodeT = typename TestFixture::NodeT;
+    using EdgeWeightT = typename TestFixture::EdgeWeightT;
+    // Scale fractional weights for integral graph types, without truncation.
+    constexpr double scale = std::is_integral_v<EdgeWeightT> ? 4.0 : 1.0;
+    typename TestFixture::GraphT g(6, true);
+    g.addEdge(NodeT{0}, NodeT{1}, static_cast<EdgeWeightT>(2.5 * scale));
+    g.addEdge(NodeT{1}, NodeT{2}, static_cast<EdgeWeightT>(-1.25 * scale));
+    g.addEdge(NodeT{0}, NodeT{2}, static_cast<EdgeWeightT>(4.0 * scale));
+    g.addEdge(NodeT{3}, NodeT{4}, EdgeWeightT{0});
 
+    typename TestFixture::PrimMSFT msf(g);
+    msf.run();
+    const auto &forest = msf.getForest();
+
+    expectSpanningForest(g, forest, 3);
+    EXPECT_TRUE(forest.hasEdge(NodeT{3}, NodeT{4}));
+    EXPECT_EQ(forest.totalEdgeWeight(), msf.getTotalWeight());
+    EXPECT_EQ(msf.getTotalWeight(), 1.25 * scale);
+}
 
 TYPED_TEST_P(PrimMSFGTest, testThrowsForDirectedGraph) {
     typename TestFixture::GraphT g(5, true, true);
@@ -454,7 +473,8 @@ REGISTER_TYPED_TEST_SUITE_P(
     PrimMSFGTest, testThrowsForDirectedGraph, testMinimumSpanningForestIsMSTUnitWeights,
     testMinimumSpanningForestIsMSFUnitWeights, testMinimumSpanningForestIsMSTNonUnitWeights,
     testMinimumSpanningForestIsMSFNonUnitWeights, testMinimumSpanningForestIsMSFUnweighted,
-    testMinimumSpanningForestWithZeroAndDuplicateWeights, testRepeatedRunResetsTotalWeight);
+    testMinimumSpanningForestWithZeroAndDuplicateWeights, testRepeatedRunResetsTotalWeight,
+    testPrimMinimumSpanningForestRemovedNodes, testPrimMinimumSpanningForestKeepsEdgeWeights);
 
 using PrimMSFTestTypes = ::testing::Types<PrimMSFConfig<node, edgeweight>,
                                           PrimMSFConfig<uint32_t, float>, PrimMSFConfig<int, int>>;
