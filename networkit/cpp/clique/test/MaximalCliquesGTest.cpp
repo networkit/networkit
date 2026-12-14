@@ -102,7 +102,7 @@ void expectSameAsBruteForce(const Graph &G) {
     ASSERT_THAT(maximum.getCliques(), testing::SizeIs(1));
     const uint32_t largest = toBitMask(maximum.getCliques().front());
     EXPECT_THAT(expected, testing::Contains(largest));
-    const auto popcount = [](uint32_t clique) { return std::popcount(clique); };
+    const auto popcount = [](uint32_t clique) -> int { return std::popcount(clique); };
     EXPECT_EQ(popcount(largest), popcount(std::ranges::max(expected, {}, popcount)));
 }
 
@@ -312,8 +312,9 @@ TEST_F(MaximalCliquesGTest, testMaximalCliquesWithManyCandidates) {
     Graph G(n);
     for (node u = 0; u < n; ++u) {
         for (node v = u + 1; v < n; ++v) {
-            if (u >= 2 * pairs || v != (u ^ 1))
+            if (u >= 2 * pairs || v != (u ^ 1)) {
                 G.addEdge(u, v);
+            }
         }
     }
 
@@ -358,7 +359,8 @@ TEST_F(MaximalCliquesGTest, testMaximalCliquesWithManyCandidatesMovedToX) {
     connectAll(G, D, {64, 65});
     connectAll(G, nodesBetween(68, 133), {66});
 
-    const auto with = [](std::vector<node> nodes, const std::vector<node> &more) {
+    const auto with = [](std::vector<node> nodes,
+                         const std::vector<node> &more) -> std::vector<node> {
         nodes.insert(nodes.end(), more.begin(), more.end());
         std::ranges::sort(nodes);
         return nodes;
