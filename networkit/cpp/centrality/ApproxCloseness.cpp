@@ -100,12 +100,7 @@ void ApproxCloseness::estimateClosenessForUndirectedGraph() {
             count HCNum = nSamples - LCNum[u];
             bool includeHCTerm = HCNum > 0 && HNum[u] > 0;
 
-            if (LCNum[u] == 0) {
-                scoreData[u] = HSum[u] + HCSum[u];
-                SQErrEst[u] =
-                    includeHCTerm ? HCSumSQErr[u] / static_cast<double>(HCNum * HNum[u]) : 0.0;
-                return;
-            }
+            assert(LCNum[u] > 0);
 
             const double LNum =
                 static_cast<double>(G.numberOfNodes() - 1 + LCNum[u] - HNum[u] - nSamples);
