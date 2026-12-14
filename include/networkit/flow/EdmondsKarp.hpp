@@ -9,6 +9,7 @@
 #ifndef NETWORKIT_FLOW_EDMONDS_KARP_HPP_
 #define NETWORKIT_FLOW_EDMONDS_KARP_HPP_
 
+#include <stdexcept>
 #include <vector>
 
 #include <networkit/base/Algorithm.hpp>
@@ -74,6 +75,9 @@ public:
      */
     edgeweight getFlow(edgeid eid) const {
         assureFinished();
+        if (eid >= flow.size()) {
+            throw std::invalid_argument("EdmondsKarp::getFlow: edge id out of range");
+        }
         return flow[eid];
     };
 
