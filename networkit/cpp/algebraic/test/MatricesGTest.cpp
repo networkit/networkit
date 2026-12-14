@@ -794,6 +794,20 @@ TYPED_TEST(MatricesGTest, testMatrixAssignmentOperator) {
     EXPECT_TRUE(mat == mat_plus_one);
 }
 
+TYPED_TEST(MatricesGTest, TripletConstructorOutOfRangeThrows) {
+    using Matrix = typename TestFixture::Matrix;
+
+    // Regression: the triplet constructors wrote out of bounds for
+    // triplets outside the declared dimensions (Dense/CSR: no checks at
+    // all; Dynamic: debug-only assert). They now throw invalid_argument.
+    const std::vector<Triplet> badRow{{5, 0, 1.0}};
+    EXPECT_THROW(Matrix(2, 2, badRow), std::invalid_argument);
+    const std::vector<Triplet> badCol{{0, 7, 1.0}};
+    EXPECT_THROW(Matrix(2, 2, badCol), std::invalid_argument);
+    const std::vector<Triplet> good{{0, 1, 1.0}, {1, 0, 2.0}};
+    EXPECT_NO_THROW(Matrix(2, 2, good));
+}
+
 TYPED_TEST(MatricesGTest, LaplacianMatrixRemoveNode) {
     using Matrix = typename TestFixture::Matrix;
 

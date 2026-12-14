@@ -58,6 +58,14 @@ DenseMatrix::DenseMatrix(const count dimension, const std::vector<Triplet> &trip
 DenseMatrix::DenseMatrix(const count nRows, const count nCols, const std::vector<Triplet> &triplets,
                          const double zero)
     : nRows(nRows), nCols(nCols), entries(nRows * nCols, zero), zero(zero) {
+    // Validate BEFORE the parallel region (an exception escaping an OMP
+    // region would terminate); the write below was unchecked.
+    for (const auto &t : triplets) {
+        if (t.row >= static_cast<index>(nRows) || t.column >= static_cast<index>(nCols)) {
+            throw std::invalid_argument(
+                "DenseMatrix: triplet out of range for the matrix dimensions");
+        }
+    }
 #pragma omp parallel for
     for (omp_index k = 0; k < static_cast<omp_index>(triplets.size()); ++k) {
         entries[triplets[k].row * nCols + triplets[k].column] = triplets[k].value;

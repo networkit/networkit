@@ -110,6 +110,17 @@ public:
 
         const count nnz = triplets.size();
 
+        // Validate BEFORE writing: rowIdx[triplets[i].row]++ was an
+        // unchecked out-of-bounds write for triplets outside the
+        // dimensions (no assert existed at all).
+        for (index i = 0; i < nnz; ++i) {
+            if (triplets[i].row >= static_cast<index>(nRows) ||
+                triplets[i].column >= static_cast<index>(nCols)) {
+                throw std::invalid_argument(
+                    "CSRGeneralMatrix: triplet out of range for the matrix dimensions");
+            }
+        }
+
         for (index i = 0; i < nnz; ++i)
             rowIdx[triplets[i].row]++;
 
