@@ -102,9 +102,8 @@ void ApproxCloseness::estimateClosenessForUndirectedGraph() {
 
             if (LCNum[u] == 0) {
                 scoreData[u] = HSum[u] + HCSum[u];
-                SQErrEst[u] = includeHCTerm
-                                  ? HCSumSQErr[u] / static_cast<double>(HCNum * HNum[u])
-                                  : 0.0;
+                SQErrEst[u] =
+                    includeHCTerm ? HCSumSQErr[u] / static_cast<double>(HCNum * HNum[u]) : 0.0;
                 return;
             }
 
