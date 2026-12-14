@@ -237,4 +237,35 @@ TEST_F(DynamicsGTest, testGraphDifferenceDirectedWeighted) {
     }
 }
 
+TEST_F(DynamicsGTest, testGraphUpdaterValidatesEvents) {
+    // Regression: events were applied blindly — removeNode/restoreNode/
+    // addEdge/removeEdge guard with debug-only asserts (debug abort;
+    // release OOB) and setWeight silently INSERTED missing edges (a
+    // malformed stream corrupted the topology instead of raising).
+    Graph G(3, /*weighted=*/true, /*directed=*/false);
+    G.addEdge(0, 1, 1.0);
+    GraphUpdater updater(G);
+
+    EXPECT_THROW(updater.update({GraphEvent(GraphEvent::NODE_REMOVAL, 999)}),
+                 std::invalid_argument);
+    EXPECT_THROW(updater.update({GraphEvent(GraphEvent::NODE_RESTORATION, 0)}),
+                 std::invalid_argument); // node 0 is live
+    EXPECT_THROW(updater.update({GraphEvent(GraphEvent::EDGE_ADDITION, 0, 999)}),
+                 std::invalid_argument);
+    EXPECT_THROW(
+        updater.update({GraphEvent(GraphEvent::EDGE_WEIGHT_INCREMENT, 0, 2)}),
+        std::invalid_argument); // missing edge (used to insert it)
+    EXPECT_FALSE(G.hasEdge(0, 2));
+
+    // valid events still apply
+    updater.update({GraphEvent(GraphEvent::EDGE_ADDITION, 0, 2, 1.0)});
+    EXPECT_TRUE(G.hasEdge(0, 2));
+    updater.update({GraphEvent(GraphEvent::EDGE_WEIGHT_UPDATE, 0, 2, 5.0)});
+    EXPECT_DOUBLE_EQ(5.0, G.weight(0, 2));
+    updater.update({GraphEvent(GraphEvent::NODE_REMOVAL, 2)});
+    EXPECT_FALSE(G.hasNode(2));
+    updater.update({GraphEvent(GraphEvent::NODE_RESTORATION, 2)});
+    EXPECT_TRUE(G.hasNode(2));
+}
+
 } /* namespace NetworKit */
