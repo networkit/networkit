@@ -976,7 +976,11 @@ public:
                 triples.push_back({i, i, weightedDegree}); // degree matrix
         });
 
-        return CSRGeneralMatrix(graph.numberOfNodes(), triples, zero);
+        // triples carry ORIGINAL node ids (forNodes/forNeighborsOf); sizing
+        // by numberOfNodes() is an out-of-bounds write on graphs with
+        // deleted nodes (the adjacency/incidence/normalizedLaplacian
+        // builders above already use upperNodeIdBound()).
+        return CSRGeneralMatrix(graph.upperNodeIdBound(), triples, zero);
     }
 
     /**
