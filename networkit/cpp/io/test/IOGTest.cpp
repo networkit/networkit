@@ -593,6 +593,21 @@ TEST_F(IOGTest, testCoverReader) {
     EXPECT_EQ(1u, zeta[3].size());
 }
 
+TEST_F(IOGTest, testCoverReaderThrowsOnOutOfRangeNodeId) {
+    // Regression (io audit H4): node ids from the cover file went
+    // straight into addToSubset — data[e] OOB write in release
+    // (assert-only in debug). EdgeListCoverReader already validates;
+    // this reader didn't.
+    Graph G(3);
+    G.addEdge(0, 1);
+    {
+        std::ofstream malformed("output/coverReader_malformed.cover");
+        malformed << "0 1\n2 99999\n";
+    }
+    CoverReader reader;
+    EXPECT_THROW(reader.read("output/coverReader_malformed.cover", G), std::runtime_error);
+}
+
 TEST_F(IOGTest, testCoverWriter) {
     std::string outpath = "output/coverWriter_test.cover";
     CoverWriter writer;
