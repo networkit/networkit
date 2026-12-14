@@ -5,6 +5,8 @@
  *      Author: cls
  */
 
+#include <stdexcept>
+
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/auxiliary/Random.hpp>
 #include <networkit/community/SampledNodeStructuralRandMeasure.hpp>
@@ -16,8 +18,28 @@ SampledNodeStructuralRandMeasure::SampledNodeStructuralRandMeasure(count maxSamp
 
 double SampledNodeStructuralRandMeasure::getDissimilarity(const Graph &G, const Partition &first,
                                                           const Partition &second) {
-    assert(G.numberOfNodes() > 0);
-    assert(G.numberOfNodes() > maxSamples);
+    // was debug-only asserts; release builds proceeded into Aux::Random::
+    // integer(z) with z == 0 (UB) or spun forever in the uncapped sampling
+    // loop (e.g. Graph(1): u != v never holds).
+    if (G.numberOfNodes() == 0) {
+        throw std::invalid_argument(
+            "SampledNodeStructuralRandMeasure: the graph must have at least one node");
+    }
+    if (maxSamples <= 0 || maxSamples >= G.numberOfNodes()) {
+        throw std::invalid_argument(
+            "SampledNodeStructuralRandMeasure: maxSamples must be within (0, numberOfNodes)");
+    }
+    if (first.numberOfElements() < G.upperNodeIdBound() ||
+        second.numberOfElements() < G.upperNodeIdBound()) {
+        throw std::invalid_argument(
+            "SampledNodeStructuralRandMeasure: partitions must cover all node ids");
+    }
+    G.forNodes([&](node u) {
+        if (first[u] == none || second[u] == none) {
+            throw std::invalid_argument(
+                "SampledNodeStructuralRandMeasure: partitions must assign all nodes");
+        }
+    });
 
     double n11 = 0; // number of node pairs for which clusterings agree
     double n00 = 0; // number of node pairs for which clusterings disagree
@@ -26,7 +48,16 @@ double SampledNodeStructuralRandMeasure::getDissimilarity(const Graph &G, const 
 
     index z = G.upperNodeIdBound();
 
+    // Bound the attempts so pathological sparsity (many-hole graphs) fails
+    // with a clear error instead of spinning forever.
+    const count maxAttempts = 10000 + 1000 * maxSamples;
+    count attempts = 0;
     while (nSamples < maxSamples) {
+        if (++attempts > maxAttempts) {
+            throw std::runtime_error(
+                "SampledNodeStructuralRandMeasure: sampling failed to draw "
+                "enough valid node pairs");
+        }
         node u = Aux::Random::integer(z);
         node v = Aux::Random::integer(z);
         if (u != v) {                           // nodes should be distinct

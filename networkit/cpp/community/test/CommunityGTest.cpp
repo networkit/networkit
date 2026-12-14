@@ -1196,4 +1196,39 @@ TEST_F(CommunityGTest, testLFM) {
     Aux::setNumberOfThreads(numThreads);
 }
 
+TEST_F(CommunityGTest, testSampledMeasuresValidateInputs) {
+    // Regression: debug-only asserts (empty graph, maxSamples bounds) and
+    // UNCAPDED sampling loops — release builds hit Aux::Random::integer(0)
+    // UB or spun forever (Graph(1) for the node variant; edgeless graphs
+    // for the edge variant). Partition coverage/assignment is validated
+    // like the non-sampled measures (Bug 142/159 family).
+    Graph G(4);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 0);
+    Partition good(std::vector<index>{0, 0, 1, 1});
+
+    SampledNodeStructuralRandMeasure snrm(2);
+    EXPECT_THROW(snrm.getDissimilarity(Graph(0), good, good), std::invalid_argument);
+    EXPECT_THROW(snrm.getDissimilarity(G, Partition(2), good), std::invalid_argument);
+    EXPECT_THROW(snrm.getDissimilarity(G, Partition(4), good), std::invalid_argument);
+    EXPECT_THROW(SampledNodeStructuralRandMeasure(0).getDissimilarity(G, good, good),
+                 std::invalid_argument);
+    EXPECT_THROW(SampledNodeStructuralRandMeasure(4).getDissimilarity(G, good, good),
+                 std::invalid_argument);
+    EXPECT_NO_THROW(snrm.getDissimilarity(G, good, good));
+
+    SampledGraphStructuralRandMeasure sgsm(2);
+    EXPECT_THROW(sgsm.getDissimilarity(Graph(0), good, good), std::invalid_argument);
+    EXPECT_THROW(SampledGraphStructuralRandMeasure(0).getDissimilarity(G, good, good),
+                 std::invalid_argument);
+    EXPECT_THROW(SampledGraphStructuralRandMeasure(4).getDissimilarity(G, good, good),
+                 std::invalid_argument);
+    EXPECT_NO_THROW(sgsm.getDissimilarity(G, good, good));
+    Graph GE(4); // edgeless
+    EXPECT_THROW(SampledGraphStructuralRandMeasure(1).getDissimilarity(GE, good, good),
+                 std::invalid_argument);
+}
+
 } /* namespace NetworKit */
