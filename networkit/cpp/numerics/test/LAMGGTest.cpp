@@ -6,6 +6,8 @@
  */
 
 #include <gmock/gmock.h>
+#include <cmath>
+
 #include <gtest/gtest.h>
 
 #include <stdexcept>
@@ -482,6 +484,29 @@ TEST(DiagonalPreconditionerGTest, testRhsAppliesInverseDiagonal) {
     EXPECT_EQ(out.getDimension(), 2);
     EXPECT_DOUBLE_EQ(out[0], 1.0);
     EXPECT_DOUBLE_EQ(out[1], 1.0);
+TEST(LamgHoleGraphGTest, testMultipleComponentsSetup) {
+    // Regression: graph2Components was sized by numberOfNodes() but
+    // indexed by ORIGINAL node ids — OOB write (silent heap corruption;
+    // ASan-verified) on hole graphs with >1 component. Depends on the
+    // Bug 171 branch (cherry-picked here): the Laplacian builders must
+    // size by upperNodeIdBound() for the solve-side indexing too.
+    Graph G(6);
+    G.addEdge(0, 1);
+    G.addEdge(2, 3);
+    G.addEdge(4, 5);
+    G.removeNode(0); // hole: live ids 1..5, numberOfNodes()=5 < upper=6
+    ASSERT_LT(G.numberOfNodes(), G.upperNodeIdBound());
+
+    CSRMatrix L = CSRMatrix::laplacianMatrix(G);
+    Lamg<CSRMatrix> lamg;
+    lamg.setup(L, G); // multi-component path — the OOB write site
+
+    Vector b(6); // upperNodeIdBound-sized rhs; b = 0
+    Vector x(6);
+    lamg.solve(b, x, 5000);
+    for (index i = 0; i < x.getDimension(); i++) {
+        EXPECT_TRUE(std::isfinite(x[i])) << "x[" << i << "]=" << x[i];
+    }
 }
 
 } /* namespace NetworKit */
