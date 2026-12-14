@@ -362,5 +362,15 @@ class TestNXAdapter(unittest.TestCase):
         with self.assertRaises(nk.MissingDependencyError):
             adapter.nk2nx(nk.Graph())
 
+    def test_nx2nk_missing_weight_attr_raises(self):
+        # Regression: a weightAttr missing on an edge raised a bare
+        # KeyError (just the key repr, no context); now a descriptive
+        # message. The docstring signature was also stale.
+        nxG = nx.Graph()
+        nxG.add_edge(0, 1)
+        nxG.add_edge(1, 2)
+        with self.assertRaisesRegex(KeyError, "weightAttr"):
+            nk.nxadapter.nx2nk(nxG, weightAttr="weight")
+
 if __name__ == "__main__":
     unittest.main()

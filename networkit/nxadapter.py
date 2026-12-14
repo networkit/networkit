@@ -47,9 +47,11 @@ def nx2nk(
     typeMap: Union[Mapping[str, type], None] = None,
 ) -> graph.Graph:
     """
-    nx2nk(nxG, weightAttr=None)
+    nx2nk(nxG, weightAttr=None, data=False, typeMap=None)
 
     Convert a networkx.Graph to a networkit.Graph.
+    weightAttr names the edge attribute to use as the edge weight; it
+    must exist on every edge (a missing attribute raises KeyError).
     If data is true, try to convert networkx.Graph data to networkit.Graph attributes.
     Note that there are limitations to this conversion: networkit only supports int, float, and str attribute types.
     Other types will be converted into their string representation.
@@ -89,6 +91,11 @@ def nx2nk(
     for u_, v_, edgeData in edges:
         u, v = idmap[u_], idmap[v_]
         if weightAttr is not None:
+            if weightAttr not in edgeData:
+                raise KeyError(
+                    f"nx2nk: edge attribute {weightAttr!r} (weightAttr) is missing "
+                    f"on edge ({u_}, {v_}); weightAttr must exist on every edge"
+                )
             nkG.addEdge(u, v, edgeData[weightAttr])
         else:
             nkG.addEdge(u, v)
