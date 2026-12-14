@@ -5,6 +5,8 @@
  *      Author: Henning
  */
 
+#include <stdexcept>
+
 #include <networkit/community/ClusteringGenerator.hpp>
 #include <networkit/viz/PostscriptWriter.hpp>
 
@@ -142,7 +144,17 @@ void PostscriptWriter::init(std::ofstream &file) const {
 
 void PostscriptWriter::write(const Graph &g, const std::vector<Point2D> &coordinates,
                              const Partition &clustering, std::string_view path) {
-    assert(g.upperNodeIdBound() == coordinates.size());
+    // was a debug-only assert; release builds read coordinates[u] and
+    // clustering[u] out of bounds when the sizes do not match the node id
+    // range (e.g. numberOfNodes()-sized coordinates on graphs with holes).
+    if (g.upperNodeIdBound() != coordinates.size()) {
+        throw std::invalid_argument(
+            "PostscriptWriter: coordinates must have exactly upperNodeIdBound() entries");
+    }
+    if (clustering.numberOfElements() < g.upperNodeIdBound()) {
+        throw std::invalid_argument(
+            "PostscriptWriter: clustering must cover all node ids");
+    }
 
     std::ofstream file(path.data());
     init(file);
@@ -159,7 +171,10 @@ void PostscriptWriter::write(const Graph &g, const std::vector<Point2D> &coordin
 
 void PostscriptWriter::write(const Graph &g, const std::vector<Point2D> &coordinates,
                              std::string_view path) {
-    assert(g.upperNodeIdBound() == coordinates.size());
+    if (g.upperNodeIdBound() != coordinates.size()) {
+        throw std::invalid_argument(
+            "PostscriptWriter: coordinates must have exactly upperNodeIdBound() entries");
+    }
 
     ClusteringGenerator gen;
     Partition allNone = gen.makeOneClustering(g);
