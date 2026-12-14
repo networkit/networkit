@@ -7,12 +7,15 @@
 
 #include <fstream>
 
+#include <networkit/auxiliary/Enforce.hpp>
 #include <networkit/dynamics/DGSWriter.hpp>
 
 namespace NetworKit {
 
 void DGSWriter::write(std::vector<GraphEvent> &stream, std::string_view path) {
     std::ofstream out(path.data());
+    // was silent: unwritable paths produced no file and no error
+    Aux::enforceOpened(out);
 
     out << "DGS004\nnoname 0 0\n";
 

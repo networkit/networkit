@@ -237,4 +237,55 @@ TEST_F(DynamicsGTest, testGraphDifferenceDirectedWeighted) {
     }
 }
 
+TEST_F(DynamicsGTest, testGraphDifferenceNodeAdditionIds) {
+    // Regression: GraphDifference emitted NODE_ADDITION events without an
+    // id (every other emitter carries one), so DGSWriter wrote
+    // "an <none>" — garbage, unroundtrippable output. The writer also
+    // ignored open failures.
+    Graph G1(2);
+    G1.addEdge(0, 1);
+    Graph G2(4);
+    G2.addEdge(0, 1);
+    G2.addEdge(1, 2);
+    G2.addEdge(2, 3);
+
+    GraphDifference diff(G1, G2);
+    diff.run();
+    const std::vector<GraphEvent> &edits = diff.getEdits();
+
+    bool sawAdditionWithId3 = false;
+    for (const auto &ev : edits) {
+        if (ev.type == GraphEvent::NODE_ADDITION) {
+            EXPECT_NE(ev.u, none); // every addition carries its id now
+            if (ev.u == 3) {
+                sawAdditionWithId3 = true;
+            }
+        }
+    }
+    EXPECT_TRUE(sawAdditionWithId3);
+
+    DGSWriter writer;
+    writer.write(const_cast<std::vector<GraphEvent> &>(edits), "output/dgs_diff_test.dgs");
+    std::ifstream in("output/dgs_diff_test.dgs");
+    ASSERT_TRUE(in.is_open());
+    std::string line;
+    bool sawAn3 = false;
+    bool sawNone = false;
+    while (std::getline(in, line)) {
+        if (line == "an 3") {
+            sawAn3 = true;
+        }
+        if (line.find(std::to_string(none)) != std::string::npos) {
+            sawNone = true;
+        }
+    }
+    EXPECT_TRUE(sawAn3);
+    EXPECT_FALSE(sawNone);
+
+    // unwritable path must raise, not fail silently
+    EXPECT_THROW(writer.write(const_cast<std::vector<GraphEvent> &>(edits),
+                              "/nonexistent_dir_xyz/out.dgs"),
+                 std::runtime_error);
+}
+
 } /* namespace NetworKit */
