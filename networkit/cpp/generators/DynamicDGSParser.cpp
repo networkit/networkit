@@ -56,7 +56,15 @@ void DynamicDGSParser::generate() {
     bool breakTimeStep = false; // true if breaking from the while loop was due to a time step event
 
     while (std::getline(dgsFile, line)) {
+        // skip blank/whitespace-only lines (split yields no tokens;
+        // indexing split[0] was an out-of-bounds read)
+        if (line.find_first_not_of(" \t\r\n") == std::string::npos) {
+            continue;
+        }
         const std::vector<std::string> split = Aux::StringTools::split(line);
+        if (split.empty()) {
+            continue;
+        }
         std::string_view tag = split[0];
 
         if (tag.compare("st") == 0 && split.size() == 2) { // clock
@@ -75,6 +83,9 @@ void DynamicDGSParser::generate() {
                 std::string_view categoriesFullString = split[2];
                 const auto categoriesFullStringSplit =
                     Aux::StringTools::split(categoriesFullString, '"');
+                if (categoriesFullStringSplit.size() < 2) {
+                    throw std::runtime_error("malformed categories in .dgs line: " + line);
+                }
 
                 // Example: cond-mat.stat-mech, q-fin.ST
                 std::string_view categoriesCommaSeparated = categoriesFullStringSplit[1];
@@ -87,6 +98,9 @@ void DynamicDGSParser::generate() {
 
                 std::string_view dateFullString = split[3]; // Example: date="08-1997"
                 const auto dateFullStringSplit = Aux::StringTools::split(dateFullString, '"');
+                if (dateFullStringSplit.size() < 2) {
+                    throw std::runtime_error("malformed date in .dgs line: " + line);
+                }
                 std::string_view date = dateFullStringSplit[1];
                 nodeDates.emplace_back(date);
             }
@@ -100,11 +114,17 @@ void DynamicDGSParser::generate() {
             // update edge. Only the "weight" attribute is supported so far
             std::string_view from_to_edges = split[1];
             const auto edgesSplit = Aux::StringTools::split(from_to_edges, '-');
+            if (edgesSplit.size() < 2) {
+                throw std::runtime_error("malformed edge in .dgs line: " + line);
+            }
             const std::string &edge_from = edgesSplit[0];
             const std::string &edge_to = edgesSplit[1];
 
             std::string_view weight = split[2];
             auto weightSplit = Aux::StringTools::split(weight, '=');
+            if (weightSplit.size() < 2) {
+                throw std::runtime_error("malformed weight in .dgs line: " + line);
+            }
             double weightValue = atoi(weightSplit[1].c_str());
 
             Gproxy->setWeight(nodeNames[edge_from], nodeNames[edge_to], weightValue);
@@ -123,6 +143,9 @@ void DynamicDGSParser::generate() {
         } else if (tag.compare("de") == 0 && split.size() == 2) {
             std::string_view from_to_edges = split[1];
             const auto edgesSplit = Aux::StringTools::split(from_to_edges, '-');
+            if (edgesSplit.size() < 2) {
+                throw std::runtime_error("malformed edge in .dgs line: " + line);
+            }
             const std::string &edge_from = edgesSplit[0];
             const std::string &edge_to = edgesSplit[1];
             node u = nodeNames[edge_from];

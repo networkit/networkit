@@ -66,6 +66,50 @@ TEST_F(DynamicsGTest, testDGSStreamParser) {
     ASSERT_EQ(G.numberOfEdges(), 2);
 }
 
+TEST_F(DynamicsGTest, testDGSStreamParserMalformedLines) {
+    // Regression: blank lines indexed split[0] out of bounds and
+    // token-short / malformed lines indexed split[1..4] and the nested
+    // weight-'='-splits unchecked (UB in BOTH builds). Blank lines are
+    // skipped now; malformed lines throw std::runtime_error.
+    {
+        std::ofstream f("output/dgs_blank.dgs");
+        f << "DGS004\nblank-line test\n\n   \nst\n\nan a\n\nae edge1 a b\n\nst\n";
+        f.close();
+        DGSStreamParser parser("output/dgs_blank.dgs");
+        std::vector<GraphEvent> stream;
+        EXPECT_NO_THROW(stream = parser.getStream());
+        EXPECT_EQ(stream.size(), 4u); // st, an, ae, st
+    }
+    {
+        std::ofstream f("output/dgs_bad_an.dgs");
+        f << "DGS004\ndesc\nan\nst\n";
+        f.close();
+        DGSStreamParser parser("output/dgs_bad_an.dgs");
+        EXPECT_THROW(parser.getStream(), std::runtime_error);
+    }
+    {
+        std::ofstream f("output/dgs_bad_ce.dgs");
+        f << "DGS004\ndesc\nan a\nan b\nce edge1\nst\n";
+        f.close();
+        DGSStreamParser parser("output/dgs_bad_ce.dgs");
+        EXPECT_THROW(parser.getStream(), std::runtime_error);
+    }
+    {
+        std::ofstream f("output/dgs_bad_weight.dgs");
+        f << "DGS004\ndesc\nan a\nan b\nae edge1 a b weight\nst\n";
+        f.close();
+        DGSStreamParser parser("output/dgs_bad_weight.dgs");
+        EXPECT_THROW(parser.getStream(), std::runtime_error);
+    }
+    {
+        std::ofstream f("output/dgs_bad_de.dgs");
+        f << "DGS004\ndesc\nan a\nan b\nae edge1 a b\nde edge1x\nst\n";
+        f.close();
+        DGSStreamParser parser("output/dgs_bad_de.dgs");
+        EXPECT_THROW(parser.getStream(), std::runtime_error);
+    }
+}
+
 TEST_F(DynamicsGTest, debugDGSStreamParserOnRealGraph) {
     std::string path;
     std::cout << "enter .dgs file path: ";
