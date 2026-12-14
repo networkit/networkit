@@ -858,8 +858,8 @@ cdef class NeighborhoodUtility:
 cdef extern from "<networkit/linkprediction/LinkThresholder.hpp>" namespace "NetworKit::LinkThresholder":
 
 	vector[pair[node, node]] byScore(vector[pair[pair[node, node], double]] predictions, double minScore)
-	vector[pair[node, node]] byCount(vector[pair[pair[node, node], double]] predictions, count numLinks)
-	vector[pair[node, node]] byPercentage(vector[pair[pair[node, node], double]] predictions, double percentageLinks)
+	vector[pair[node, node]] byCount(vector[pair[pair[node, node], double]] predictions, count numLinks) except +
+	vector[pair[node, node]] byPercentage(vector[pair[pair[node, node], double]] predictions, double percentageLinks) except +
 
 cdef class LinkThresholder:
 	""" 

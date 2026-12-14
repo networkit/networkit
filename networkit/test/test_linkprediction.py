@@ -136,6 +136,21 @@ class TestLinkprediction(unittest.TestCase):
 		VI.setGraph(self.L)
 		self.assertEqual(VI.run(0,7), 3.0)													
 
+	def testLinkThresholderInvalidArgsRaise(self):
+		# Regression: byCount/byPercentage lacked `except +` — the C++
+		# invalid_argument escaped Cython -> std::terminate (SIGABRT)
+		# instead of a Python exception.
+		preds = [((0, 1), 0.5), ((1, 2), 0.3), ((2, 3), 0.2)]
+		self.assertRaises(
+			ValueError, nk.linkprediction.LinkThresholder.byCount, preds, 5
+		)
+		self.assertRaises(
+			ValueError, nk.linkprediction.LinkThresholder.byPercentage, preds, 1.5
+		)
+		# valid inputs still work
+		self.assertEqual(len(nk.linkprediction.LinkThresholder.byCount(preds, 2)), 2)
+		self.assertEqual(len(nk.linkprediction.LinkThresholder.byPercentage(preds, 1.0)), 3)
+
 if __name__ == "__main__":
 	unittest.main()
 
