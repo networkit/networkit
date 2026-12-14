@@ -5,6 +5,8 @@
  *      Author: Michael Wegner (michael.wegner@student.kit.edu)
  */
 
+#include <cmath>
+
 #include <gtest/gtest.h>
 
 #include <networkit/algebraic/CSRMatrix.hpp>
@@ -96,6 +98,35 @@ TEST_F(AlgebraicSpanningEdgeCentralityGTest, testOnRealGraphs) {
         error /= G.numberOfEdges();
         INFO("Avg. relative error: ", error);
     }
+}
+
+TEST_F(AlgebraicSpanningEdgeCentralityGTest, testHoleGraphThrows) {
+    // Regression (audit MED-8): rhs/solutions were sized by
+    // numberOfNodes() but indexed by ORIGINAL node ids — OOB on hole
+    // graphs (debug: Vector::operator[] assert; release: heap
+    // corruption). Additionally, setupConnected's connectivity check
+    // roundtrips the Laplacian through matrixToGraph, which
+    // reconstructs deleted nodes as isolated nodes (multi-component
+    // assert in debug; singular solve in release) — hole graphs are
+    // now rejected at the entry instead.
+    Graph G(6);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.removeNode(0); // hole: live ids 1..3, numberOfNodes()=3 < upper=6
+
+    AlgebraicSpanningEdgeCentrality<CSRMatrix> alg(G);
+    EXPECT_THROW(alg.run(), std::invalid_argument);
+    EXPECT_THROW(alg.runApproximation(), std::invalid_argument);
+}
+
+TEST_F(AlgebraicSpanningEdgeCentralityGTest, testTooFewNodesThrows) {
+    // Degenerate inputs: run()/runApproximation() now throw
+    // invalid_argument instead of degenerate LAMG solves or UB
+    // (log2(0) -> -inf count conversion; 1/sqrt(0)).
+    Graph G(1);
+    AlgebraicSpanningEdgeCentrality<CSRMatrix> alg(G);
+    EXPECT_THROW(alg.run(), std::invalid_argument);
+    EXPECT_THROW(alg.runApproximation(), std::invalid_argument);
 }
 
 } /* namespace NetworKit */

@@ -10,6 +10,7 @@
 
 #include <atomic>
 #include <cmath>
+#include <stdexcept>
 
 #include <networkit/centrality/Centrality.hpp>
 #include <networkit/numerics/LAMG/Lamg.hpp>
@@ -49,7 +50,25 @@ private:
 
 template <class Matrix>
 void AlgebraicSpanningEdgeCentrality<Matrix>::run() {
-    const count n = G.numberOfNodes();
+    // rhs/solutions are indexed by ORIGINAL node ids — sizing them by
+    // numberOfNodes() is an OOB access on graphs with deleted nodes
+    // (debug: Vector::operator[] assert abort; release: heap corruption).
+    if (G.numberOfNodes() < 2) {
+        throw std::invalid_argument(
+            "AlgebraicSpanningEdgeCentrality: at least 2 nodes are required");
+    }
+    // Hole graphs are rejected at the entry: setupConnected's
+    // connectivity check roundtrips the Laplacian through
+    // matrixToGraph, which reconstructs deleted (zero-row) nodes as
+    // ISOLATED nodes -> multi-component in debug (assert) and a
+    // singular/disconnected solve in release. Supporting holes would
+    // need MaxentStress-style compaction.
+    if (G.numberOfNodes() != G.upperNodeIdBound()) {
+        throw std::invalid_argument(
+            "AlgebraicSpanningEdgeCentrality: graphs with deleted nodes "
+            "are not supported");
+    }
+    const count n = G.upperNodeIdBound();
     const count m = G.numberOfEdges();
     scoreData.clear();
     scoreData.resize(m, 0.0);
@@ -76,7 +95,21 @@ void AlgebraicSpanningEdgeCentrality<Matrix>::run() {
 
 template <class Matrix>
 void AlgebraicSpanningEdgeCentrality<Matrix>::runApproximation() {
-    const count n = G.numberOfNodes();
+    // Same node-id-indexed sizing as run(); the k computation below
+    // additionally degenerates for n < 2 (log2(0) = -inf -> count
+    // conversion UB; log2(1) = 0 -> k = 0 -> 1/sqrt(0) = inf).
+    if (G.numberOfNodes() < 2) {
+        throw std::invalid_argument(
+            "AlgebraicSpanningEdgeCentrality: at least 2 nodes are required");
+    }
+    // Hole graphs: see run() (matrixToGraph roundtrip in
+    // setupConnected loses hole information).
+    if (G.numberOfNodes() != G.upperNodeIdBound()) {
+        throw std::invalid_argument(
+            "AlgebraicSpanningEdgeCentrality: graphs with deleted nodes "
+            "are not supported");
+    }
+    const count n = G.upperNodeIdBound();
     const count m = G.numberOfEdges();
     scoreData.clear();
     scoreData.resize(m, 0.0);
