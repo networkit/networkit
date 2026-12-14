@@ -310,4 +310,30 @@ TEST_F(EpidemicSimulationSEIRTest, testStartNoneChoosesRandomNode) {
     EXPECT_EQ(SEIR[3], 0);
     expectTotal(SEIR, 4);
 }
+TEST_F(EpidemicSimulationSEIRTest, testReRunResetsStats) {
+    // Regression: run() appended to the member stats on every call and
+    // mutated the member start to the random zero node — a second run
+    // doubled the timeline and silently reused the first run's start.
+    Graph G(6);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 4);
+    G.addEdge(4, 5);
+    G.addEdge(5, 0);
+
+    EpidemicSimulationSEIR sim(G, 5, 0.5, 2, 3, 0);
+    sim.run();
+    EXPECT_EQ(20u, sim.getData().size()); // 5 timesteps x 4 states
+
+    sim.run();
+    const auto &data = sim.getData();
+    EXPECT_EQ(20u, data.size()); // without the fix: 40 (appended)
+
+    // an explicit start is preserved across runs (no member mutation)
+    for (const auto &row : data) {
+        EXPECT_EQ(0u, row[0]);
+    }
+}
+
 } // namespace NetworKit
