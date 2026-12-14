@@ -33,6 +33,14 @@ public:
 
     void registerObserver(GraphEventHandler *observer);
 
+    /**
+     * Removes one registration of the given observer. Without this, an
+     * observer that is destroyed leaves a dangling pointer that every
+     * subsequent mutation calls (undefined behavior). Unregistering an
+     * observer that is not (or no longer) registered is a no-op.
+     */
+    void unregisterObserver(GraphEventHandler *observer);
+
     node addNode();
 
     void removeNode(node u);

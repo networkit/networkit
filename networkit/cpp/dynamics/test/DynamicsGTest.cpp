@@ -237,4 +237,61 @@ TEST_F(DynamicsGTest, testGraphDifferenceDirectedWeighted) {
     }
 }
 
+namespace {
+
+// Minimal GraphEventHandler that counts node/edge additions.
+class CountingEventHandler final : public GraphEventHandler {
+public:
+    count nodeAdditions = 0;
+    count edgeAdditions = 0;
+
+    void onNodeAddition(node) override {
+        nodeAdditions++;
+    }
+    void onNodeRemoval(node) override {
+    }
+    void onNodeRestoration(node) override {
+    }
+    void onEdgeAddition(node, node, edgeweight) override {
+        edgeAdditions++;
+    }
+    void onEdgeRemoval(node, node, edgeweight) override {
+    }
+    void onWeightUpdate(node, node, edgeweight, edgeweight) override {
+    }
+    void onWeightIncrement(node, node, edgeweight, edgeweight) override {
+    }
+    void onTimeStep() override {
+    }
+};
+
+} // namespace
+
+TEST_F(DynamicsGTest, testGraphEventProxyUnregisterObserver) {
+    // Regression: GraphEventProxy had no unregisterObserver — an observer
+    // that goes out of scope leaves a dangling pointer that every
+    // subsequent mutation calls (undefined behavior). The nullary
+    // constructor also left the public G member indeterminate.
+    Graph G(3, true);
+    GraphEventProxy GEP(G);
+
+    CountingEventHandler handler;
+    GEP.registerObserver(&handler);
+    GEP.addNode();
+    EXPECT_EQ(1, handler.nodeAdditions);
+
+    GEP.unregisterObserver(&handler);
+    GEP.addNode();
+    EXPECT_EQ(1, handler.nodeAdditions); // no further notification
+
+    GEP.unregisterObserver(&handler); // double unregister: no-op
+
+    GEP.registerObserver(&handler);
+    GEP.addNode();
+    EXPECT_EQ(2, handler.nodeAdditions); // re-registration works
+
+    GraphEventProxy empty; // nullary ctor: G must be nullptr, not garbage
+    EXPECT_EQ(nullptr, empty.G);
+}
+
 } /* namespace NetworKit */
