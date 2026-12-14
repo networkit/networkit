@@ -9,6 +9,7 @@
 #define NETWORKIT_GEOMETRIC_HYPERBOLIC_SPACE_HPP_
 
 #include <cmath>
+#include <stdexcept>
 #include <map>
 #include <numbers>
 #include <stdexcept>
@@ -234,6 +235,19 @@ public:
                            * xiInv * xiInv;
                 result = 2 * std::log(n / v) / beta;
             }
+        }
+        // Degenerate parameters (e.g. T for which the effective exponent
+        // becomes 2: xiInv = 0 -> v = 0 -> R = inf; or very large T:
+        // xiInv^2 grows until v > n -> R < 0) used to flow into
+        // fillPoints and the quadtree: debug builds aborted at
+        // assert(middleR < maxR) (QuadNode split) or assert(radii[i] < R),
+        // release builds silently produced empty or garbage graphs.
+        if (!std::isfinite(result) || result <= 0) {
+            throw std::runtime_error(
+                "Target radius is not finite and positive - the temperature/"
+                "parameters degenerate the hyperbolic normalization (e.g. T "
+                "with effective exponent 2, or very large T); choose different "
+                "parameters.");
         }
         return result;
     }

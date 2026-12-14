@@ -1525,3 +1525,21 @@ TEST_F(GeneratorsGTest, testPowerLawDegreeSequenceFromGraph) {
 
 } // namespace
 } // namespace NetworKit
+TEST_F(GeneratorsGTest, testDegenerateTemperatureThrows) {
+    // Regression: exact T=2.0 (plexp=3) gives xiInv=0 -> v=0 -> R=inf;
+    // the quadtree then aborted at assert(middleR < maxR) (QuadNode
+    // split, debug) or produced empty/garbage graphs (release). Very
+    // large T drives xiInv^2 up until v > n -> R < 0. Both are now
+    // rejected with runtime_error (py: RuntimeError; the pyx ctor has
+    // except+). The T=1 singularity was already rejected by the ctor.
+    EXPECT_THROW(HyperbolicGenerator(2000, 10, 3, 2.0), std::runtime_error);
+    EXPECT_THROW(HyperbolicGenerator(2000, 10, 3, 100.0), std::runtime_error);
+
+    // valid parameters are unaffected
+    HyperbolicGenerator gen(200, 5, 3, 0.5);
+    Graph G = gen.generate();
+    EXPECT_EQ(200, G.numberOfNodes());
+    EXPECT_GT(G.numberOfEdges(), 0);
+}
+
+} /* namespace NetworKit */
