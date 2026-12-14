@@ -18,6 +18,26 @@ namespace NetworKit {
 
 class AlgebraicBFSGTest : public testing::Test {};
 
+TEST(AlgebraicBFSGTest, testInvalidSourceAndDistanceThrow) {
+    // Regression: the ctor accepted an invalid source (run() wrote
+    // distances[source] unchecked) and distance() asserted
+    // "v <= At.numberOfRows()" — off by one AND debug-only (release read
+    // distances[v] out of bounds).
+    Graph G(5, false, true);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.removeNode(0); // live {1,2,3,4}
+
+    EXPECT_THROW(AlgebraicBFS<CSRMatrix> bfs(G, 0), std::invalid_argument);
+    EXPECT_THROW(AlgebraicBFS<CSRMatrix> bfs(G, 99), std::invalid_argument);
+
+    AlgebraicBFS<CSRMatrix> bfs(G, 1);
+    bfs.run();
+    EXPECT_EQ(0, bfs.distance(1));
+    EXPECT_THROW(bfs.distance(5), std::invalid_argument); // == numberOfRows
+    EXPECT_THROW(bfs.distance(99), std::invalid_argument);
+}
+
 TEST(AlgebraicBFSGTest, testOnToyGraph) {
     Graph G(5, false, true);
     G.addEdge(0, 1);

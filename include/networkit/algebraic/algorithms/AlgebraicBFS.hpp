@@ -8,6 +8,8 @@
 #ifndef NETWORKIT_ALGEBRAIC_ALGORITHMS_ALGEBRAIC_BFS_HPP_
 #define NETWORKIT_ALGEBRAIC_ALGORITHMS_ALGEBRAIC_BFS_HPP_
 
+#include <stdexcept>
+
 #include <networkit/algebraic/GraphBLAS.hpp>
 #include <networkit/algebraic/Vector.hpp>
 #include <networkit/base/Algorithm.hpp>
@@ -29,7 +31,12 @@ public:
      * @param source
      */
     AlgebraicBFS(const Graph &graph, node source)
-        : At(Matrix::adjacencyMatrix(graph, MinPlusSemiring::zero()).transpose()), source(source) {}
+        : At(Matrix::adjacencyMatrix(graph, MinPlusSemiring::zero()).transpose()), source(source) {
+        if (!graph.hasNode(source)) {
+            // run() writes distances[source] unchecked otherwise
+            throw std::invalid_argument("AlgebraicBFS: source node not in the graph");
+        }
+    }
 
     /**
      * Runs a bfs using the GraphBLAS interface from the source node.
@@ -42,7 +49,12 @@ public:
      */
     double distance(node v) const {
         assureFinished();
-        assert(v <= At.numberOfRows());
+        // was "assert(v <= At.numberOfRows())" — off by one (v ==
+        // numberOfRows passed the assert) and debug-only; release built
+        // read distances[v] out of bounds.
+        if (v >= static_cast<node>(At.numberOfRows())) {
+            throw std::invalid_argument("AlgebraicBFS: node index out of range");
+        }
         return distances[v];
     }
 

@@ -103,4 +103,23 @@ std::vector<double> AlgebraicBellmanFordGTest::classicBF(const Graph &graph, nod
     return dist;
 }
 
+TEST_F(AlgebraicBellmanFordGTest, testInvalidSourceAndDistanceThrow) {
+    // Regression: the ctor accepted an invalid source and distance() was
+    // assert-only (debug abort; release OOB read of distances[t]).
+    Graph G(4, false, true);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.removeNode(0); // live {1,2,3}
+
+    EXPECT_THROW(AlgebraicBellmanFord<CSRMatrix> bf(G, 0), std::invalid_argument);
+    EXPECT_THROW(AlgebraicBellmanFord<CSRMatrix> bf(G, 99), std::invalid_argument);
+
+    AlgebraicBellmanFord<CSRMatrix> bf(G, 1);
+    bf.run();
+    EXPECT_EQ(0, bf.distance(1));
+    EXPECT_THROW(bf.distance(4), std::invalid_argument); // == numberOfRows
+    EXPECT_THROW(bf.distance(99), std::invalid_argument);
+}
+
 } /* namespace NetworKit */
