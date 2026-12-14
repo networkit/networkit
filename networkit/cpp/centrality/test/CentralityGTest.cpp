@@ -381,30 +381,93 @@ TEST_F(CentralityGTest, testPercolationCentrality) {
     EXPECT_DOUBLE_EQ(pc.maximum(), 1.0);
 }
 
-TEST_F(CentralityGTest, testPercolationCentralityUniformStatesEqualBetweenness) {
-    Aux::Random::setSeed(42, false);
-    for (const bool directed : {false, true}) {
-        Graph G = ErdosRenyiGenerator(60, 0.08, directed).generate();
-        G.removeNode(7);
-        // The state of the deleted node is ignored.
-        std::vector<double> states(G.upperNodeIdBound(), 0.5);
-        states[7] = 1.0;
+TEST_P(CentralityGTest, testPercolationCentralityUniformStatesEqualBetweenness) {
+    /* Graph:
+        1
+       / \
+      0 - 3 - 4     5 (deleted)     6 (isolated)
+       \ /
+        2
+    Unweighted, the edge 0 - 3 is the only shortest path from 0 to 3. With the
+    weights below, the paths through 1 and through 2 are as short as that edge.
+    */
+    Graph G(7, isWeighted(), isDirected());
+    G.addEdge(0, 1, 1.0);
+    G.addEdge(0, 2, 2.0);
+    G.addEdge(0, 3, 3.0);
+    G.addEdge(1, 3, 2.0);
+    G.addEdge(2, 3, 1.0);
+    G.addEdge(3, 4, 1.5);
+    G.removeNode(5);
+    // The state of the deleted node is ignored.
+    std::vector<double> states(G.upperNodeIdBound(), 0.5);
+    states[5] = 1.0;
 
-        PercolationCentrality pc(G, states);
+    PercolationCentrality pc(G, states);
+    pc.run();
+    Betweenness bc(G, true);
+    bc.run();
+    G.forNodes([&](node u) { EXPECT_NEAR(pc.score(u), bc.score(u), 1e-12); });
+    EXPECT_GT(pc.score(3), 0.0);
+}
+
+TEST_F(CentralityGTest, testPercolationCentralityWeighted) {
+    /* Graph:
+     0 - 1 - 2, edges of weight 1, plus an edge 0 - 2 of weight w.
+    Only node 0 has a positive state. Node 1 lies on the only shortest path from
+    0 to 2 if w > 2, on one of two if w = 2, and on none if w < 2.
+    */
+    for (const auto &[w, expected] :
+         std::array{std::pair{3.0, 1.0}, std::pair{2.0, 0.5}, std::pair{1.0, 0.0}}) {
+        Graph G(3, true);
+        G.addEdge(0, 1, 1.0);
+        G.addEdge(1, 2, 1.0);
+        G.addEdge(0, 2, w);
+
+        PercolationCentrality pc(G, {1.0, 0.0, 0.0});
         pc.run();
-        Betweenness bc(G, true);
-        bc.run();
-        G.forNodes([&](node u) { EXPECT_NEAR(pc.score(u), bc.score(u), 1e-12); });
+        EXPECT_DOUBLE_EQ(pc.score(0), 0.0);
+        EXPECT_DOUBLE_EQ(pc.score(1), expected);
+        EXPECT_DOUBLE_EQ(pc.score(2), 0.0);
     }
 }
 
+TEST_F(CentralityGTest, testPercolationCentralityDegenerateInput) {
+    using testing::ElementsAre;
+    using testing::HasSubstr;
+    using testing::ThrowsMessage;
+    // Fewer than three nodes: no node lies between two others.
+    Graph G(2);
+    G.addEdge(0, 1);
+    PercolationCentrality twoNodes(G, {1.0, 1.0});
+    twoNodes.run();
+    EXPECT_THAT(twoNodes.scores(), ElementsAre(0.0, 0.0));
+
+    // No positive state: no path counts.
+    G.addNode();
+    G.addEdge(1, 2);
+    PercolationCentrality noSources(G, {0.0, 0.0, 0.0});
+    noSources.run();
+    EXPECT_THAT(noSources.scores(), ElementsAre(0.0, 0.0, 0.0));
+
+    // A node was added to the graph after the states were given.
+    G.addNode();
+    EXPECT_THAT([&]() -> void { noSources.run(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("upperNodeIdBound")));
+}
+
 TEST_F(CentralityGTest, testPercolationCentralityInvalidInput) {
+    using testing::HasSubstr;
+    using testing::ThrowsMessage;
     Graph G(3);
-    EXPECT_THROW(PercolationCentrality(G, {0.0, 0.0}), std::invalid_argument);
-    EXPECT_THROW(PercolationCentrality(G, {0.0, 0.0, -0.1}), std::invalid_argument);
-    EXPECT_THROW(PercolationCentrality(G, {0.0, 0.0, 1.1}), std::invalid_argument);
-    EXPECT_THROW(PercolationCentrality(G, {0.0, 0.0, std::nan("")}), std::invalid_argument);
-    EXPECT_THROW(PercolationCentrality(Graph(3, true), {0.0, 0.0, 0.0}), std::invalid_argument);
+    EXPECT_THAT([&]() -> void { PercolationCentrality pc(G, {0.0, 0.0}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("upperNodeIdBound")));
+    EXPECT_THAT([&]() -> void { PercolationCentrality pc(G, {0.0, 0.0, -0.1}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("[0, 1]")));
+    EXPECT_THAT([&]() -> void { PercolationCentrality pc(G, {0.0, 0.0, 1.1}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("[0, 1]")));
+    EXPECT_THAT([&]() -> void { PercolationCentrality pc(G, {0.0, 0.0, std::nan("")}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("[0, 1]")));
 }
 
 // TODO: replace by smaller graph

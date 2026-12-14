@@ -230,12 +230,15 @@ cdef class PercolationCentrality(Centrality):
 	its state divided by the sum of the states of all other nodes excluding the
 	intermediate node. For equal positive states, the result equals normalized
 	betweenness. Scores are zero for graphs with fewer than three nodes and
-	for nodes for which all other states are zero.
+	for nodes for which all other states are zero. On weighted graphs, the
+	length of a path is the sum of its edge weights, as in Betweenness, and
+	edge weights must be positive.
 
 	Parameters
 	----------
 	G : networkit.Graph
-		An unweighted graph, directed or undirected.
+		A graph, directed or undirected. If it is weighted, all edge weights
+		must be positive.
 	states : list(float)
 		Finite percolation states in [0, 1], indexed by node ID. Supply
 		G.upperNodeIdBound() entries. Entries for deleted nodes are ignored

@@ -1,18 +1,18 @@
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
 #include <utility>
 
 #include <networkit/auxiliary/SignalHandling.hpp>
 #include <networkit/centrality/PercolationCentrality.hpp>
 #include <networkit/distance/BFS.hpp>
+#include <networkit/distance/Dijkstra.hpp>
 
 namespace NetworKit {
 
 PercolationCentrality::PercolationCentrality(const Graph &G, std::vector<double> states)
     : Centrality(G, true), states(std::move(states)) {
-    if (G.isWeighted())
-        throw std::invalid_argument("PercolationCentrality requires an unweighted graph.");
     if (this->states.size() != G.upperNodeIdBound())
         throw std::invalid_argument("The states vector must have G.upperNodeIdBound() entries.");
     if (std::ranges::any_of(this->states,
@@ -59,7 +59,11 @@ void PercolationCentrality::run() {
     Aux::SignalHandler handler;
 #pragma omp parallel
     {
-        BFS bfs(G, sources.front(), true, true);
+        std::unique_ptr<SSSP> sssp;
+        if (G.isWeighted())
+            sssp = std::make_unique<Dijkstra>(G, sources.front(), true, true);
+        else
+            sssp = std::make_unique<BFS>(G, sources.front(), true, true);
         std::vector<double> dependency(z);
 #pragma omp for schedule(dynamic)
         for (omp_index i = 0; i < static_cast<omp_index>(sources.size()); ++i) {
@@ -67,11 +71,11 @@ void PercolationCentrality::run() {
                 continue;
             const node s = sources[i];
             std::ranges::fill(dependency, 0.0);
-            bfs.setSource(s);
-            bfs.run();
+            sssp->setSource(s);
+            sssp->run();
 
             // Brandes' dependency recurrence, visited in reverse distance order.
-            const auto &order = bfs.getNodesSortedByDistance();
+            const auto &order = sssp->getNodesSortedByDistance();
             for (auto it = order.rbegin(); it != order.rend(); ++it) {
                 const node v = *it;
                 if (v == s)
@@ -82,9 +86,9 @@ void PercolationCentrality::run() {
 #pragma omp atomic
                 scoreData[v] += contribution;
 
-                const auto pathsToV = bfs.numberOfPaths(v);
-                for (node p : bfs.getPredecessors(v)) {
-                    const bigfloat pathFraction = bfs.numberOfPaths(p) / pathsToV;
+                const auto pathsToV = sssp->numberOfPaths(v);
+                for (node p : sssp->getPredecessors(v)) {
+                    const bigfloat pathFraction = sssp->numberOfPaths(p) / pathsToV;
                     double fraction;
                     pathFraction.ToDouble(fraction);
                     dependency[p] += fraction * (1.0 + dependency[v]);

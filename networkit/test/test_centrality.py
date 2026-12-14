@@ -7,7 +7,7 @@ import numpy as np
 import scipy
 import random
 from contextlib import contextmanager
-from itertools import permutations
+from itertools import permutations, product
 
 @contextmanager
 def run_single_thread():
@@ -194,12 +194,14 @@ class TestCentrality(unittest.TestCase):
         self.assertEqual(b.scores(), [0.0, 0.0])
 
     def testPercolationCentralityAgainstShortestPathEnumeration(self):
-        for directed in [False, True]:
-            with self.subTest(directed=directed):
-                G = nk.Graph(7, directed=directed)
+        # With these weights, 0 -> 3 has two shortest paths, and so has 5 -> 1 if undirected.
+        weights = {(0, 1): 1, (0, 2): 2, (1, 3): 2, (2, 3): 1, (3, 5): 1, (5, 1): 3, (3, 3): 1}
+        for weighted, directed in product([False, True], repeat=2):
+            with self.subTest(weighted=weighted, directed=directed):
+                G = nk.Graph(7, weighted=weighted, directed=directed)
                 G.removeNode(4)
-                for u, v in [(0, 1), (0, 2), (1, 3), (2, 3), (3, 5), (5, 1), (3, 3)]:
-                    G.addEdge(u, v)
+                for (u, v), weight in weights.items():
+                    G.addEdge(u, v, weight)
                 states = [0.2, 0.5, 0.0, 0.8, 1.0, 0.3, 0.4]
                 nodes = list(G.iterNodes())
 
@@ -211,13 +213,16 @@ class TestCentrality(unittest.TestCase):
                         if w not in path:
                             yield from simple_paths(path + [w], target)
 
+                def path_length(path):
+                    return sum(G.weight(u, v) for u, v in zip(path, path[1:]))
+
                 expected = [0.0] * G.upperNodeIdBound()
                 for s, t in permutations(nodes, 2):
                     paths = list(simple_paths([s], t))
                     if not paths:
                         continue
-                    shortest_length = min(map(len, paths))
-                    shortest_paths = [p for p in paths if len(p) == shortest_length]
+                    shortest_length = min(map(path_length, paths))
+                    shortest_paths = [p for p in paths if path_length(p) == shortest_length]
                     for v in nodes:
                         fraction = sum(v in p[1:-1] for p in shortest_paths) / len(shortest_paths)
                         other_state = sum(states[w] for w in nodes if w != v)
@@ -264,8 +269,6 @@ class TestCentrality(unittest.TestCase):
             with self.subTest(states=states):
                 with self.assertRaises(ValueError):
                     nk.centrality.PercolationCentrality(G, states)
-        with self.assertRaises(ValueError):
-            nk.centrality.PercolationCentrality(nk.Graph(3, weighted=True), [0.0] * 3)
 
     def testCloseness(self):
         CL = nk.centrality.Closeness(
