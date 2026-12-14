@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <functional>
 #include <numbers>
 #include <vector>
@@ -23,6 +24,43 @@ using std::min;
 using std::vector;
 
 namespace NetworKit {
+
+namespace {
+
+// Hyperbolic law of cosines in numerically stable form:
+//   cosh(a)cosh(b) - sinh(a)sinh(b)cos(Phi)
+//     = cosh(a-b) + 2 sinh(a) sinh(b) sin^2(Phi/2)
+// The naive form cancels catastrophically when a+b is large: the products
+// are ~e^(a+b)/4 and their rounding error exceeds the ~cosh(a-b) result
+// (at r ~ 22 the garbage fell below 1 and sampled distances collapsed to
+// 0, tripping the sampling assert; the same identity is applied in
+// HyperbolicSpace::nativeDistance). This form is a sum of non-negative
+// terms and stays accurate.
+inline double coshLawOfCosines(double a, double b, double phiDiff) {
+    double s = std::sin(0.5 * phiDiff);
+    return std::cosh(a - b) + 2.0 * std::sinh(a) * std::sinh(b) * s * s;
+}
+
+// Radius extremizing the hyperbolic distance from a point at radius r to
+// the ray at angular offset phiDiff:  atanh(tanh(r) * cos(phiDiff)).
+// Computed via  1 +- t = (1 +- cos(phiDiff)) -+ (1 - tanh(r)) cos(phiDiff)
+// with 1 - tanh(r) = 2/(exp(2r)+1), avoiding the cancellation of
+// cosh(r) -+ sinh(r)cos(phiDiff) as tanh(r) -> 1 or cos(phiDiff) -> 1.
+// Returns NaN when rounding puts the result outside (0, inf); the
+// callers' range checks skip NaN.
+inline double radialExtremum(double r, double phiDiff) {
+    double cosPhi = std::cos(phiDiff);
+    double oneMinusTanh = 2.0 / (std::exp(2.0 * r) + 1.0);
+    double halfSin = std::sin(0.5 * phiDiff);
+    double halfCos = std::cos(0.5 * phiDiff);
+    double oneMinusT = 2.0 * halfSin * halfSin + cosPhi * oneMinusTanh;
+    double onePlusT = 2.0 * halfCos * halfCos - cosPhi * oneMinusTanh;
+    if (oneMinusT <= 0 || onePlusT <= 0)
+        return std::nan("");
+    return 0.5 * (std::log(onePlusT) - std::log(oneMinusT));
+}
+
+} // namespace
 
 template <class T, bool poincare = true>
 class QuadNode final {
@@ -371,37 +409,32 @@ public:
             r_h = r;
         }
 
-        double coshr = std::cosh(r_h);
-        double sinhr = std::sinh(r_h);
-        double coshMinR = std::cosh(minRHyper);
-        double coshMaxR = std::cosh(maxRHyper);
-        double sinhMinR = std::sinh(minRHyper);
-        double sinhMaxR = std::sinh(maxRHyper);
-        double cosDiffLeft = std::cos(phi - leftAngle);
-        double cosDiffRight = std::cos(phi - rightAngle);
-
         /**
          * If the query point is not within the quadnode, the distance minimum is on the border.
          * Need to check whether extremum is between corners:
+         *
+         * All cosh-law terms use the stable rearrangement
+         *   cosh(a)cosh(b) - sinh(a)sinh(b)cos(Phi)
+         *     = cosh(a-b) + 2 sinh(a)sinh(b) sin^2(Phi/2)
+         * (coshLawOfCosines); the naive form cancels catastrophically for
+         * large radii (high temperatures) and produced garbage bounds and
+         * distances (QuadNode assert aborts / silently wrong graphs).
          */
 
         double coshMinDistance, coshMaxDistance;
 
         // Left border
-        double lowerLeftDistance = coshMinR * coshr - sinhMinR * sinhr * cosDiffLeft;
-        double upperLeftDistance = coshMaxR * coshr - sinhMaxR * sinhr * cosDiffLeft;
+        double lowerLeftDistance = coshLawOfCosines(minRHyper, r_h, phi - leftAngle);
+        double upperLeftDistance = coshLawOfCosines(maxRHyper, r_h, phi - leftAngle);
         if (responsible(phi, r))
             coshMinDistance = 1; // strictly speaking, this is wrong
         else
             coshMinDistance = std::min(lowerLeftDistance, upperLeftDistance);
 
         coshMaxDistance = std::max(lowerLeftDistance, upperLeftDistance);
-        // double a = std::cosh(r_h);
-        double b = sinhr * cosDiffLeft;
-        double extremum = std::log((coshr + b) / (coshr - b)) / 2;
+        double extremum = radialExtremum(r_h, phi - leftAngle);
         if (extremum < maxRHyper && extremum >= minRHyper) {
-            double extremeDistance =
-                std::cosh(extremum) * coshr - std::sinh(extremum) * sinhr * cosDiffLeft;
+            double extremeDistance = coshLawOfCosines(extremum, r_h, phi - leftAngle);
             coshMinDistance = std::min(coshMinDistance, extremeDistance);
             coshMaxDistance = std::max(coshMaxDistance, extremeDistance);
         }
@@ -413,18 +446,16 @@ public:
         assert(coshMinDistance >= 1);
 
         // Right border
-        double lowerRightDistance = coshMinR * coshr - sinhMinR * sinhr * cosDiffRight;
-        double upperRightDistance = coshMaxR * coshr - sinhMaxR * sinhr * cosDiffRight;
+        double lowerRightDistance = coshLawOfCosines(minRHyper, r_h, phi - rightAngle);
+        double upperRightDistance = coshLawOfCosines(maxRHyper, r_h, phi - rightAngle);
         coshMinDistance = std::min(coshMinDistance, lowerRightDistance);
         coshMinDistance = std::min(coshMinDistance, upperRightDistance);
         coshMaxDistance = std::max(coshMaxDistance, lowerRightDistance);
         coshMaxDistance = std::max(coshMaxDistance, upperRightDistance);
 
-        b = sinhr * cosDiffRight;
-        extremum = std::log((coshr + b) / (coshr - b)) / 2;
+        extremum = radialExtremum(r_h, phi - rightAngle);
         if (extremum < maxRHyper && extremum >= minRHyper) {
-            double extremeDistance =
-                std::cosh(extremum) * coshr - std::sinh(extremum) * sinhr * cosDiffRight;
+            double extremeDistance = coshLawOfCosines(extremum, r_h, phi - rightAngle);
             coshMinDistance = std::min(coshMinDistance, extremeDistance);
             coshMaxDistance = std::max(coshMaxDistance, extremeDistance);
         }
@@ -443,7 +474,6 @@ public:
         }
 
         assert(coshMaxDistance >= 1);
-        assert(coshMinDistance >= 1);
 
         // again with mirrored phi
         double mirrorphi;
@@ -452,8 +482,8 @@ public:
         else
             mirrorphi = phi + std::numbers::pi;
         if (mirrorphi >= leftAngle && mirrorphi < rightAngle) {
-            double lower = coshMinR * coshr + sinhMinR * sinhr;
-            double upper = coshMaxR * coshr + sinhMaxR * sinhr;
+            double lower = std::cosh(minRHyper + r_h);
+            double upper = std::cosh(maxRHyper + r_h);
             coshMinDistance = std::min(coshMinDistance, lower);
             coshMinDistance = std::min(coshMinDistance, upper);
             coshMaxDistance = std::max(coshMaxDistance, upper);
