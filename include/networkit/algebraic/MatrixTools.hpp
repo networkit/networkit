@@ -18,6 +18,8 @@
 #include <networkit/algebraic/DynamicMatrix.hpp>
 #include <networkit/graph/Graph.hpp>
 
+#include <stdexcept>
+
 namespace MatrixTools {
 
 /**
@@ -27,6 +29,14 @@ namespace MatrixTools {
  */
 template <class Matrix>
 bool isSymmetric(const Matrix &matrix) {
+    // A non-square matrix is not symmetric. Comparing matrix(j, i) for
+    // j >= numberOfRows would read out of bounds (CSR: assert-abort;
+    // Dense: silent OOB read) — and matrixToGraph explicitly accepts
+    // rectangular inputs (sizing the graph by max(rows, cols)), so a
+    // rectangular matrix simply means "directed".
+    if (matrix.numberOfRows() != matrix.numberOfColumns()) {
+        return false;
+    }
     bool output = true;
     matrix.forNonZeroElementsInRowOrder(
         [&](NetworKit::index i, NetworKit::index j, NetworKit::edgeweight w) {
@@ -98,7 +108,11 @@ bool isLaplacian(const Matrix &matrix) {
  */
 template <class Matrix>
 NetworKit::Graph laplacianToGraph(const Matrix &laplacian) {
-    assert(isLaplacian(laplacian));
+    // was a debug-only assert; release builds silently constructed a
+    // bogus graph (including negative edge weights) from a non-Laplacian.
+    if (!isLaplacian(laplacian)) {
+        throw std::invalid_argument("laplacianToGraph: matrix is not a Laplacian");
+    }
     NetworKit::Graph G(std::max(laplacian.numberOfRows(), laplacian.numberOfColumns()), true,
                        false);
     laplacian.forNonZeroElementsInRowOrder(

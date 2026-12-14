@@ -1525,6 +1525,32 @@ TYPED_TEST(MatricesGTest, testBigMatrixMultiplication) {
     EXPECT_EQ(mat.numberOfColumns(), result.numberOfColumns());
 }
 
+TEST(MatrixToolsRectGTest, testRectangularInputs) {
+    // Regression: isSymmetric read matrix(j, i) for j >= numberOfRows on
+    // rectangular matrices (CSR: assert-abort; Dense: silent OOB read),
+    // while matrixToGraph explicitly accepts rectangular inputs.
+    // isSymmetric now returns false for non-square matrices;
+    // laplacianToGraph throws instead of asserting.
+    DenseMatrix A(2, 5, 0.0); // (nRows, nCols, zero) — the 2-arg form is ambiguous
+    A.setValue(0, 1, 1.0);
+    A.setValue(1, 3, 2.0);
+    EXPECT_FALSE(MatrixTools::isSymmetric(A));
+    EXPECT_FALSE(MatrixTools::isSDD(A));
+    EXPECT_FALSE(MatrixTools::isLaplacian(A));
+    Graph Gg = MatrixTools::matrixToGraph(A);
+    EXPECT_TRUE(Gg.isDirected());
+    EXPECT_EQ(Gg.numberOfEdges(), 2);
+    EXPECT_THROW(MatrixTools::laplacianToGraph(A), std::invalid_argument);
+
+    // CSR variant: operator() asserts on out-of-range rows (debug abort
+    // without the fix).
+    CSRMatrix B(2, 5, std::vector<Triplet>{{0, 1, 1.0}, {1, 3, 2.0}});
+    EXPECT_FALSE(MatrixTools::isSymmetric(B));
+    EXPECT_FALSE(MatrixTools::isLaplacian(B));
+    Graph Gg2 = MatrixTools::matrixToGraph(B);
+    EXPECT_TRUE(Gg2.isDirected());
+}
+
 TYPED_TEST(MatricesGTest, testMatrixToGraph) {
     using Matrix = typename TestFixture::Matrix;
 
