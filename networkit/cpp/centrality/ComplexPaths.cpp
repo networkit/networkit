@@ -21,6 +21,7 @@
 #include <iostream>
 #include <iterator>
 #include <random>
+#include <stdexcept>
 #include <vector>
 
 #include <networkit/auxiliary/Random.hpp>
@@ -36,8 +37,8 @@ ComplexPathAlgorithm::ComplexPathAlgorithm(const Graph &G, count threshold, Mode
     : inputGraph{&G}, mode{mode}, start{start}, threshold{threshold}, normPaths{false} {
     if (threshold < 1)
         throw std::runtime_error("complexPathAlgorithm: threshold must be greater than 0.");
-    if (mode == Mode::singleNode && start == none)
-        throw std::runtime_error("complexPathAlgorithm: provide node != none in Mode::singleNode.");
+    if (mode == Mode::singleNode && !G.hasNode(start))
+        throw std::invalid_argument("complexPathAlgorithm: start node does not exist.");
     if (mode == Mode::allNodes && start != none)
         throw std::runtime_error("complexPathAlgorithm: start node ignored in Mode::allNodes.");
 }
@@ -125,10 +126,13 @@ std::vector<node> ComplexPathAlgorithm::generateSeeds(node seed, const Graph &g,
 Graph ComplexPathAlgorithm::complexPathsGraph(node seed, count threshold,
                                               std::vector<node> *adopters) {
     const Graph *g = inputGraph;
-    const auto n = g->numberOfNodes();
-    Graph complex_g = Graph(n); // all nodes, no edges so far
-    std::vector<bool> activated(n);
-    std::vector<count> influence(n);
+    const auto upperNodeIdBound = g->upperNodeIdBound();
+
+    Graph complex_g = *g;
+    complex_g.removeAllEdges();
+
+    std::vector<bool> activated(upperNodeIdBound);
+    std::vector<count> influence(upperNodeIdBound);
 
     std::vector<node> seeds = generateSeeds(seed, *g, threshold);
     seeds.insert(seeds.begin(), seed); // put in front, so that direct neighbors are activated first
@@ -185,7 +189,7 @@ static std::vector<double> min_max_norm(std::vector<double> &data) {
 std::vector<double> ComplexPathAlgorithm::complexPathLength(count t) {
     const Graph *g = inputGraph;
     const auto n = g->numberOfNodes();
-    std::vector<double> PLci(n);
+    std::vector<double> PLci(g->upperNodeIdBound());
     const auto infDist = std::numeric_limits<edgeweight>::max();
 
     g->parallelForNodes([&](node u) {
@@ -197,7 +201,10 @@ std::vector<double> ComplexPathAlgorithm::complexPathLength(count t) {
         for (auto &d : distances)
             if (d == infDist)
                 d = 0.0;
-        auto distanceSum = std::accumulate(distances.begin(), distances.end(), 0.0);
+        double distanceSum = 0.0;
+        g->forNodes([&](node v) {
+            distanceSum += distances[v];
+        });
         PLci[u] = distanceSum / static_cast<double>(n);
     });
 

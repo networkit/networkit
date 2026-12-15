@@ -2816,4 +2816,58 @@ TEST_F(CentralityGTest, testComplexPathsAllNodes) {
     }
 }
 
+TEST_F(CentralityGTest, testComplexPathsDeletedNodesSingleNode) {
+    Graph G(6);
+    G.addEdge(0, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 4);
+    G.addEdge(4, 5);
+    G.removeNode(1);
+
+    Aux::Random::setSeed(42, false);
+
+    ComplexPathAlgorithm CP(G, 2, NetworKit::ComplexPathAlgorithm::singleNode, 0);
+    CP.run();
+
+    auto resG = CP.getComplexGraph();
+
+    EXPECT_EQ(resG.numberOfNodes(), G.numberOfNodes());
+    EXPECT_EQ(resG.upperNodeIdBound(), G.upperNodeIdBound());
+    EXPECT_FALSE(resG.hasNode(1));
+
+    G.forNodes([&](node u) {
+        EXPECT_TRUE(resG.hasNode(u));
+    });
+}
+
+TEST_F(CentralityGTest, testComplexPathsDeletedNodesAllNodes) {
+    Graph G(6);
+    G.addEdge(0, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 4);
+    G.addEdge(4, 5);
+    G.removeNode(1);
+
+    Aux::Random::setSeed(42, false);
+
+    ComplexPathAlgorithm CP(G, 2, NetworKit::ComplexPathAlgorithm::allNodes);
+    CP.run();
+
+    auto pathLengths = CP.getPLci();
+
+    EXPECT_EQ(pathLengths.size(), G.upperNodeIdBound());
+    EXPECT_DOUBLE_EQ(pathLengths[1], 0.0);
+}
+
+TEST_F(CentralityGTest, testComplexPathsDeletedStartNode) {
+    Graph G(6);
+    G.addEdge(0, 2);
+    G.addEdge(2, 3);
+    G.removeNode(1);
+
+    EXPECT_THROW(
+        ComplexPathAlgorithm(G, 2, NetworKit::ComplexPathAlgorithm::singleNode, 1),
+        std::invalid_argument);
+}
+
 } /* namespace NetworKit */
