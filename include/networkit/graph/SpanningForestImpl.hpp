@@ -2,7 +2,7 @@
  * SpanningForestImpl.hpp
  *
  *  Created on: 11.09.2026
- *      Author: NetworKit contributors
+ *      Author: Andreas Scharf (andreas.b.scharf@gmail.com)
  */
 
 #ifndef NETWORKIT_GRAPH_SPANNING_FOREST_IMPL_HPP_
@@ -43,8 +43,9 @@ void GenericSpanningForest<GraphT>::run() {
     };
 
     G->forNodes([&](NodeT source) {
-        if (visited[nodeIndex(source)] == Visit::Visited)
+        if (visited[nodeIndex(source)] == Visit::Visited) {
             return;
+        }
 
         visited[nodeIndex(source)] = Visit::Visited;
         Traversal::BFSEdgesFrom(*G, source, [&](NodeT u, NodeT v, EdgeWeightT weight, edgeid) {
