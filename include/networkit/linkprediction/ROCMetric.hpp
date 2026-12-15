@@ -23,8 +23,8 @@ namespace NetworKit {
 class ROCMetric final : public EvaluationMetric {
     /**
      * Generate the points of the Receiver Operating Characteristic curve regarding the previously
-     * set predictions. Note that in the case of multiple y-values mapping to the same x-value the
-     * highest (=latest) y-value gets picked.
+     * set predictions. All points are kept, so a vertical segment of the curve yields several
+     * points with the same false positive rate.
      * @return a pair of vectors where the first vector contains the false positive rates and the
      * second vector the corresponding true positive rates
      */

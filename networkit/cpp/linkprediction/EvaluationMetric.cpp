@@ -51,9 +51,15 @@ EvaluationMetric::getCurve(std::vector<LinkPredictor::prediction> predictions,
         // Predictions with equal scores cannot be separated by a threshold on the score. Move
         // the threshold to the end of the block of tied predictions, so that the result does not
         // depend on the node-pair order used to break ties when sorting.
-        while (threshold > 0 && threshold < numPredictions
-               && predictions[threshold - 1].second == predictions[threshold].second)
-            ++threshold;
+        if (threshold > 0 && threshold < numPredictions) {
+            const double score = predictions[threshold - 1].second;
+            const auto blockEnd = std::partition_point(
+                predictions.begin() + threshold, predictions.end(),
+                [score](const LinkPredictor::prediction &prediction) -> bool {
+                    return prediction.second == score;
+                });
+            threshold = static_cast<index>(blockEnd - predictions.begin());
+        }
         thresholdSet.insert(threshold);
     }
     thresholds.assign(thresholdSet.begin(), thresholdSet.end());
@@ -179,9 +185,8 @@ void EvaluationMetric::sortPointsOfCurve(
     std::vector<int> permutation(curve.first.size());
     std::iota(permutation.begin(), permutation.end(), 0);
     // Keep the order of points with equal x-values (e.g. vertical segments of a ROC curve).
-    Aux::Parallel::sort(permutation.begin(), permutation.end(), [&](int i, int j) {
-        return curve.first[i] < curve.first[j] || (curve.first[i] == curve.first[j] && i < j);
-    });
+    std::ranges::stable_sort(permutation, {},
+                             [&](int point) -> double { return curve.first[point]; });
     // Actually sort x-vector
     Aux::Parallel::sort(curve.first.begin(), curve.first.end());
     // Apply the permutation to the y-vector

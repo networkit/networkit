@@ -5,6 +5,7 @@
  *      Author: Kolja Esders (kolja.esders@student.kit.edu)
  */
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <chrono>
@@ -208,15 +209,8 @@ TEST_F(LinkPredictionGTest, testROCMetric) {
     // Predictions (score, in G): (3, yes), (2, no), (2, no), (2, yes), (1, no), (1, no).
     // Mann-Whitney AUC with half credit for ties: (4 + 1 + 0.5 + 0.5 + 1 + 1) / 8.
     EXPECT_EQ(auc, 0.875);
-    ASSERT_EQ(4, curve.first.size());
-    EXPECT_EQ(0, curve.first[0]);
-    EXPECT_EQ(0, curve.second[0]);
-    EXPECT_EQ(0, curve.first[1]);
-    EXPECT_EQ(0.5, curve.second[1]);
-    EXPECT_EQ(0.5, curve.first[2]);
-    EXPECT_EQ(1, curve.second[2]);
-    EXPECT_EQ(1, curve.first[3]);
-    EXPECT_EQ(1, curve.second[3]);
+    EXPECT_THAT(curve.first, testing::ElementsAre(0.0, 0.0, 0.5, 1.0));
+    EXPECT_THAT(curve.second, testing::ElementsAre(0.0, 0.5, 1.0, 1.0));
 }
 
 TEST_F(LinkPredictionGTest, testROCMetricTiedScoresDoNotDependOnNodeIds) {
@@ -260,15 +254,8 @@ TEST_F(LinkPredictionGTest, testPRMetric) {
     std::pair<std::vector<double>, std::vector<double>> curve = pr.getCurve(predictions);
     double auc = pr.getAreaUnderCurve();
     EXPECT_EQ(auc, 0.875);
-    ASSERT_EQ(4, curve.first.size());
-    EXPECT_EQ(0, curve.first[0]);
-    EXPECT_EQ(1, curve.second[0]);
-    EXPECT_EQ(0.5, curve.first[1]);
-    EXPECT_EQ(1, curve.second[1]);
-    EXPECT_EQ(1, curve.first[2]);
-    EXPECT_EQ(0.5, curve.second[2]);
-    EXPECT_EQ(1, curve.first[3]);
-    EXPECT_EQ(1.0 / 3, curve.second[3]);
+    EXPECT_THAT(curve.first, testing::ElementsAre(0.0, 0.5, 1.0, 1.0));
+    EXPECT_THAT(curve.second, testing::ElementsAre(1.0, 1.0, 0.5, 1.0 / 3));
 }
 
 TEST_F(LinkPredictionGTest, testKatzRunOnOrdering) {
