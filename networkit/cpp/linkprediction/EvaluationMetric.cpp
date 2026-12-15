@@ -53,11 +53,11 @@ EvaluationMetric::getCurve(std::vector<LinkPredictor::prediction> predictions,
         // depend on the node-pair order used to break ties when sorting.
         if (threshold > 0 && threshold < numPredictions) {
             const double score = predictions[threshold - 1].second;
-            const auto blockEnd = std::partition_point(
-                predictions.begin() + threshold, predictions.end(),
-                [score](const LinkPredictor::prediction &prediction) -> bool {
-                    return prediction.second == score;
-                });
+            const auto blockEnd =
+                std::partition_point(predictions.begin() + threshold, predictions.end(),
+                                     [score](const LinkPredictor::prediction &prediction) -> bool {
+                                         return prediction.second == score;
+                                     });
             threshold = static_cast<index>(blockEnd - predictions.begin());
         }
         thresholdSet.insert(threshold);
