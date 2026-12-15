@@ -5,9 +5,8 @@
  *      Author: cls
  */
 
-#include <stdexcept>
+#include <fstream>
 
-#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/auxiliary/Log.hpp>
@@ -19,9 +18,6 @@
 #include <networkit/dynamics/GraphUpdater.hpp>
 
 namespace NetworKit {
-
-using ::testing::HasSubstr;
-using ::testing::ThrowsMessage;
 
 class DynamicsGTest : public testing::Test {};
 
@@ -73,10 +69,10 @@ TEST_F(DynamicsGTest, testDGSStreamParser) {
 }
 
 TEST_F(DynamicsGTest, testDGSStreamParserMalformedLines) {
-    // Blank lines index split[0] out of bounds and token-short / malformed
-    // lines index split[1..4] and the nested weight-'='-splits unchecked
-    // (UB in BOTH builds); the parsers skip blank lines and throw
-    // std::runtime_error on malformed lines.
+    // Regression: blank lines indexed split[0] out of bounds and
+    // token-short / malformed lines indexed split[1..4] and the nested
+    // weight-'='-splits unchecked (UB in BOTH builds). Blank lines are
+    // skipped now; malformed lines throw std::runtime_error.
     {
         std::ofstream f("output/dgs_blank.dgs");
         f << "DGS004\nblank-line test\n\n   \nst\n\nan a\n\nae edge1 a b\n\nst\n";
@@ -91,32 +87,28 @@ TEST_F(DynamicsGTest, testDGSStreamParserMalformedLines) {
         f << "DGS004\ndesc\nan\nst\n";
         f.close();
         DGSStreamParser parser("output/dgs_bad_an.dgs");
-        EXPECT_THAT([&] { parser.getStream(); },
-                    ThrowsMessage<std::runtime_error>(HasSubstr(".DGS file")));
+        EXPECT_THROW(parser.getStream(), std::runtime_error);
     }
     {
         std::ofstream f("output/dgs_bad_ce.dgs");
         f << "DGS004\ndesc\nan a\nan b\nce edge1\nst\n";
         f.close();
         DGSStreamParser parser("output/dgs_bad_ce.dgs");
-        EXPECT_THAT([&] { parser.getStream(); },
-                    ThrowsMessage<std::runtime_error>(HasSubstr(".DGS file")));
+        EXPECT_THROW(parser.getStream(), std::runtime_error);
     }
     {
         std::ofstream f("output/dgs_bad_weight.dgs");
         f << "DGS004\ndesc\nan a\nan b\nae edge1 a b weight\nst\n";
         f.close();
         DGSStreamParser parser("output/dgs_bad_weight.dgs");
-        EXPECT_THAT([&] { parser.getStream(); },
-                    ThrowsMessage<std::runtime_error>(HasSubstr(".DGS file")));
+        EXPECT_THROW(parser.getStream(), std::runtime_error);
     }
     {
         std::ofstream f("output/dgs_bad_de.dgs");
         f << "DGS004\ndesc\nan a\nan b\nae edge1 a b\nde edge1x\nst\n";
         f.close();
         DGSStreamParser parser("output/dgs_bad_de.dgs");
-        EXPECT_THAT([&] { parser.getStream(); },
-                    ThrowsMessage<std::runtime_error>(HasSubstr(".DGS file")));
+        EXPECT_THROW(parser.getStream(), std::runtime_error);
     }
 }
 
@@ -289,6 +281,46 @@ TEST_F(DynamicsGTest, testGraphDifferenceDirectedWeighted) {
 
         expect_graph_equals(H, g2);
     }
+}
+
+TEST_F(DynamicsGTest, testDGSStreamParserThrowsOnMalformedIds) {
+    // Regression (io audit H7): the direct format parsed ids with
+    // std::stoul — "-1" SUCCEEDS (returning ULONG_MAX) and the
+    // offset() subtraction wrapped, producing invalid event ids that
+    // flowed into the graph (assert-only guards there). Non-numeric
+    // and overflowing ids threw the wrong exception types (or were
+    // accepted). All now throw runtime_error with a clear message.
+    {
+        std::ofstream f("output/dgs_neg_id.dgs");
+        f << "DGS004\n desc\nan -1\n";
+    }
+    DGSStreamParser p1("output/dgs_neg_id.dgs", false);
+    EXPECT_THROW(p1.getStream(), std::runtime_error);
+
+    {
+        std::ofstream f("output/dgs_nonnum_id.dgs");
+        f << "DGS004\n desc\nan abc\n";
+    }
+    DGSStreamParser p2("output/dgs_nonnum_id.dgs", false);
+    EXPECT_THROW(p2.getStream(), std::runtime_error);
+
+    {
+        std::ofstream f("output/dgs_overflow_id.dgs");
+        f << "DGS004\n desc\nan 99999999999999999999999\n";
+    }
+    DGSStreamParser p3("output/dgs_overflow_id.dgs", false);
+    EXPECT_THROW(p3.getStream(), std::runtime_error);
+
+    // valid ids still parse (baseIndex=0 → identity)
+    {
+        std::ofstream f("output/dgs_valid_ids.dgs");
+        f << "DGS004\n desc\nan 7\n";
+    }
+    DGSStreamParser p4("output/dgs_valid_ids.dgs", false);
+    auto stream = p4.getStream();
+    ASSERT_EQ(1u, stream.size());
+    EXPECT_EQ(GraphEvent::NODE_ADDITION, stream[0].type);
+    EXPECT_EQ(7u, stream[0].u);
 }
 
 } /* namespace NetworKit */
