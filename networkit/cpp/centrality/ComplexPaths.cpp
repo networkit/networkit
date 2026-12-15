@@ -202,9 +202,7 @@ std::vector<double> ComplexPathAlgorithm::complexPathLength(count t) {
             if (d == infDist)
                 d = 0.0;
         double distanceSum = 0.0;
-        g->forNodes([&](node v) {
-            distanceSum += distances[v];
-        });
+        g->forNodes([&](node v) { distanceSum += distances[v]; });
         PLci[u] = distanceSum / static_cast<double>(n);
     });
 

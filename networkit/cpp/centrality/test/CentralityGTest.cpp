@@ -2835,9 +2835,7 @@ TEST_F(CentralityGTest, testComplexPathsDeletedNodesSingleNode) {
     EXPECT_EQ(resG.upperNodeIdBound(), G.upperNodeIdBound());
     EXPECT_FALSE(resG.hasNode(1));
 
-    G.forNodes([&](node u) {
-        EXPECT_TRUE(resG.hasNode(u));
-    });
+    G.forNodes([&](node u) { EXPECT_TRUE(resG.hasNode(u)); });
 }
 
 TEST_F(CentralityGTest, testComplexPathsDeletedNodesAllNodes) {
@@ -2865,9 +2863,8 @@ TEST_F(CentralityGTest, testComplexPathsDeletedStartNode) {
     G.addEdge(2, 3);
     G.removeNode(1);
 
-    EXPECT_THROW(
-        ComplexPathAlgorithm(G, 2, NetworKit::ComplexPathAlgorithm::singleNode, 1),
-        std::invalid_argument);
+    EXPECT_THROW(ComplexPathAlgorithm(G, 2, NetworKit::ComplexPathAlgorithm::singleNode, 1),
+             std::invalid_argument);
 }
 
 } /* namespace NetworKit */
