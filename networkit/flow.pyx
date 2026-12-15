@@ -167,9 +167,11 @@ cdef extern from "<string_view>" namespace "std":
 # Bind EdgeDoubleAttribute via its fully qualified C++ type name.
 # Note: this is a C++ 'using' alias (not a separately declared class),
 # but it still names a concrete C++ type.
+# get() throws std::runtime_error via checkIndex (Attributes.hpp) -
+# without 'except +' the exception escapes Cython -> std::terminate.
 cdef extern from "<networkit/graph/Graph.hpp>":
 	cdef cppclass _EdgeDoubleAttribute "NetworKit::Graph::EdgeDoubleAttribute":
-		double get(index i) const
+		double get(index i) except +
 		index size() const
 
 cdef class EdgeDoubleAttribute:
