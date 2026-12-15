@@ -2864,7 +2864,7 @@ TEST_F(CentralityGTest, testComplexPathsDeletedStartNode) {
     G.removeNode(1);
 
     EXPECT_THROW(ComplexPathAlgorithm(G, 2, NetworKit::ComplexPathAlgorithm::singleNode, 1),
-             std::invalid_argument);
+                 std::invalid_argument);
 }
 
 } /* namespace NetworKit */
