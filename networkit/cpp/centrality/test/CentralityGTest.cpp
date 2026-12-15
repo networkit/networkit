@@ -417,12 +417,12 @@ TEST_F(CentralityGTest, testPercolationCentralityWeighted) {
     Only node 0 has a positive state. Node 1 lies on the only shortest path from
     0 to 2 if w > 2, on one of two if w = 2, and on none if w < 2.
     */
-    for (const auto &[w, expected] :
+    for (const auto &[weight, expected] :
          std::array{std::pair{3.0, 1.0}, std::pair{2.0, 0.5}, std::pair{1.0, 0.0}}) {
         Graph G(3, true);
         G.addEdge(0, 1, 1.0);
         G.addEdge(1, 2, 1.0);
-        G.addEdge(0, 2, w);
+        G.addEdge(0, 2, weight);
 
         PercolationCentrality pc(G, {1.0, 0.0, 0.0});
         pc.run();
