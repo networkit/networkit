@@ -14,7 +14,16 @@ MTXParser::Edge parseLine(const std::string &line, const bool weighted) {
     node i, j;
     std::optional<double> value;
     std::istringstream istring(line);
-    istring >> i >> j;
+    if (!(istring >> i >> j)) {
+        // the stream state was ignored — a failed extraction left
+        // i=j=0 and the 1-based decrement below wrapped to ~2^64,
+        // which flowed unchecked into addEdge (assert-only guard).
+        throw std::runtime_error("Invalid MTX edge line: expected two node ids.");
+    }
+    if (i == 0 || j == 0) {
+        // MTX is 1-based; id 0 would wrap on decrement.
+        throw std::runtime_error("Invalid MTX edge line: node ids are 1-based.");
+    }
     i--;
     j--;
 
@@ -103,6 +112,10 @@ std::optional<WeightedEdge> MTXParser::getNext(bool weighted) {
             auto e = parseLine(line, weighted);
             edgeweight w = 1.0;
             if (weighted) {
+                if (!e.weight.has_value()) {
+                    throw std::runtime_error(
+                        "Invalid MTX file: weighted entry without weight.");
+                }
                 w = e.weight.value();
             }
             return std::optional<WeightedEdge>({e.from, e.to, w});

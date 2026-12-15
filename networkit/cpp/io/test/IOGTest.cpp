@@ -593,6 +593,44 @@ TEST_F(IOGTest, testCoverReader) {
     EXPECT_EQ(1u, zeta[3].size());
 }
 
+TEST_F(IOGTest, testMTXGraphReaderThrowsOnMalformed) {
+    // Regression (io audit H3): parseLine ignored the stream state —
+    // a non-integer edge line left i=j=0 and the 1-based decrement
+    // wrapped to ~2^64, flowing unchecked into addEdge (assert-only
+    // guard; release OOB write). A weighted file with a weightless
+    // line hit std::optional::value() (bad_optional_access).
+    // Out-of-range ids were unchecked.
+    const char *hdr = "%%MatrixMarket matrix coordinate real general\n";
+
+    {
+        std::ofstream f("output/mtx_malformed_ids.dat");
+        f << hdr << "2 2 1\nx y 1.0\n";
+    }
+    EXPECT_THROW(MTXGraphReader{}.read("output/mtx_malformed_ids.dat"), std::runtime_error);
+
+    {
+        std::ofstream f("output/mtx_zero_id.dat");
+        f << hdr << "2 2 1\n0 3 1.0\n";
+    }
+    EXPECT_THROW(MTXGraphReader{}.read("output/mtx_zero_id.dat"), std::runtime_error);
+
+    {
+        std::ofstream f("output/mtx_out_of_range.dat");
+        f << hdr << "2 2 1\n1 5 1.0\n";
+    }
+    EXPECT_THROW(MTXGraphReader{}.read("output/mtx_out_of_range.dat"), std::runtime_error);
+
+    {
+        std::ofstream f("output/mtx_missing_weight.dat");
+        f << hdr << "2 2 1\n1 2\n";
+    }
+    EXPECT_THROW(MTXGraphReader{}.read("output/mtx_missing_weight.dat"), std::runtime_error);
+
+    // a valid file still reads
+    Graph G = MTXGraphReader{}.read("input/tiny_05.matrixmarket");
+    EXPECT_GT(G.numberOfNodes(), 0u);
+}
+
 TEST_F(IOGTest, testCoverWriter) {
     std::string outpath = "output/coverWriter_test.cover";
     CoverWriter writer;
