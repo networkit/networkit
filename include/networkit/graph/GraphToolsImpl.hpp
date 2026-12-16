@@ -125,8 +125,7 @@ std::pair<typename GraphT::NodeT, typename GraphT::NodeT> randomEdge(const Graph
                 // larger nodes for large indices. In this case we have to mirror the index:
                 idx = (upper - 1) - idx;
 
-                for (u = static_cast<NodeT>(G.upperNodeIdBound() - 1);
-                     idx >= G.degree(u); --u) {
+                for (u = static_cast<NodeT>(G.upperNodeIdBound() - 1); idx >= G.degree(u); --u) {
                     idx -= G.degree(u);
                 }
 

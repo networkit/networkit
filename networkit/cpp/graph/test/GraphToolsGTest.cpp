@@ -1291,7 +1291,6 @@ TYPED_TEST(GraphToolsTypedGTest, testDirectedDegrees) {
         EXPECT_EQ(GraphTools::maxWeightedDegree(G), 5);
         EXPECT_EQ(GraphTools::maxWeightedInDegree(G), 12);
     }
-
 }
 
 TYPED_TEST(GraphToolsTypedGTest, testUndirectedDegreesAndSelfLoops) {
@@ -1324,7 +1323,6 @@ TYPED_TEST(GraphToolsTypedGTest, testFractionalWeightedDegrees) {
         EXPECT_EQ(GraphTools::maxWeightedInDegree(G), EdgeWeightT{1.75});
     }
 }
-
 
 TYPED_TEST(GraphToolsTypedGTest, testRandomNodeEmptyAndSingleton) {
     using NodeT = typename TestFixture::NodeT;
