@@ -1,6 +1,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <vector>
 
 #include <networkit/Globals.hpp>
@@ -71,7 +72,59 @@ TYPED_TEST_P(AdjListGraphGTest, testNodeAndEdgeIterators) {
                                            WeightedEdgeEq(NodeT{1}, NodeT{2}, secondWeight)));
 }
 
-REGISTER_TYPED_TEST_SUITE_P(AdjListGraphGTest, testDefaultConstructor, testNodeAndEdgeIterators);
+TYPED_TEST_P(AdjListGraphGTest, testWeightedDegreeSums) {
+    using GraphT = AdjListGraph<typename TestFixture::NodeT, typename TestFixture::EdgeWeightT>;
+    for (const bool indexed : {false, true}) {
+        GraphT G(5, TypeParam::weighted, TypeParam::directed);
+        G.addEdge(0, 1, 7);
+        G.addEdge(0, 2, 11);
+        G.addEdge(3, 0, 13);
+        if (indexed)
+            G.indexEdges();
+
+        const auto expectedOut =
+            TypeParam::weighted ? (TypeParam::directed ? 18 : 31) : (TypeParam::directed ? 2 : 3);
+        const auto expectedIn =
+            TypeParam::weighted ? (TypeParam::directed ? 13 : 31) : (TypeParam::directed ? 1 : 3);
+        EXPECT_EQ(G.weightedDegree(0), expectedOut);
+        EXPECT_EQ(G.weightedDegreeIn(0), expectedIn);
+        EXPECT_EQ(G.weightedDegree(0, true), expectedOut);
+        EXPECT_EQ(G.weightedDegreeIn(0, true), expectedIn);
+        EXPECT_EQ(G.weightedDegree(4), 0);
+        EXPECT_EQ(G.weightedDegreeIn(4), 0);
+    }
+}
+
+TYPED_TEST_P(AdjListGraphGTest, testWeightedDegreeSelfLoops) {
+    using GraphT = AdjListGraph<typename TestFixture::NodeT, typename TestFixture::EdgeWeightT>;
+    for (const bool indexed : {false, true}) {
+        GraphT G(5, TypeParam::weighted, TypeParam::directed);
+        G.addEdge(0, 1, 7);
+        G.addEdge(0, 2, 11);
+        G.addEdge(3, 0, 13);
+        G.addEdge(0, 0, 17);
+        G.addEdge(4, 4, 19);
+        if (indexed)
+            G.indexEdges();
+
+        const auto expectedOut =
+            TypeParam::weighted ? (TypeParam::directed ? 35 : 48) : (TypeParam::directed ? 3 : 4);
+        const auto expectedIn =
+            TypeParam::weighted ? (TypeParam::directed ? 30 : 48) : (TypeParam::directed ? 2 : 4);
+        const auto loopWeight = TypeParam::weighted ? 17 : 1;
+        EXPECT_EQ(G.weightedDegree(0), expectedOut);
+        EXPECT_EQ(G.weightedDegreeIn(0), expectedIn);
+        EXPECT_EQ(G.weightedDegree(0, true), expectedOut + loopWeight);
+        EXPECT_EQ(G.weightedDegreeIn(0, true), expectedIn + loopWeight);
+        EXPECT_EQ(G.weightedDegree(4), TypeParam::weighted ? 19 : 1);
+        EXPECT_EQ(G.weightedDegreeIn(4), TypeParam::weighted ? 19 : 1);
+        EXPECT_EQ(G.weightedDegree(4, true), TypeParam::weighted ? 38 : 2);
+        EXPECT_EQ(G.weightedDegreeIn(4, true), TypeParam::weighted ? 38 : 2);
+    }
+}
+
+REGISTER_TYPED_TEST_SUITE_P(AdjListGraphGTest, testDefaultConstructor, testNodeAndEdgeIterators,
+                            testWeightedDegreeSums, testWeightedDegreeSelfLoops);
 
 using AdjListTestTypes = ::testing::Types<
     AdjListConfig<node, edgeweight, false, false>, AdjListConfig<node, edgeweight, true, false>,
@@ -79,7 +132,9 @@ using AdjListTestTypes = ::testing::Types<
     AdjListConfig<int, float, false, false>, AdjListConfig<int, float, true, false>,
     AdjListConfig<int, float, false, true>, AdjListConfig<int, float, true, true>,
     AdjListConfig<int, int, false, false>, AdjListConfig<int, int, true, false>,
-    AdjListConfig<int, int, false, true>, AdjListConfig<int, int, true, true>>;
+    AdjListConfig<int, int, false, true>, AdjListConfig<int, int, true, true>,
+    AdjListConfig<uint64_t, uint64_t, false, false>, AdjListConfig<uint64_t, uint64_t, true, false>,
+    AdjListConfig<uint64_t, uint64_t, false, true>, AdjListConfig<uint64_t, uint64_t, true, true>>;
 
 INSTANTIATE_TYPED_TEST_SUITE_P(TestAdjListGraph, AdjListGraphGTest, AdjListTestTypes, );
 
