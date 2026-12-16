@@ -17,11 +17,15 @@
 
 namespace NetworKit {
 namespace GraphTools {
+namespace Impl {
+
 template <class GraphT>
 count computeMaxDegree(const GraphT &G, bool inDegree = false);
 
 template <class GraphT>
 typename GraphT::EdgeWeightT computeMaxWeightedDegree(const GraphT &G, bool inDegree = false);
+
+} // namespace Impl
 
 /**
  * Returns the maximum out-degree of the graph.
@@ -31,7 +35,7 @@ typename GraphT::EdgeWeightT computeMaxWeightedDegree(const GraphT &G, bool inDe
  */
 template <class GraphT>
 count maxDegree(const GraphT &G) {
-    return computeMaxDegree(G);
+    return Impl::computeMaxDegree(G);
 }
 
 /**
@@ -42,7 +46,7 @@ count maxDegree(const GraphT &G) {
  */
 template <class GraphT>
 count maxInDegree(const GraphT &G) {
-    return computeMaxDegree(G, true);
+    return Impl::computeMaxDegree(G, true);
 }
 
 /**
@@ -53,7 +57,7 @@ count maxInDegree(const GraphT &G) {
  */
 template <class GraphT>
 typename GraphT::EdgeWeightT maxWeightedDegree(const GraphT &G) {
-    return computeMaxWeightedDegree(G);
+    return Impl::computeMaxWeightedDegree(G);
 }
 
 /**
@@ -64,7 +68,7 @@ typename GraphT::EdgeWeightT maxWeightedDegree(const GraphT &G) {
  */
 template <class GraphT>
 typename GraphT::EdgeWeightT maxWeightedInDegree(const GraphT &G) {
-    return computeMaxWeightedDegree(G, true);
+    return Impl::computeMaxWeightedDegree(G, true);
 }
 
 /**
@@ -159,20 +163,16 @@ std::vector<std::pair<typename GraphT::NodeT, typename GraphT::NodeT>> randomEdg
 template <class InputIt, class GraphT>
 void removeEdgesFromIsolatedSet(GraphT &G, InputIt first, InputIt last) {
     count removedEdges = 0;
-    count removedSelfLoops = 0;
     while (first != last) {
         const auto u = *first++;
         removedEdges += G.degree(u);
-        removedSelfLoops += G.hasEdge(u, u);
         G.removePartialOutEdges(unsafe, u);
         if (G.isDirected()) {
             G.removePartialInEdges(unsafe, u);
         }
     }
 
-    const count removed = G.isDirected() ? removedEdges : (removedEdges + removedSelfLoops) / 2;
-    G.setEdgeCount(unsafe, G.numberOfEdges() - removed);
-    G.setNumberOfSelfLoops(unsafe, G.numberOfSelfLoops() - removedSelfLoops);
+    G.setEdgeCount(unsafe, G.numberOfEdges() - (G.isDirected() ? removedEdges : removedEdges / 2));
 }
 
 /**
@@ -645,13 +645,6 @@ std::vector<typename GraphT::NodeT>
 topologicalSort(const GraphT &G,
                 const typename GenericTopologicalSort<GraphT>::NodeIdMapping &nodeIdMapping,
                 bool checkMapping = false);
-
-[[deprecated("Use topologicalSort<Graph>(...) instead.")]]
-inline std::vector<node> topologicalSort(const Graph &G,
-                                         const std::unordered_map<node, node> &nodeIdMapping,
-                                         bool checkMapping = false) {
-    return topologicalSort<Graph>(G, nodeIdMapping, checkMapping);
-}
 
 /**
  * Randomizes the weights of the given graph. The weights are uniformly distributed in

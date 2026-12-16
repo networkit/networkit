@@ -12,14 +12,15 @@
 
 namespace NetworKit::GraphTools {
 
+namespace Impl {
+
 template <typename GraphT>
 count computeMaxDegree(const GraphT &G, bool inDegree) {
     count result = 0;
 #ifndef NETWORKIT_OMP2
 #pragma omp parallel for reduction(max : result)
     for (omp_index u = 0; u < static_cast<omp_index>(G.upperNodeIdBound()); ++u) {
-        if (G.hasNode(u))
-            result = std::max(result, inDegree ? G.degreeIn(u) : G.degreeOut(u));
+        result = std::max(result, inDegree ? G.degreeIn(u) : G.degreeOut(u));
     }
 #else
     G.forNodes([&](const typename GraphT::NodeT u) {
@@ -35,8 +36,7 @@ typename GraphT::EdgeWeightT computeMaxWeightedDegree(const GraphT &G, bool inDe
 #ifndef NETWORKIT_OMP2
 #pragma omp parallel for reduction(max : result)
     for (omp_index u = 0; u < static_cast<omp_index>(G.upperNodeIdBound()); ++u) {
-        if (G.hasNode(u))
-            result = std::max(result, inDegree ? G.weightedDegreeIn(u) : G.weightedDegree(u));
+        result = std::max(result, inDegree ? G.weightedDegreeIn(u) : G.weightedDegree(u));
     }
 #else
     G.forNodes([&](const typename GraphT::NodeT u) {
@@ -46,12 +46,14 @@ typename GraphT::EdgeWeightT computeMaxWeightedDegree(const GraphT &G, bool inDe
     return result;
 }
 
+} // namespace Impl
+
 template <typename GraphT>
 std::vector<typename GraphT::NodeT> randomNodes(const GraphT &G, count n) {
     using NodeT = typename GraphT::NodeT;
     assert(n <= G.numberOfNodes());
     std::vector<NodeT> selectedNodes;
-    std::vector<bool> alreadySelected(G.upperNodeIdBound(), false);
+    std::vector<bool> alreadySelected(G.numberOfNodes(), false);
 
     if (n == G.numberOfNodes()) {
         selectedNodes.insert(selectedNodes.begin(), G.nodeRange().begin(), G.nodeRange().end());
@@ -119,18 +121,16 @@ std::pair<typename GraphT::NodeT, typename GraphT::NodeT> randomEdge(const Graph
                 idx = (upper - 1) - idx;
 
                 for (u = static_cast<NodeT>(G.upperNodeIdBound() - 1);
-                     !G.hasNode(u) || idx >= G.degree(u); --u) {
-                    if (G.hasNode(u))
-                        idx -= G.degree(u);
+                     idx >= G.degree(u); --u) {
+                    idx -= G.degree(u);
                 }
 
                 v = G.getIthNeighbor(u, G.degree(u) - 1 - idx);
 
             } else {
-                for (u = 0; !G.hasNode(u) || idx >= G.degree(u); ++u) {
+                for (u = 0; idx >= G.degree(u); ++u) {
                     assert(u < G.upperNodeIdBound());
-                    if (G.hasNode(u))
-                        idx -= G.degree(u);
+                    idx -= G.degree(u);
                 }
 
                 v = G.getIthNeighbor(u, idx);
@@ -312,10 +312,12 @@ GraphT subgraphAndNeighborsFromNodes(const GraphT &G,
 
         for (NodeT u : nodes) {
             if (includeOutNeighbors)
-                G.forNeighborsOf(u, [&](NodeT v) { neighbors.insert(v); });
+                for (const NodeT v : G.neighborRange(u))
+                    neighbors.insert(v);
 
             if (includeInNeighbors)
-                G.forInNeighborsOf(u, [&](NodeT v) { neighbors.insert(v); });
+                for (const NodeT v : G.inNeighborRange(u))
+                    neighbors.insert(v);
         }
 
         return neighbors;
@@ -418,15 +420,15 @@ std::vector<typename GraphT::NodeT> invertContinuousNodeIds(
 template <typename GraphT>
 GraphT restoreGraph(std::span<const typename GraphT::NodeT> invertedIdMap, const GraphT &G) {
     using NodeT = typename GraphT::NodeT;
-    GraphT Goriginal =
-        getRemappedGraph(G, invertedIdMap.back(), [&](NodeT u) { return invertedIdMap[u]; });
-
-    // Keep exactly the original node IDs, including isolated nodes.
-    std::vector<bool> restoredNodes(Goriginal.upperNodeIdBound(), false);
-    G.forNodes([&](NodeT u) { restoredNodes[invertedIdMap[u]] = true; });
+    GraphT Goriginal(invertedIdMap.back(), G.isWeighted(), G.isDirected());
+    index current = 0;
     Goriginal.forNodes([&](NodeT u) {
-        if (!restoredNodes[u])
+        if (invertedIdMap[current] == u) {
+            G.forNeighborsOf(current, [&](NodeT v) { Goriginal.addEdge(u, invertedIdMap[v]); });
+            ++current;
+        } else {
             Goriginal.removeNode(u);
+        }
     });
     return Goriginal;
 }
@@ -529,7 +531,7 @@ void randomizeWeights(GraphT &G, Distribution distr) {
     using EdgeWeightT = typename GraphT::EdgeWeightT;
     if (!G.isWeighted())
         G = toWeighted(G);
-#pragma omp parallel firstprivate(distr)
+#pragma omp parallel
     {
         std::mt19937 gen;
         // each thread is given is own seed
@@ -543,8 +545,6 @@ void randomizeWeights(GraphT &G, Distribution distr) {
         for (omp_index nodeIndex = 0; nodeIndex < static_cast<omp_index>(G.upperNodeIdBound());
              ++nodeIndex) {
             const NodeT u = static_cast<NodeT>(nodeIndex);
-            if (!G.hasNode(u))
-                continue;
             // we use the hash of the origin node so that the weights are independent
             // of  processing order
             gen.seed(std::hash<NodeT>()(u) + 0x9e3779b9 + (baseSeed << 6) + (baseSeed >> 2));
