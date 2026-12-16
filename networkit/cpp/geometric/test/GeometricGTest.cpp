@@ -9,6 +9,7 @@
 #include <numbers>
 #include <tuple>
 #include <vector>
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/auxiliary/Log.hpp>
@@ -104,11 +105,8 @@ TEST_F(GeometricGTest, testHyperbolicTargetRadius) {
 
 TEST_F(GeometricGTest, testHyperbolicTargetRadiusUnreachableDegreeThrows) {
     // HyperbolicGenerator(10, 8) and DynamicHyperbolicGenerator(10, 8) make this call (gamma = 3).
-    // The result is stored so that the search cannot be optimized away.
-    volatile double radius = 0;
-    EXPECT_THROW(radius = HyperbolicSpace::getTargetRadius(10, 10 * 8 / 2.0, 1),
-                 std::runtime_error);
-    EXPECT_EQ(radius, 0);
+    EXPECT_THAT([]() -> void { HyperbolicSpace::getTargetRadius(10, 10 * 8 / 2.0, 1); },
+                testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("did not reach")));
 }
 
 TEST_F(GeometricGTest, testHyperbolicTargetRadiusFailedBracketStillConverges) {
@@ -117,7 +115,6 @@ TEST_F(GeometricGTest, testHyperbolicTargetRadiusFailedBracketStillConverges) {
         {35, 19, 1}, {70, 38, 1}, {16, 9, 1.5}}; // (n, average degree, alpha = (gamma - 1) / 2)
     for (const auto &[n, avgDegree, alpha] : cases) {
         const double radius = HyperbolicSpace::getTargetRadius(n, n * avgDegree / 2, alpha);
-        EXPECT_TRUE(std::isfinite(radius));
         EXPECT_NEAR(HyperbolicSpace::getExpectedDegree(n, alpha, radius), avgDegree, 0.01);
     }
 }

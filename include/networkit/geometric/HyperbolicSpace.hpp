@@ -192,17 +192,16 @@ public:
         double currentR = 2 * std::log(n / v);
         double lowerBound = currentR / 2;
         double upperBound = currentR * 2;
-        // Bisection of a finite interval of doubles stops shrinking after fewer than 100 steps;
-        // the cap is only a defensive upper bound.
-        constexpr unsigned maxIterations = 200;
-        for (unsigned iteration = 0; iteration < maxIterations; ++iteration) {
+        while (true) {
             currentR = (lowerBound + upperBound) / 2;
             double currentK = getExpectedDegree(n, alpha, currentR);
-            if (!(abs(currentK - k) > epsilon)) { // same stop condition as before, NaN included
+            if (abs(currentK - k) <= epsilon) {
                 return currentR;
             }
-            if (currentR == lowerBound || currentR == upperBound) {
-                break; // the interval cannot shrink any further
+            // Stop if the interval cannot shrink. The ordered comparisons also reject NaN and
+            // infinite radii, while a NaN degree cannot satisfy the return condition above.
+            if (!(lowerBound < currentR && currentR < upperBound)) {
+                break;
             }
             if (currentK < k) {
                 upperBound = currentR;
