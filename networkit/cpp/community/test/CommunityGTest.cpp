@@ -12,6 +12,7 @@
 #include <networkit/auxiliary/Parallelism.hpp>
 #include <networkit/community/AdjustedRandMeasure.hpp>
 #include <networkit/community/ClusteringGenerator.hpp>
+#include <networkit/community/Conductance.hpp>
 #include <networkit/community/CoverF1Similarity.hpp>
 #include <networkit/community/CoverHubDominance.hpp>
 #include <networkit/community/Coverage.hpp>
@@ -143,6 +144,41 @@ TEST_F(CommunityGTest, testWeightedDegreeWithCluster) {
     // partitons: {0,1} , {2,3}
     auto weightedDeg = GraphClusteringTools::weightedDegreeWithCluster(G, halves, 3, 0);
     EXPECT_EQ(weightedDeg, 2.5);
+}
+
+TEST_F(CommunityGTest, testConductanceSparseSubsetIds) {
+    // vol[2] was indexed by the subset id: ids {0, 5} wrote out of bounds (and the
+    // volume of a subset with id >= 2 was silently dropped, corrupting the assert and
+    // the denominator).
+    Graph G(6);
+    G.addEdge(0, 1);
+    G.addEdge(0, 2);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 4);
+    G.addEdge(4, 5);
+    G.addEdge(3, 5);
+
+    Partition zeta(6);
+    zeta.setUpperBound(6); // allow sparse subset id 5
+    zeta.addToSubset(0, 0);
+    zeta.addToSubset(0, 1);
+    zeta.addToSubset(0, 2);
+    zeta.addToSubset(5, 3);
+    zeta.addToSubset(5, 4);
+    zeta.addToSubset(5, 5);
+
+    Conductance cond;
+    // cut = {2,3}; vol({0,1,2}) = 2+2+3 = 7, vol({3,4,5}) = 3+2+2 = 7 -> 1/7
+    EXPECT_DOUBLE_EQ(1.0 / 7.0, cond.getQuality(zeta, G));
+
+    Partition incomplete(6);
+    incomplete.setUpperBound(2);
+    incomplete.addToSubset(0, 0);
+    incomplete.addToSubset(1, 1);
+    EXPECT_THAT([&]() -> void { cond.getQuality(incomplete, G); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("all nodes to be assigned")));
 }
 
 TEST_F(CommunityGTest, testIsolatedInterpartitionConductance) {
@@ -324,6 +360,34 @@ TEST_F(CommunityGTest, testParallelLeiden) {
     EXPECT_TRUE(GraphClusteringTools::isProperClustering(G, zeta2));
 }
 
+TEST_F(CommunityGTest, testParallelLeidenUntilStable) {
+    // One Leiden iteration is not enough on this graph; -1 iterates until modularity is stable.
+    // Single thread so the result is deterministic.
+    Aux::setNumberOfThreads(1);
+    const std::vector<std::pair<node, node>> edges = {
+        {3, 0},   {4, 0},  {4, 1},   {6, 3},   {6, 5},   {7, 0},   {7, 6},   {8, 3},
+        {8, 4},   {8, 7},  {9, 1},   {9, 2},   {9, 8},   {10, 4},  {11, 3},  {11, 6},
+        {11, 10}, {12, 4}, {13, 1},  {13, 6},  {13, 12}, {14, 10}, {14, 12}, {14, 13},
+        {15, 4},  {15, 7}, {15, 10}, {15, 11}, {16, 2},  {16, 6},  {16, 8},  {16, 13}};
+    Graph G(17);
+    for (const auto &e : edges)
+        G.addEdge(e.first, e.second);
+
+    ParallelLeiden fixed(G, 1, false);
+    fixed.run();
+    ParallelLeiden stable(G, -1, false);
+    stable.run();
+
+    EXPECT_EQ(fixed.getPartition().getVector(),
+              (std::vector<index>{0, 1, 1, 0, 2, 0, 0, 0, 1, 1, 2, 2, 3, 3, 3, 2, 1}));
+    EXPECT_EQ(stable.getPartition().getVector(),
+              (std::vector<index>{0, 1, 2, 0, 3, 0, 0, 0, 2, 2, 3, 3, 1, 1, 1, 3, 2}));
+
+    Modularity modularity;
+    EXPECT_GT(modularity.getQuality(stable.getPartition(), G),
+              modularity.getQuality(fixed.getPartition(), G));
+}
+
 TEST_F(CommunityGTest, testDeletedNodesPLM) {
     METISGraphReader reader;
     Modularity modularity;
@@ -498,6 +562,31 @@ TEST_F(CommunityGTest, testJaccardMeasure) {
         << "The singleton clustering and any other clustering compare with a dissimilarity of 1.0";
 }
 
+TEST_F(CommunityGTest, testJaccardMeasureUnassignedPartition) {
+    // Partitions with unassigned nodes used to index the size vectors with
+    // index::none (assert in debug, out-of-bounds write in release).
+    Graph G(4);
+    G.addEdge(0, 1);
+    G.addEdge(2, 3);
+
+    Partition all = ClusteringGenerator().makeSingletonClustering(G);
+
+    Partition partial(4);
+    partial.addToSubset(0, 0);
+    partial.addToSubset(0, 1);
+    partial.addToSubset(0, 2); // node 3 stays unassigned
+
+    JaccardMeasure jaccard;
+    const auto throwsUnassigned =
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("assign all nodes"));
+    EXPECT_THAT([&]() -> void { jaccard.getDissimilarity(G, all, partial); }, throwsUnassigned);
+    EXPECT_THAT([&]() -> void { jaccard.getDissimilarity(G, partial, all); }, throwsUnassigned);
+
+    partial.setUpperBound(2);
+    partial.addToSubset(1, 3);
+    EXPECT_NO_THROW(jaccard.getDissimilarity(G, all, partial));
+}
+
 TEST_F(CommunityGTest, testNodeStructuralRandMeasure) {
     count n = 100;
     // make complete graph
@@ -576,6 +665,23 @@ TEST_F(CommunityGTest, testNMIDistance) {
     Partition smallClusters = clustGen.makeContinuousBalancedClustering(G, 300);
     double distSingleIntersection = NMID.getDissimilarity(G, singleton1, smallClusters);
     EXPECT_LE(0.0, distSingleIntersection) << "NMID always needs to be 0 or positive";
+}
+
+TEST_F(CommunityGTest, testNMIDistanceEmptyGraph) {
+    // n == 0: the cluster probabilities are 0/0 (NaN) and the entropy asserts fire.
+    Graph G(0);
+    Partition zeta(0);
+    Partition eta(0);
+    EXPECT_DOUBLE_EQ(0.0, NMIDistance().getDissimilarity(G, zeta, eta));
+
+    // Unassigned elements have id index::none, which indexes size_* out of bounds in
+    // NDEBUG builds.
+    Graph G3(3);
+    Partition incomplete(3);
+    incomplete.addToSubset(0, 0);
+    EXPECT_THAT([&]() -> void { NMIDistance().getDissimilarity(G3, incomplete, incomplete); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("do not assign all nodes")));
 }
 
 TEST_F(CommunityGTest, testSampledRandMeasures) {

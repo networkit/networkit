@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <queue>
 #include <span>
+#include <stdexcept>
 #include <unordered_map>
 
 #include <networkit/auxiliary/Log.hpp>
@@ -77,7 +78,12 @@ node randomNode(const Graph &G) {
 }
 
 std::vector<node> randomNodes(const Graph &G, count n) {
-    assert(n <= G.numberOfNodes());
+    // Asserted only before: in release builds, the complement loop underflows
+    // `numberOfNodes() - n` and never returns.
+    if (n > G.numberOfNodes()) {
+        throw std::invalid_argument(
+            "GraphTools::randomNodes: n must not exceed the number of nodes in the graph");
+    }
     std::vector<node> selectedNodes;
     std::vector<bool> alreadySelected(G.numberOfNodes(), false);
 

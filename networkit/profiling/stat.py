@@ -31,6 +31,10 @@ class Stat(job.Job):
 		""" computation """
 		(sample, sampleSorted, sampleRanked, calculatePie) = self.__params
 		n = len(sample)
+		if n == 0:
+			# min/max/mean/stddev of an empty sample are undefined; report that
+			# explicitly instead of failing with an IndexError on sampleSorted[0].
+			raise ValueError("Stat.run: sample is empty (n=0), statistics are undefined")
 
 		results = {}
 		results["Properties"] = {}

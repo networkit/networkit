@@ -154,6 +154,21 @@ class TestCommunity(unittest.TestCase):
 		JM = nk.community.JaccardMeasure()
 		self.assertIsInstance(JM.getDissimilarity(self.LL, PLMLLP, PLPLLP),float)
 
+	def testJaccardMeasureUnassignedPartition(self):
+		# Partitions with unassigned nodes used to be indexed with index::none
+		# (assert in debug builds, out-of-bounds write in release builds).
+		G = nk.Graph(4)
+		G.addEdge(0, 1)
+		G.addEdge(2, 3)
+		full = nk.Partition(4)
+		full.allToSingletons()
+		partial = nk.Partition(4)
+		for u in range(3):
+			partial.addToSubset(0, u)  # node 3 stays unassigned
+		JM = nk.community.JaccardMeasure()
+		self.assertRaises(ValueError, JM.getDissimilarity, G, full, partial)
+		self.assertRaises(ValueError, JM.getDissimilarity, G, partial, full)
+
 	def testLPDegreeOrdered(self):
 		CL = nk.community.LPDegreeOrdered(self.L)
 		CLL = nk.community.LPDegreeOrdered(self.LL)
@@ -219,6 +234,17 @@ class TestCommunity(unittest.TestCase):
 		PLPLLP = PLPLL.getPartition()
 		Mod = nk.community.Modularity()
 		self.assertAlmostEqual(Mod.getQuality(PLPLLP, self.LL),0.25, delta=0.75)	
+
+	def testNMIDistanceEmptyGraph(self):
+		# n == 0 divided by zero in the cluster probabilities (NaN); unassigned
+		# elements indexed size_* with index::none.
+		G = nk.Graph(0)
+		P = nk.Partition(0)
+		self.assertEqual(nk.community.NMIDistance().getDissimilarity(G, P, P), 0.0)
+		G3 = nk.Graph(3)
+		Q = nk.Partition(3)
+		Q.addToSubset(0, 0)
+		self.assertRaises(ValueError, nk.community.NMIDistance().getDissimilarity, G3, Q, Q)
 
 	def testPartitionIntersection(self):
 		CL = nk.community.CutClustering(self.L, 0.2)
