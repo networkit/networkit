@@ -17,7 +17,9 @@ public:
      * Parallel Leiden algorithm for community detection.
      *
      * @param graph A networkit graph
-     * @param iterations Number of Leiden Iterations to be run
+     * @param iterations Maximum number of Leiden iterations; stops early if an iteration does not
+     *        improve modularity. Negative: iterate until modularity no longer improves
+     *        (similar to leidenalg).
      * @param randomize Randomize node order?
      * @param gamma Resolution parameter
      */
@@ -47,6 +49,9 @@ private:
         }
     }
 
+    // Modularity of the current result on G, with resolution gamma.
+    double resolutionModularity() const;
+
     void flattenPartition();
 
     void calculateVolumes(const Graph &graph);
@@ -64,8 +69,6 @@ private:
     static constexpr int WORKING_SIZE = 1000;
 
     double gamma; // Resolution parameter
-
-    bool changed;
 
     int numberOfIterations;
 

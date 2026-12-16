@@ -70,27 +70,35 @@ void PathGrowingMatcher::run() {
         // path growing
         while (degrees[v] > 0) {
             // find heaviest incident edge
-            node bestNeighbor = 0;
+            node bestNeighbor = none;
             edgeweight bestWeight = 0;
+            bool found = false; // weights can be non-positive, so a sentinel of 0
+                                // would match v with node 0 (dead or non-adjacent)
 
             if (edgeScoresAsWeights) {
                 G->forEdgesOf(v, [&](node, node u, edgeid eid) {
                     if (alive.at(u)) {
-                        if (edgeScores.at(eid) > bestWeight) {
+                        if (!found || edgeScores.at(eid) > bestWeight) {
                             bestNeighbor = u;
                             bestWeight = edgeScores.at(eid);
+                            found = true;
                         }
                     }
                 });
             } else {
                 G->forEdgesOf(v, [&](node, node u, edgeweight weight) {
                     if (alive.at(u)) {
-                        if (weight > bestWeight) {
+                        if (!found || weight > bestWeight) {
                             bestNeighbor = u;
                             bestWeight = weight;
+                            found = true;
                         }
                     }
                 });
+            }
+
+            if (!found) {
+                break; // inconsistent state: degrees[v] > 0 but no alive neighbor
             }
 
             if (takeM1) {

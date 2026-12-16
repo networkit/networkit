@@ -255,7 +255,7 @@ cdef class GraphClusteringTools:
 		int
 			Imbalance of the partition.
 		"""
-		if graph is not None:
+		if G is not None:
 			return getImbalance(zeta._this, G._this)
 		else:
 			return getImbalance(zeta._this)
@@ -514,9 +514,13 @@ cdef class Modularity:
 
  	Notes
 	-----
-	Modularity is defined as:
+	For undirected graphs, modularity is defined as:
 
 	.. math:: mod(\zeta) := \\frac{\sum_{C \in \zeta} \sum_{ e \in E(C) } \omega(e)}{\sum_{e \in E} \omega(e)} - \\frac{ \sum_{C \in \zeta}( \sum_{v \in C} \omega(v) )^2 }{4( \sum_{e \in E} \omega(e) )^2 }
+
+	For directed graphs (Leicht and Newman, 2008), the second term is
+	:math:`\\sum_{C \\in \\zeta} \\frac{vol^{out}(C) \\cdot vol^{in}(C)}{(\\sum_{e \\in E} \\omega(e))^2}`,
+	where :math:`vol^{out}(C)` and :math:`vol^{in}(C)` are the out- and in-volumes of :math:`C`.
 
 	"""
 	cdef _Modularity _this
@@ -707,7 +711,7 @@ cdef extern from "<networkit/community/ParallelLeiden.hpp>":
 
 cdef class ParallelLeiden(CommunityDetector):
 	""" 
-	ParallelLeiden(G, randomize=True, iterations=3, gamma=1)
+	ParallelLeiden(G, iterations=3, randomize=True, gamma=1)
 
 	Parallel Leiden Algorithm.
 
@@ -718,7 +722,10 @@ cdef class ParallelLeiden(CommunityDetector):
 	randomize : bool, optional
 		Whether to randomize the node order or not. Default: True
 	iterations : int, optional
-		Maximum count of Leiden runs. Default: 3
+		Maximum number of Leiden iterations. The algorithm stops early if an iteration does not
+		improve modularity (computed with resolution ``gamma``). If negative, there is no upper
+		limit and it iterates until modularity stops improving, similar to ``n_iterations=-1`` in
+		leidenalg. Unlike igraph and leidenalg, a positive value is only an upper bound. Default: 3
 	gamma : float, optional
 		Multi-resolution modularity parameter: 1.0 (standard modularity), 0.0 (one community), 2m (singleton communities). Default: 1.0
 	"""

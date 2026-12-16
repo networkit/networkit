@@ -175,6 +175,23 @@ class TestCentrality(unittest.TestCase):
         self.assertAlmostEqual(CLL.centralization(), 1.22, 2)
         self.assertEqual(CLL.maximum(), 28.0)
 
+    def testBetweennessNormalizationSmallN(self):
+        # Normalization divided by (n - 1) * (n - 2), which is 0 for n < 3:
+        # every normalized score was NaN (0/0).
+        s = nk.centrality.Betweenness(nk.Graph(1), True)
+        s.run()
+        self.assertEqual(s.scores(), [0.0])
+
+        p = nk.centrality.Betweenness(nk.Graph(2), True)
+        p.run()
+        self.assertEqual(p.scores(), [0.0, 0.0])
+
+        w = nk.Graph(2, True)
+        w.addEdge(0, 1, 2.0)
+        b = nk.centrality.Betweenness(w, True)
+        b.run()
+        self.assertEqual(b.scores(), [0.0, 0.0])
+
     def testCloseness(self):
         CL = nk.centrality.Closeness(
             self.L, True, nk.centrality.ClosenessVariant.GENERALIZED
@@ -638,6 +655,25 @@ class TestCentrality(unittest.TestCase):
         LCC.run()
         self.assertEqual(len(LC.ranking()), len(LCC.ranking()))
 
+    def testLaplacianCentralityDegenerateGraphs(self):
+        # Normalized Laplacian centrality must not return nan on graphs without
+        # edges, on isolated nodes, or on empty graphs (issue #1487).
+        G = nk.Graph(3)
+        scores = nk.centrality.LaplacianCentrality(G, True).run().scores()
+        self.assertEqual(scores, [0.0] * 3)
+
+        G = nk.Graph(4, True)
+        G.addEdge(0, 1, 2.0)
+        G.removeNode(3)
+        unnorm = nk.centrality.LaplacianCentrality(G, False).run()
+        self.assertEqual(unnorm.score(0), 16.0)
+        self.assertEqual(unnorm.score(1), 16.0)
+        self.assertEqual(unnorm.score(2), 0.0)
+        norm = nk.centrality.LaplacianCentrality(G, True).run()
+        self.assertEqual(norm.score(0), 1.0)
+        self.assertEqual(norm.score(1), 1.0)
+        self.assertEqual(norm.score(2), 0.0)
+
     def testLocalClustetingCoefficient(self):
         LCC = nk.centrality.LocalClusteringCoefficient(self.L)
         LCC.run()
@@ -682,6 +718,26 @@ class TestCentrality(unittest.TestCase):
 
         self.assertLessEqual(CL.numberOfIterations(), maxIters)
         self.assertLessEqual(CLL.numberOfIterations(), maxIters)
+
+    def testPageRankSinkHandling(self):
+        SH = nk.centrality.SinkHandling
+        self.assertEqual(SH.DISTRIBUTE_SINKS, SH.DistributeSinks)
+        self.assertEqual(SH.NO_SINK_HANDLING, SH.NoSinkHandling)
+        self.assertNotEqual(SH.DISTRIBUTE_SINKS, SH.NO_SINK_HANDLING)
+        with self.assertWarnsRegex(UserWarning, "SinkHandling.L2_NORM is deprecated"):
+            self.assertEqual(SH.L2_NORM, SH.DISTRIBUTE_SINKS)
+        self.assertFalse(hasattr(SH, "L1_NORM"))
+        # 0 -> 1 -> 2, where 2 is a sink. Both modes end with the same scores, so the test compares
+        # iterations: without sink handling the scores on this acyclic graph stop changing after
+        # three steps and run() stops at the fourth, while spreading the sink's mass needs more.
+        G = nk.Graph(3, directed=True)
+        G.addEdge(0, 1)
+        G.addEdge(1, 2)
+        distribute = nk.centrality.PageRank(G, distributeSinks=SH.DISTRIBUTE_SINKS)
+        distribute.run()
+        ignore = nk.centrality.PageRank(G, distributeSinks=SH.NO_SINK_HANDLING)
+        ignore.run()
+        self.assertGreater(distribute.numberOfIterations(), ignore.numberOfIterations())
 
     def testPermanenceCentrality(self):
         part = nk.structures.Partition(9)
@@ -829,6 +885,24 @@ class TestCentrality(unittest.TestCase):
                 thc.topkScoresList(True), sorted(scores, reverse=True)
             ):
                 self.assertAlmostEqual(score_thc, score, delta=tol)
+
+
+class TestApproxElectricalClosenessParameters(unittest.TestCase):
+    def testInvalidEpsilonAndKappa(self):
+        # epsilon == 0 divides by zero in the number of USTs to sample and run() never
+        # terminated.
+        G = nk.Graph(5)
+        for u, v in [(0, 1), (1, 2), (2, 3), (3, 4)]:
+            G.addEdge(u, v)
+
+        with self.assertRaises(ValueError):
+            nk.centrality.ApproxElectricalCloseness(G, 0.0)
+        with self.assertRaises(ValueError):
+            nk.centrality.ApproxElectricalCloseness(G, 0.1, 1.0)
+
+        apx = nk.centrality.ApproxElectricalCloseness(G, 0.5, 0.5)
+        apx.run()
+        self.assertEqual(len(apx.getDiagonal()), G.numberOfNodes())
 
 
 if __name__ == "__main__":

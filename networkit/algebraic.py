@@ -113,12 +113,14 @@ def PageRankMatrix(G, damp=0.85):
 
 	Returns
 	-------
-	ndarray
-		The N x N page rank matrix of graph.
+	:py:class:`scipy.sparse.csr_matrix`
+		The N x N PageRank matrix of the graph. An empty graph returns a 0 x 0 matrix.
 	"""
-	A = adjacencyMatrix(G)
-
 	n = G.numberOfNodes()
+	if n == 0:
+		return scipy.sparse.csr_matrix((0, 0))
+
+	A = adjacencyMatrix(G)
 	stochastify = scipy.sparse.lil_matrix((n,n))
 	for v in G.iterNodes():
 		neighbors = G.degree(v)
@@ -132,7 +134,7 @@ def PageRankMatrix(G, damp=0.85):
 
 	dampened = stochastic * damp
 
-	teleport = scipy.sparse.identity(G.numberOfNodes(), format="csr") * ((1 - damp) / G.numberOfNodes())
+	teleport = scipy.sparse.identity(n, format="csr") * ((1 - damp) / n)
 
 	return dampened + teleport
 
@@ -286,6 +288,13 @@ def adjacencyEigenvectors(G, cutoff=-1, reverse=False):
 	else:
 		return symmetricEigenvectors(adjacencyMatrix(G), cutoff=cutoff, reverse=reverse)
 
+def _indexedEigenvector(eigenvectorsFn, G, i, reverse):
+	if i < 0:
+		raise ValueError("i must be non-negative")
+	spectrum = eigenvectorsFn(G, cutoff=i, reverse=reverse)
+	index = i if reverse else 0
+	return (spectrum[0][index], spectrum[1][index])
+
 def laplacianEigenvector(G, i, reverse=False):
 	"""
 	laplacianEigenvector(G, i, reverse=False)
@@ -307,12 +316,7 @@ def laplacianEigenvector(G, i, reverse=False):
 		 A pair of values, the first containing the eigenvalue, the
 		 second one holding the corresponding eigenvector
 	"""
-	if G.isDirected():
-		spectrum = eigenvectors(laplacianMatrix(G), cutoff=i, reverse=reverse)
-	else:
-		spectrum = symmetricEigenvectors(laplacianMatrix(G), cutoff=i, reverse=reverse)
-
-	return (spectrum[0][i], spectrum[1][i])
+	return _indexedEigenvector(laplacianEigenvectors, G, i, reverse)
 
 def adjacencyEigenvector(G, i, reverse=False):
 	"""
@@ -335,9 +339,4 @@ def adjacencyEigenvector(G, i, reverse=False):
 		 A pair of values, the first containing the eigenvalue, the
 		 second one holding the corresponding eigenvector
 	"""
-	if G.isDirected():
-		spectrum = eigenvectors(adjacencyMatrix(G), cutoff=i, reverse=reverse)
-	else:
-		spectrum = symmetricEigenvectors(adjacencyMatrix(G), cutoff=i, reverse=reverse)
-
-	return (spectrum[0][i], spectrum[1][i])
+	return _indexedEigenvector(adjacencyEigenvectors, G, i, reverse)

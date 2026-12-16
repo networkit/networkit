@@ -39,7 +39,7 @@ def nodeAttributes(G, attribute=None):
 	if not have_plt:
 		raise MissingDependencyError("matplotlib")
 	if attribute is None:
-		raise "Error, call with no attribute given." 
+		raise TypeError("Error, call with no attribute given.")
 
 	if type(attribute) == graph.NodeAttribute:
 		# single attribute, plots number of nodes for each attribute value
@@ -83,7 +83,7 @@ def nodeAttributes(G, attribute=None):
 		plt.ylabel(titleY)
 		plt.show()		
 	else:
-		raise "Error, attribute has wrong type, call with nk.graph.NodeAttribute or tuple(nk.graph.NodeAttribute)." 
+		raise TypeError("Error, attribute has wrong type, call with nk.graph.NodeAttribute or tuple(nk.graph.NodeAttribute).")
 
 def degreeDistribution(G, *args, **kwargs):
 	"""
@@ -135,6 +135,8 @@ def connectedComponentsSizes(G, relativeSizes=True):
 		raise MissingDependencyError("matplotlib")
 	csizes = components.ConnectedComponents(G).run().getComponentSizes()
 	data = sorted(list(csizes.values()), reverse=True)
+	if not data:
+		raise ValueError("connectedComponentsSizes: graph has no components")
 	colors = seaborn.color_palette("Set2", 10)
 	total = sum(data)
 	# explode the largest component pie piece

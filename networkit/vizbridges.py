@@ -95,7 +95,7 @@ def _calculateNodeColoring(G, palette, nodeScores=None, nodePartition=None):
             )
 
     # Score
-    elif nodeScores is not None:
+    elif nodeScores is not None and len(nodeScores) > 0:
 
         minhc = min(nodeScores)
         maxhc = max(nodeScores)

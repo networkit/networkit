@@ -24,6 +24,11 @@ bool StaticDegreeSequenceGenerator::isRealizable() {
     DEBUG("check if sequence is realizable");
     count n = seq.size();
 
+    if (n == 0) { // trivially realizable; also guards the unsigned n - 1 below
+        realizable = YES;
+        return true;
+    }
+
     // First inequality
     count deg_sum = 0;
     for (count i = 0; i < n; ++i) {

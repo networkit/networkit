@@ -9,6 +9,7 @@
 
 #include <cassert>
 #include <iterator>
+#include <ranges>
 
 #include <networkit/Globals.hpp>
 #include <networkit/graph/GraphConcepts.hpp>
@@ -30,13 +31,13 @@ public:
     using value_type = NodeT;
 
     // Reference to the value_type, required by STL.
-    using reference = value_type &;
+    using reference = value_type;
 
     // Pointer to the value_type, required by STL.
     using pointer = value_type *;
 
     // STL iterator category.
-    using iterator_category = std::forward_iterator_tag;
+    using iterator_category = std::bidirectional_iterator_tag;
 
     // Signed integer type of the result of subtracting two pointers,
     // required by STL.
@@ -68,12 +69,12 @@ public:
     }
 
     NodeIteratorBase operator++(int) {
-        const auto tmp = *this;
+        auto tmp = *this;
         ++(*this);
         return tmp;
     }
 
-    NodeIteratorBase operator--() {
+    NodeIteratorBase &operator--() {
         assert(u);
         do {
             --u;
@@ -82,7 +83,7 @@ public:
     }
 
     NodeIteratorBase operator--(int) {
-        const auto tmp = *this;
+        auto tmp = *this;
         --(*this);
         return tmp;
     }
@@ -99,7 +100,7 @@ public:
  * Wrapper class to iterate over a range of the nodes of a graph.
  */
 template <class GraphType, GraphNode NodeT, GraphEdgeWeight EdgeWeightT>
-class NodeRangeBase {
+class NodeRangeBase : public std::ranges::view_base {
 
     const GraphType *G;
 
@@ -122,5 +123,11 @@ public:
 };
 
 } // namespace NetworKit
+
+namespace std::ranges {
+template <class GraphType, NetworKit::GraphNode NodeT, NetworKit::GraphEdgeWeight EdgeWeightT>
+inline constexpr bool
+    enable_borrowed_range<NetworKit::NodeRangeBase<GraphType, NodeT, EdgeWeightT>> = true;
+} // namespace std::ranges
 
 #endif // NETWORKIT_GRAPH_NODE_ITERATORS_HPP_

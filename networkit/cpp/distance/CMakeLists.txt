@@ -8,6 +8,7 @@ networkit_add_module(distance
     CommuteTimeDistance.cpp
     Diameter.cpp
     Dijkstra.cpp
+    DirectedEccentricityBounds.cpp
     Eccentricity.cpp
     EffectiveDiameter.cpp
     EffectiveDiameterApproximation.cpp

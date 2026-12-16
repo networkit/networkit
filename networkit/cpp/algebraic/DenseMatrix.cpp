@@ -6,6 +6,9 @@
  */
 
 #include <algorithm>
+#include <cmath>
+#include <numeric>
+#include <stdexcept>
 
 #include <networkit/algebraic/DenseMatrix.hpp>
 
@@ -297,6 +300,52 @@ void DenseMatrix::LUDecomposition(DenseMatrix &matrix) {
             }
         }
     }
+}
+
+void DenseMatrix::LUDecomposition(DenseMatrix &matrix, std::vector<index> &permutation) {
+    assert(matrix.numberOfRows() == matrix.numberOfColumns());
+    const count n = matrix.numberOfRows();
+    permutation.resize(n);
+    std::iota(permutation.begin(), permutation.end(), 0);
+    for (index k = 0; k < n; ++k) {
+        index pivot = k;
+        for (index i = k + 1; i < n; ++i) {
+            if (std::abs(matrix(i, k)) > std::abs(matrix(pivot, k))) {
+                pivot = i;
+            }
+        }
+        if (matrix(pivot, k) == 0.0) {
+            throw std::runtime_error("Zero pivot encountered: matrix is singular");
+        }
+        if (pivot != k) {
+            for (index j = 0; j < n; ++j) {
+                std::swap(matrix(k, j), matrix(pivot, j));
+            }
+            std::swap(permutation[k], permutation[pivot]);
+        }
+        for (index i = k + 1; i < n; ++i) {
+            matrix(i, k) /= matrix(k, k);
+            for (index j = k + 1; j < n; ++j) {
+                matrix(i, j) -= matrix(i, k) * matrix(k, j);
+            }
+        }
+    }
+}
+
+Vector DenseMatrix::LUSolve(const DenseMatrix &LU, std::span<const index> permutation,
+                            const Vector &b) {
+    assert(LU.numberOfRows() == LU.numberOfColumns());
+    assert(permutation.size() == LU.numberOfRows());
+    assert(b.getDimension() == LU.numberOfRows());
+    Vector permutedRhs = b;
+    for (index i = 0; i < permutation.size(); ++i) {
+        assert(permutation[i] < b.getDimension());
+        permutedRhs[i] = b[permutation[i]];
+    }
+    if (permutation.empty()) {
+        return permutedRhs;
+    }
+    return LUSolve(LU, permutedRhs);
 }
 
 Vector DenseMatrix::LUSolve(const DenseMatrix &LU, const Vector &b) {

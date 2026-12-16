@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <queue>
 #include <span>
+#include <stdexcept>
 #include <networkit/Globals.hpp>
 
 namespace NetworKit::GraphTools {
@@ -51,7 +52,11 @@ typename GraphT::EdgeWeightT computeMaxWeightedDegree(const GraphT &G, bool inDe
 template <typename GraphT>
 std::vector<typename GraphT::NodeT> randomNodes(const GraphT &G, count n) {
     using NodeT = typename GraphT::NodeT;
-    assert(n <= G.numberOfNodes());
+    // Reject oversized samples before complement sampling can underflow.
+    if (n > G.numberOfNodes()) {
+        throw std::invalid_argument(
+            "GraphTools::randomNodes: n must not exceed the number of nodes in the graph");
+    }
     std::vector<NodeT> selectedNodes;
     std::vector<bool> alreadySelected(G.numberOfNodes(), false);
 

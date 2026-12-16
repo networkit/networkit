@@ -31,6 +31,11 @@ class TestVizbridges(unittest.TestCase):
                     nodeScores=list(range(G.numberOfNodes())),
                 )
 
+    def testVizEmptyNodeScores(self):
+        vizbridges.widgetFromGraph(
+            nk.Graph(0), dimension=vizbridges.Dimension.Two, nodeScores=[]
+        )
+
     def testVizNodePartition(self):
         for dim, directed, weighted in zip(
             vizbridges.Dimension, [True, False], [True, False]

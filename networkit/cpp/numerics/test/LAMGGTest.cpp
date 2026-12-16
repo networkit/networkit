@@ -11,9 +11,92 @@
 #include <networkit/algebraic/Vector.hpp>
 #include <networkit/components/ConnectedComponents.hpp>
 #include <networkit/graph/Graph.hpp>
+#include <networkit/numerics/GaussSeidelRelaxation.hpp>
 #include <networkit/numerics/LAMG/Lamg.hpp>
+#include <networkit/numerics/LAMG/SolverLamg.hpp>
 
 namespace NetworKit {
+
+TEST(LAMGInitialGuessGTest, testAlreadyExactInitialGuess) {
+    Graph graph(2);
+    graph.addEdge(0, 1);
+    Lamg<CSRMatrix> solver;
+    solver.setupConnected(CSRMatrix::laplacianMatrix(graph));
+
+    for (const double initialValue : {0.0, 1.0}) {
+        const Vector initial{initialValue, 0.0};
+        const Vector rhs{initialValue, -initialValue};
+        Vector result = initial;
+        const auto status = solver.solve(rhs, result);
+
+        EXPECT_TRUE(status.converged);
+        EXPECT_EQ(status.numIters, 0);
+        EXPECT_DOUBLE_EQ(status.residual, 0.0);
+        EXPECT_EQ(result, initial);
+    }
+}
+
+TEST(LAMGInitialGuessGTest, testNonzeroResidualWithUnderflowedNorm) {
+    Graph graph(2);
+    graph.addEdge(0, 1);
+    Lamg<CSRMatrix> solver;
+    solver.setupConnected(CSRMatrix::laplacianMatrix(graph));
+
+    Vector result(2);
+    const Vector rhs{1e-200, -1e-200};
+
+    EXPECT_FALSE(solver.solve(rhs, result).converged);
+}
+
+TEST(LAMGInitialGuessGTest, testPreservesExactComponentWhileSolvingOtherComponent) {
+    constexpr node lastLeaf = MAX_DIRECT_SOLVE_SIZE;
+    constexpr node edgeStart = lastLeaf + 1;
+    constexpr node edgeEnd = lastLeaf + 2;
+    Graph graph(edgeEnd + 1, true);
+    for (node leaf = 1; leaf <= lastLeaf; ++leaf) {
+        graph.addEdge(0, leaf, leaf % 2 == 0 ? 0.5 : 1.5);
+    }
+    graph.addEdge(edgeStart, edgeEnd);
+    Lamg<CSRMatrix> solver;
+    solver.setup(graph);
+
+    Vector result(graph.numberOfNodes(), 4.0);
+    result[edgeStart] = result[edgeEnd] = 0.0;
+    Vector rhs(graph.numberOfNodes());
+    rhs[edgeStart] = 2.0;
+    rhs[edgeEnd] = -2.0;
+    const auto status = solver.solve(rhs, result);
+
+    EXPECT_TRUE(status.converged);
+    EXPECT_DOUBLE_EQ(status.residual, 0.0);
+    EXPECT_DOUBLE_EQ(result[0], 4.0);
+    EXPECT_DOUBLE_EQ(result[lastLeaf], 4.0);
+    EXPECT_DOUBLE_EQ(result[edgeStart] - result[edgeEnd], 2.0);
+}
+
+TEST(LAMGCoarseSolveGTest, testZeroPivot) {
+    Graph graph(2);
+    graph.addEdge(0, 1);
+    const auto laplacian = CSRMatrix::laplacianMatrix(graph);
+    const CSRMatrix identity(2, 2, std::vector<Triplet>{{0, 0, 1.0}, {1, 1, 1.0}});
+    LevelHierarchy<CSRMatrix> hierarchy;
+    hierarchy.addFinestLevel(laplacian);
+    hierarchy.addAggregationLevel(laplacian, identity, identity);
+    hierarchy.setLastAsCoarsest();
+
+    GaussSeidelRelaxation<CSRMatrix> smoother;
+    SolverLamg<CSRMatrix> solver(hierarchy, smoother);
+    const Vector rhs{1.0, -1.0};
+    Vector x(2);
+    LAMGSolverStatus status;
+    status.maxIters = 1;
+    status.numPreSmoothIters = 0;
+    status.numPostSmoothIters = 0;
+    solver.solve(x, rhs, status);
+
+    EXPECT_NEAR((laplacian * x - rhs).length(), 0.0, 1e-12);
+    EXPECT_NEAR(x[0] - x[1], 1.0, 1e-12);
+}
 
 // list of variants:
 // - solver function: solve, parallelSolve
