@@ -398,9 +398,9 @@ TYPED_TEST_P(FloydWarshallGTest, testDeletedNodes) {
     typename TestFixture::FloydWarshallT test(graph);
     test.run();
     EXPECT_EQ(test.getDistance(NodeT{0}, NodeT{2}), 5.0);
-    EXPECT_TRUE(test.isNodeInNegativeCycle(NodeT{0}) == false);
-    EXPECT_EQ(test.getDistances().size(), 5u);
-    EXPECT_EQ(test.getDistances()[0].size(), 5u);
+    EXPECT_FALSE(test.isNodeInNegativeCycle(NodeT{0}));
+    EXPECT_THAT(test.getDistances(), testing::SizeIs(5));
+    EXPECT_THAT(test.getDistances()[0], testing::SizeIs(5));
 }
 
 REGISTER_TYPED_TEST_SUITE_P(

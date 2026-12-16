@@ -545,7 +545,7 @@ class TestDistance(unittest.TestCase):
 		self.assertAlmostEqual(d[1][0], 2.0)
 		self.assertAlmostEqual(d[0][0], 0.0)
 
-	def test_floyd_warshall_deleted_nodes(self):
+	def testFloydWarshall_deletedNodes(self):
 		G = nk.Graph(5, weighted=True)
 		G.addEdge(0, 1, 2.0)
 		G.addEdge(1, 2, 3.0)
