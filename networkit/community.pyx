@@ -229,15 +229,15 @@ cdef extern from "<networkit/community/GraphClusteringTools.hpp>" namespace "Net
 	float getImbalance(_Partition zeta) except +
 	float getImbalance(_Partition zeta, _Graph graph) except +
 	_Graph communicationGraph(_Graph graph, _Partition zeta) except +
-	count weightedDegreeWithCluster(_Graph graph, _Partition zeta, node u, index cid)
+	edgeweight weightedDegreeWithCluster(_Graph graph, _Partition zeta, node u, index cid) except +
 	bool_t isProperClustering(_Graph G, _Partition zeta)
 	bool_t isSingletonClustering(_Graph G, _Partition zeta)
 	bool_t isOneClustering(_Graph G, _Partition zeta)
-	bool_t equalClusterings(_Partition zeta, _Partition eta, _Graph G)
+	bool_t equalClusterings(_Partition zeta, _Partition eta, _Graph G) except +
 
 cdef class GraphClusteringTools:
 	@staticmethod
-	def getImbalance(Partition zeta, Graph G = None):
+	def getImbalance(Partition zeta not None, Graph G = None):
 		"""  
 		getImbalance(zeta, G)
 
@@ -261,7 +261,7 @@ cdef class GraphClusteringTools:
 			return getImbalance(zeta._this)
 
 	@staticmethod
-	def communicationGraph(Graph graph, Partition zeta):
+	def communicationGraph(Graph graph not None, Partition zeta not None):
 		"""  
 		communicationGraph(graph, zeta)
 
@@ -287,7 +287,7 @@ cdef class GraphClusteringTools:
 		"""
 		return Graph().setThis(communicationGraph(graph._this, zeta._this))
 	@staticmethod
-	def weightedDegreeWithCluster(Graph graph, Partition zeta, node u, index cid):
+	def weightedDegreeWithCluster(Graph graph not None, Partition zeta not None, node u, index cid):
 		"""  
 		weightedDegreeWithCluster(graph, zeta, u, cid)
 
@@ -311,7 +311,7 @@ cdef class GraphClusteringTools:
 		"""
 		return weightedDegreeWithCluster(graph._this, zeta._this, u, cid)
 	@staticmethod
-	def isProperClustering(Graph G, Partition zeta):
+	def isProperClustering(Graph G not None, Partition zeta not None):
 		"""  
 		isProperClustering(G, zeta)
 
@@ -331,7 +331,7 @@ cdef class GraphClusteringTools:
 		"""
 		return isProperClustering(G._this, zeta._this)
 	@staticmethod
-	def isSingletonClustering(Graph G, Partition zeta):
+	def isSingletonClustering(Graph G not None, Partition zeta not None):
 		"""  
 		isSingletonClustering(G, zeta)
 
@@ -351,7 +351,7 @@ cdef class GraphClusteringTools:
 		"""
 		return isSingletonClustering(G._this, zeta._this)
 	@staticmethod
-	def isOneClustering(Graph G, Partition zeta):
+	def isOneClustering(Graph G not None, Partition zeta not None):
 		"""  
 		isOneClusteringClustering(G, zeta)
 
@@ -371,7 +371,7 @@ cdef class GraphClusteringTools:
 		"""
 		return isOneClustering(G._this, zeta._this)
 	@staticmethod
-	def equalClustering(Partition zeta, Partition eta, Graph G):
+	def equalClustering(Partition zeta not None, Partition eta not None, Graph G not None):
 		"""  
 		equalClusteringClustering(zeta, eta, G)
 
