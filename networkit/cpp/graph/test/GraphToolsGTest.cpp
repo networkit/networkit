@@ -329,13 +329,13 @@ TEST_P(GraphToolsGTest, testRandomEdge) {
     }
 }
 
-template <typename NodeT_, typename EdgeWeightT_>
+template <class NodeT_, class EdgeWeightT_>
 struct GraphToolsTestConfig {
     using NodeT = NodeT_;
     using EdgeWeightT = EdgeWeightT_;
 };
 
-template <typename Config>
+template <class Config>
 class GraphToolsTypedGTest : public testing::Test {
 public:
     using NodeT = typename Config::NodeT;
@@ -498,12 +498,9 @@ TYPED_TEST(GraphToolsTypedGTest, testContinuousNodeIdMappings) {
         G.removeNode(u);
     const auto continuous = GraphTools::getContinuousNodeIds(G);
     static_assert(std::is_same_v<decltype(continuous), const Mapping>);
-    ASSERT_EQ(continuous.size(), 5);
-    EXPECT_EQ(continuous.at(1), 0);
-    EXPECT_EQ(continuous.at(3), 1);
-    EXPECT_EQ(continuous.at(4), 2);
-    EXPECT_EQ(continuous.at(5), 3);
-    EXPECT_EQ(continuous.at(7), 4);
+    EXPECT_THAT(continuous, testing::UnorderedElementsAre(testing::Pair(1, 0), testing::Pair(3, 1),
+                                                          testing::Pair(4, 2), testing::Pair(5, 3),
+                                                          testing::Pair(7, 4)));
 
     Aux::Random::setSeed(42, false);
     const auto randomized = GraphTools::getRandomContinuousNodeIds(G);
@@ -517,8 +514,8 @@ TYPED_TEST(GraphToolsTypedGTest, testContinuousNodeIdMappings) {
         ids.insert(randomized.at(u));
     }
     EXPECT_EQ(ids.size(), 5);
-    EXPECT_TRUE(GraphTools::getContinuousNodeIds(GraphT{}).empty());
-    EXPECT_TRUE(GraphTools::getRandomContinuousNodeIds(GraphT{}).empty());
+    EXPECT_THAT(GraphTools::getContinuousNodeIds(GraphT{}), testing::IsEmpty());
+    EXPECT_THAT(GraphTools::getRandomContinuousNodeIds(GraphT{}), testing::IsEmpty());
 }
 
 TYPED_TEST(GraphToolsTypedGTest, testInvertContinuousNodeIds) {
@@ -658,8 +655,7 @@ TYPED_TEST(GraphToolsTypedGTest, testTopologicalSort) {
     G.addEdge(2, 4, 13);
     const auto order = GraphTools::topologicalSort(G);
     static_assert(std::is_same_v<decltype(order), const std::vector<NodeT>>);
-    ASSERT_EQ(order.size(), 5);
-    EXPECT_EQ((std::unordered_set<NodeT>(order.begin(), order.end())).size(), 5);
+    EXPECT_THAT(order, testing::UnorderedElementsAre(0, 1, 2, 3, 4));
     std::unordered_map<NodeT, index> positions;
     for (index i = 0; i < order.size(); ++i)
         positions[order[i]] = i;
@@ -667,8 +663,11 @@ TYPED_TEST(GraphToolsTypedGTest, testTopologicalSort) {
     EXPECT_LT(positions.at(1), positions.at(2));
     EXPECT_LT(positions.at(2), positions.at(4));
     G.addEdge(4, 0, 1);
-    EXPECT_THROW(GraphTools::topologicalSort(G), std::runtime_error);
-    EXPECT_THROW(GraphTools::topologicalSort(GraphT(2)), std::runtime_error);
+    EXPECT_THAT([&]() -> void { GraphTools::topologicalSort(G); },
+                testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("has cycles")));
+    EXPECT_THAT(
+        []() -> void { GraphTools::topologicalSort(GraphT(2)); },
+        testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("directed graphs only")));
 }
 
 TYPED_TEST(GraphToolsTypedGTest, testTopologicalSortWithMapping) {
@@ -696,7 +695,9 @@ TYPED_TEST(GraphToolsTypedGTest, testTopologicalSortWithMapping) {
 TYPED_TEST(GraphToolsTypedGTest, testBipartiteGraphs) {
     using GraphT = typename TestFixture::GraphT;
     EXPECT_TRUE(GraphTools::isBipartite(GraphT{}));
-    EXPECT_THROW(GraphTools::isBipartite(GraphT(2, false, true)), std::runtime_error);
+    EXPECT_THAT(
+        []() -> void { GraphTools::isBipartite(GraphT(2, false, true)); },
+        testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("not an undirected graph")));
     GraphT G(9);
     G.removeNode(0);
     G.removeNode(8);
@@ -809,7 +810,9 @@ TYPED_TEST(GraphToolsTypedGTest, testTranspose) {
     EXPECT_EQ(reversed.edgeId(3, 0), G.edgeId(0, 3));
     EXPECT_EQ(reversed.numberOfSelfLoops(), 1);
     EXPECT_FALSE(reversed.hasNode(1));
-    EXPECT_THROW(GraphTools::transpose(GraphT(2)), std::runtime_error);
+    EXPECT_THAT([]() -> void { GraphTools::transpose(GraphT(2)); },
+                testing::ThrowsMessage<std::runtime_error>(
+                    testing::HasSubstr("transpose of an undirected graph")));
 }
 
 TYPED_TEST(GraphToolsTypedGTest, testAppendAndMerge) {
@@ -1371,10 +1374,10 @@ TYPED_TEST(GraphToolsTypedGTest, testRandomNodesSampling) {
         for (const NodeT u : sampled)
             EXPECT_TRUE(G.hasNode(u));
     }
-    EXPECT_TRUE(GraphTools::randomNodes(typename TestFixture::GraphT{}, 0).empty());
+    EXPECT_THAT(GraphTools::randomNodes(typename TestFixture::GraphT{}, 0), testing::IsEmpty());
     for (const NodeT u : std::vector<NodeT>{0, 1, 2, 3})
         G.removeNode(u);
-    EXPECT_TRUE(GraphTools::randomNodes(G, 0).empty());
+    EXPECT_THAT(GraphTools::randomNodes(G, 0), testing::IsEmpty());
 }
 
 TYPED_TEST(GraphToolsTypedGTest, testRandomNeighbor) {
@@ -1400,16 +1403,22 @@ TYPED_TEST(GraphToolsTypedGTest, testRandomEdgesEmptyGraph) {
     using NodeT = typename TestFixture::NodeT;
     for (const bool directed : {false, true}) {
         const typename TestFixture::GraphT empty(0, false, directed);
-        EXPECT_TRUE(GraphTools::randomEdges(empty, 0).empty());
-        EXPECT_THROW(GraphTools::randomEdges(empty, 1), std::runtime_error);
+        EXPECT_THAT(GraphTools::randomEdges(empty, 0), testing::IsEmpty());
+        EXPECT_THAT([&]() -> void { GraphTools::randomEdges(empty, 1); },
+                    testing::ThrowsMessage<std::runtime_error>(
+                        testing::HasSubstr("no edges to sample from")));
 
         typename TestFixture::GraphT G(8, false, directed);
-        EXPECT_TRUE(GraphTools::randomEdges(G, 0).empty());
-        EXPECT_THROW(GraphTools::randomEdges(G, 1), std::runtime_error);
+        EXPECT_THAT(GraphTools::randomEdges(G, 0), testing::IsEmpty());
+        EXPECT_THAT([&]() -> void { GraphTools::randomEdges(G, 1); },
+                    testing::ThrowsMessage<std::runtime_error>(
+                        testing::HasSubstr("no edges to sample from")));
         for (NodeT u = 0; u < 8; ++u)
             G.removeNode(u);
-        EXPECT_TRUE(GraphTools::randomEdges(G, 0).empty());
-        EXPECT_THROW(GraphTools::randomEdges(G, 1), std::runtime_error);
+        EXPECT_THAT(GraphTools::randomEdges(G, 0), testing::IsEmpty());
+        EXPECT_THAT([&]() -> void { GraphTools::randomEdges(G, 1); },
+                    testing::ThrowsMessage<std::runtime_error>(
+                        testing::HasSubstr("no edges to sample from")));
     }
 }
 
@@ -1425,7 +1434,7 @@ TYPED_TEST(GraphToolsTypedGTest, testRandomEdgesSampleWithReplacement) {
             G.addEdge(14, target, 5);
             const Edge expected = directed ? Edge{14, target} : Edge{target, 14};
 
-            EXPECT_TRUE(GraphTools::randomEdges(G, 0).empty());
+            EXPECT_THAT(GraphTools::randomEdges(G, 0), testing::IsEmpty());
             for (const count n : {count{1}, count{17}}) {
                 const auto edges = GraphTools::randomEdges(G, n);
                 static_assert(std::is_same_v<decltype(edges), const std::vector<Edge>>);
@@ -1475,7 +1484,7 @@ TYPED_TEST(GraphToolsTypedGTest, testRandomEdgesUniformWithDeletedNodesAndSelfLo
     }
 }
 
-template <typename NodeT>
+template <class NodeT>
 class GraphToolsRandomEdgeGTest : public testing::Test {};
 
 using RandomEdgeNodeTypes = testing::Types<int, uint16_t, uint32_t, uint64_t>;
@@ -1483,8 +1492,12 @@ TYPED_TEST_SUITE(GraphToolsRandomEdgeGTest, RandomEdgeNodeTypes);
 
 TYPED_TEST(GraphToolsRandomEdgeGTest, testEmptyGraph) {
     const AdjListGraph<TypeParam, double> G(4);
-    EXPECT_THROW(GraphTools::randomEdge(G), std::runtime_error);
-    EXPECT_THROW(GraphTools::randomEdge(G, true), std::runtime_error);
+    EXPECT_THAT(
+        [&]() -> void { GraphTools::randomEdge(G); },
+        testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("graph has no edges")));
+    EXPECT_THAT(
+        [&]() -> void { GraphTools::randomEdge(G, true); },
+        testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("graph has no edges")));
 }
 
 TYPED_TEST(GraphToolsRandomEdgeGTest, testSelfLoops) {
