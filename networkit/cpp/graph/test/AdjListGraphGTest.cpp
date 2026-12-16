@@ -92,6 +92,7 @@ TYPED_TEST_P(AdjListGraphGTest, testWeightedDegreeSums) {
         EXPECT_EQ(G.weightedDegreeIn(0, true), expectedIn);
         EXPECT_EQ(G.weightedDegree(4), 0);
         EXPECT_EQ(G.weightedDegreeIn(4), 0);
+        EXPECT_EQ(G.totalEdgeWeight(), TypeParam::weighted ? 31 : 3);
     }
 }
 

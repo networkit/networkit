@@ -1470,7 +1470,7 @@ void AdjListGraph<NodeT, EdgeWeightT>::setWeightAtIthInNeighbor(Unsafe, NodeT u,
 template <GraphNode NodeT, GraphEdgeWeight EdgeWeightT>
 EdgeWeightT AdjListGraph<NodeT, EdgeWeightT>::totalEdgeWeight() const noexcept {
     if (weighted)
-        return parallelSumForEdges([](NodeT, NodeT, EdgeWeightT ew) { return ew; });
+        return parallelSumForEdges([](NodeT, NodeT, EdgeWeightT ew, edgeid) { return ew; });
     return numberOfEdges() * defaultEdgeWeightT;
 }
 
