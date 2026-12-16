@@ -582,7 +582,9 @@ public:
                             continue; // the edge already exists as an out edge
                         alreadyPresent = true;
                         if (u != v) {
-                            ++edgeSurplus;
+                            // Both endpoints merge weights, but the pair removes just one edge.
+                            if (u < v)
+                                ++edgeSurplus;
                             if (weighted) // we need combine those edges weights when making it a
                                           // single edge
                                 outEdgeWeights[u][j] =

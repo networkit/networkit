@@ -436,11 +436,8 @@ class TestGraphTools(unittest.TestCase):
 		def testGraphs(G, G1):
 			self.assertEqual(G.numberOfNodes(), G1.numberOfNodes())
 			self.assertEqual(G.upperNodeIdBound(), G1.upperNodeIdBound())
-			edgesLost = 0;
-			for e in G.iterEdges():
-				if G.hasEdge(e[1], e[0]) and e[1] != e[0]:
-					edgesLost += 1
-			self.assertEqual(G.numberOfEdges() - edgesLost, G1.numberOfEdges())
+			edges = {(min(u, v), max(u, v)) for u, v in G.iterEdges()}
+			self.assertEqual(len(edges), G1.numberOfEdges())
 			self.assertEqual(G.upperEdgeIdBound(), G1.upperEdgeIdBound())
 			self.assertEqual(G.isWeighted(), G1.isWeighted())
 			self.assertNotEqual(G.isDirected(), G1.isDirected())
@@ -448,14 +445,16 @@ class TestGraphTools(unittest.TestCase):
 
 			def testEdges(u, v, w, eid):
 				self.assertTrue(G1.hasEdge(u, v))
-				self.assertEqual(G1.weight(u, v), w if not G.hasEdge(v, u) else w + G.weight(v, u))
+				if G.isWeighted() and u != v and G.hasEdge(v, u):
+					w += G.weight(v, u)
+				self.assertEqual(G1.weight(u, v), w)
 			G.forEdges(testEdges)
 
 		for seed in range(1, 4):
 			nk.setSeed(seed, False)
 			random.seed(seed)
 			G = nk.generators.ErdosRenyiGenerator(n, p, True).generate()
-			for weighted in [True, False]:
+			for weighted in [False, True]:
 				if weighted:
 					nk.graphtools.randomizeWeights(G)
 				G1 = nk.graphtools.toUndirected(G)
