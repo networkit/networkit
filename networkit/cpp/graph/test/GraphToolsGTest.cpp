@@ -888,7 +888,7 @@ TEST_P(GraphToolsGTest, testToUndirected) {
         count edgesLost = 0;
         if (G.isDirected())
             edgesLost = G.parallelSumForEdges(
-                [&](node u, node v) { return (u < v && G.hasEdge(v, u)) ? 1 : 0; });
+                [&](node u, node v) -> count { return (u < v && G.hasEdge(v, u)) ? 1 : 0; });
 
         EXPECT_EQ(G.numberOfNodes(), G1.numberOfNodes());
         EXPECT_EQ(G.upperNodeIdBound(), G1.upperNodeIdBound());
