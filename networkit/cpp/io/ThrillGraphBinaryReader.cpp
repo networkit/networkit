@@ -67,27 +67,44 @@ Graph ThrillGraphBinaryReader::read(const std::vector<std::string> &paths) {
         next_input();
 
         node max_id = 0;
+        bool readEdge = false;
 
-        for (node u = 0; is.good() && is.is_open(); ++u) {
+        for (node u = 0; is.good() && is.is_open();) {
+            // An input may end here, e.g. an empty graph was written. Move on to the
+            // next input instead of decoding a row that is not there.
+            if (is.peek() == std::char_traits<char>::eof()) {
+                next_input();
+                continue;
+            }
+
             // Add node if it does not exist yet, only one may be missing
             if (u >= gb.upperNodeIdBound()) {
                 gb.addNode();
             }
 
-            for (count deg = get_variant(is); deg > 0 && is.good(); --deg) {
-                uint32_t v = get_uint32(is);
+            try {
+                for (count deg = get_variant(is); deg > 0 && is.good(); --deg) {
+                    uint32_t v = get_uint32(is);
 
-                max_id = std::max<node>(max_id, v);
+                    max_id = std::max<node>(max_id, v);
 
-                gb.addHalfEdge(u, v);
+                    gb.addHalfEdge(u, v);
+                    readEdge = true;
+                }
+            } catch (const std::ios_base::failure &) {
+                // An input that ends in the middle of a row does not encode a graph.
+                throw std::runtime_error("Unexpected end of Thrill binary input.");
             }
 
             if (is.is_open() && (is.peek() == std::char_traits<char>::eof() || !is.good())) {
                 next_input();
             }
+
+            ++u;
         }
 
-        if (max_id >= gb.upperNodeIdBound()) {
+        // Only an input that contained an edge can have a node id that is too large.
+        if (readEdge && max_id >= gb.upperNodeIdBound()) {
             throw std::runtime_error("Maximum read node id larger than number of nodes read.");
         }
     }
