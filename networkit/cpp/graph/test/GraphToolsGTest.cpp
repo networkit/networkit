@@ -2489,4 +2489,30 @@ TEST_F(GraphToolsGTest, testMaxDegreeFunctionsDeletedNodesDirected) {
     EXPECT_DOUBLE_EQ(GraphTools::maxWeightedInDegree(G), 4.0);
 }
 
+TEST_F(GraphToolsGTest, testRandomNodesDeletedNodes) {
+    // alreadySelected used to be sized after numberOfNodes() while being indexed by node
+    // id, which accessed memory out of bounds on graphs with deleted nodes.
+    Graph G(300);
+    for (node u = 0; u < 149; ++u) {
+        G.removeNode(u);
+    }
+    G.addEdge(200, 201);
+    G.addEdge(250, 251);
+    G.addEdge(260, 261);
+    G.addEdge(290, 291);
+    G.addEdge(150, 151);
+    G.addEdge(151, 152);
+
+    Aux::Random::setSeed(42, false);
+    for (count i = 0; i < 500; ++i) {
+        auto nodes = GraphTools::randomNodes(G, 5);
+        EXPECT_EQ(nodes.size(), 5u);
+        std::unordered_set<node> unique(nodes.begin(), nodes.end());
+        EXPECT_EQ(unique.size(), 5u);
+        for (node u : nodes) {
+            EXPECT_TRUE(G.hasNode(u));
+        }
+    }
+}
+
 } // namespace NetworKit

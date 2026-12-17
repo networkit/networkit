@@ -60,7 +60,8 @@ std::vector<typename GraphT::NodeT> randomNodes(const GraphT &G, count n) {
             "GraphTools::randomNodes: n must not exceed the number of nodes in the graph");
     }
     std::vector<NodeT> selectedNodes;
-    std::vector<bool> alreadySelected(G.numberOfNodes(), false);
+    // This vector is indexed by node ID, which can exceed the number of live nodes.
+    std::vector<bool> alreadySelected(G.upperNodeIdBound(), false);
 
     if (n == G.numberOfNodes()) {
         selectedNodes.insert(selectedNodes.begin(), G.nodeRange().begin(), G.nodeRange().end());
