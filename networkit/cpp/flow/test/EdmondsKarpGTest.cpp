@@ -286,4 +286,34 @@ TEST_F(EdmondsKarpGTest, testConstructorThrowsForDeletedEndpoint) {
     EXPECT_THROW(EdmondsKarp(G, 0, 3), std::runtime_error);
 }
 
+TEST_F(EdmondsKarpGTest, testDirectedFlowWithAntiparallelArcs) {
+    for (const edgeweight reverseCapacity : {0.0, 1.0}) {
+        SCOPED_TRACE(reverseCapacity);
+        Graph graph(6, true, true);
+        graph.addEdge(0, 2, 5);
+        graph.addEdge(0, 3, 1);
+        graph.addEdge(2, 4, 5);
+        graph.addEdge(2, 5, 1);
+        graph.addEdge(3, 4, 1);
+        graph.addEdge(4, 1, 5);
+        graph.addEdge(5, 1, 1);
+        graph.addEdge(4, 2, reverseCapacity);
+        graph.indexEdges();
+
+        EdmondsKarp solver(graph, 0, 1);
+        solver.run();
+
+        EXPECT_DOUBLE_EQ(solver.getMaxFlow(), 6.0);
+        std::vector<edgeweight> balance(6, 0.0);
+        graph.forEdges([&](node u, node v, edgeweight capacity, edgeid eid) {
+            const edgeweight flow = solver.getFlow(eid);
+            EXPECT_GE(flow, 0.0);
+            EXPECT_LE(flow, capacity);
+            balance[u] -= flow;
+            balance[v] += flow;
+        });
+        EXPECT_EQ(balance, (std::vector<edgeweight>{-6.0, 6.0, 0.0, 0.0, 0.0, 0.0}));
+    }
+}
+
 } /* namespace NetworKit */

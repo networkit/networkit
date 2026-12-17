@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+from contextlib import redirect_stdout
+from io import StringIO
 import unittest
 import os
 import networkit as nk 
@@ -90,6 +92,27 @@ class TestCommunity(unittest.TestCase):
 		PLMLL = nk.community.PLM(self.LL)
 		nk.community.evalCommunityDetection(PLMLL, self.LL)
 
+	def testInspectCommunitiesWithoutEdges(self):
+		for n in (0, 2):
+			with self.subTest(n=n):
+				G = nk.Graph(n)
+				P = nk.Partition(n)
+				P.allToSingletons()
+				with redirect_stdout(StringIO()) as output:
+					nk.community.inspectCommunities(P, G)
+				rows = dict(line.rsplit(None, 1) for line in output.getvalue().splitlines()[1:-1])
+				size = 1 if n else 0
+				self.assertEqual(int(rows["# communities"]), n)
+				for label in ("min community size", "max community size", "avg. community size"):
+					self.assertEqual(float(rows[label]), size)
+				if n:
+					self.assertEqual(float(rows["imbalance"]), 1)
+				else:
+					self.assertEqual(rows["imbalance"], "n/a")
+				self.assertEqual(float(rows["edge cut"]), 0)
+				self.assertEqual(rows["edge cut (portion)"], "n/a")
+				self.assertEqual(rows["modularity"], "n/a")
+
 	def testKCoreCommunityDetection(self):
 		with self.assertRaises(RuntimeError) as cm:
 			kCCD = nk.community.kCoreCommunityDetection(self.LL, 1, inspect=False)	
@@ -107,6 +130,17 @@ class TestCommunity(unittest.TestCase):
 		self.assertIsInstance(GCT.isOneClustering(self.LL, PLPLLP), bool)
 		self.assertIsInstance(GCT.isProperClustering(self.LL, PLMLLP), bool)
 		self.assertIsInstance(GCT.isSingletonClustering(self.LL, PLPLLP), bool)
+
+	def testGetImbalanceWithoutGraph(self):
+		# The wrapper tested the always-truthy networkit.graph module instead of G, so
+		# the one-arg overload was never used and G=None was passed to the C++ call.
+		G = nk.Graph(3)
+		G.addEdge(0, 1)
+		G.addEdge(1, 2)
+		P = nk.Partition(3)
+		P.allToSingletons()
+		self.assertEqual(nk.community.GraphClusteringTools.getImbalance(P), 1.0)
+		self.assertEqual(nk.community.GraphClusteringTools.getImbalance(P, G), 1.0)
 
 	def testWeightedDegreeWithCluster(self):
 		PLMLL = nk.community.PLM(self.LL)
@@ -142,6 +176,21 @@ class TestCommunity(unittest.TestCase):
 		PLPLLP = PLPLL.getPartition()
 		JM = nk.community.JaccardMeasure()
 		self.assertIsInstance(JM.getDissimilarity(self.LL, PLMLLP, PLPLLP),float)
+
+	def testJaccardMeasureUnassignedPartition(self):
+		# Partitions with unassigned nodes used to be indexed with index::none
+		# (assert in debug builds, out-of-bounds write in release builds).
+		G = nk.Graph(4)
+		G.addEdge(0, 1)
+		G.addEdge(2, 3)
+		full = nk.Partition(4)
+		full.allToSingletons()
+		partial = nk.Partition(4)
+		for u in range(3):
+			partial.addToSubset(0, u)  # node 3 stays unassigned
+		JM = nk.community.JaccardMeasure()
+		self.assertRaises(ValueError, JM.getDissimilarity, G, full, partial)
+		self.assertRaises(ValueError, JM.getDissimilarity, G, partial, full)
 
 	def testLPDegreeOrdered(self):
 		CL = nk.community.LPDegreeOrdered(self.L)
@@ -194,12 +243,31 @@ class TestCommunity(unittest.TestCase):
 		NSRM = nk.community.NodeStructuralRandMeasure()
 		self.assertAlmostEqual(NSRM.getDissimilarity(self.LL, PLMLLP, PLPLLP),0.5, delta=0.5 )		
 
+	def testNodeStructuralRandMeasureSingleNode(self):
+		# The divisor n*(n-1) is 0 for a single-node graph (NaN / debug assertion).
+		G = nk.Graph(1)
+		P = nk.Partition(1)
+		P.allToSingletons()
+		NSRM = nk.community.NodeStructuralRandMeasure()
+		self.assertEqual(NSRM.getDissimilarity(G, P, P), 0.0)
+
 	def testModularity(self):
 		PLPLL = nk.community.PLP(self.LL)
 		PLPLL.run()
 		PLPLLP = PLPLL.getPartition()
 		Mod = nk.community.Modularity()
 		self.assertAlmostEqual(Mod.getQuality(PLPLLP, self.LL),0.25, delta=0.75)	
+
+	def testNMIDistanceEmptyGraph(self):
+		# n == 0 divided by zero in the cluster probabilities (NaN); unassigned
+		# elements indexed size_* with index::none.
+		G = nk.Graph(0)
+		P = nk.Partition(0)
+		self.assertEqual(nk.community.NMIDistance().getDissimilarity(G, P, P), 0.0)
+		G3 = nk.Graph(3)
+		Q = nk.Partition(3)
+		Q.addToSubset(0, 0)
+		self.assertRaises(ValueError, nk.community.NMIDistance().getDissimilarity, G3, Q, Q)
 
 	def testPartitionIntersection(self):
 		CL = nk.community.CutClustering(self.L, 0.2)

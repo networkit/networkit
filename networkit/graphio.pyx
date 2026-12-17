@@ -766,7 +766,7 @@ cdef class EdgeListPartitionReader:
 	"""
 	cdef _EdgeListPartitionReader _this
 
-	def __cinit__(self, node firstNode=1, sepChar = `'\t'`):
+	def __cinit__(self, node firstNode=1, sepChar = "\t"):
 		self._this = _EdgeListPartitionReader(firstNode, stdstring(sepChar)[0])
 
 	def read(self, path):

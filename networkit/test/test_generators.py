@@ -48,6 +48,26 @@ class TestGraph(unittest.TestCase):
         self.assertEqual(res.numberOfNodes(), 100)
         self.assertEqual(len(coords), 100)
 
+    def testDynamicHyperbolicGeneratorParameters(self):
+        # __cinit__ used to pass hard-coded defaults (6, 3, 0, ...) to the C++
+        # constructor instead of the user's arguments, so avgDegree et al. were
+        # silently ignored.
+        small = nk.generators.DynamicHyperbolicGenerator(1000, avgDegree=2)
+        small.generate(1)
+        smallEdges = small.getGraph().numberOfEdges()
+
+        large = nk.generators.DynamicHyperbolicGenerator(1000, avgDegree=30)
+        large.generate(1)
+        largeEdges = large.getGraph().numberOfEdges()
+
+        self.assertLess(smallEdges, largeEdges // 4)
+
+        # With moveEachStep=0, nodes never move, so only TIME_STEP events are emitted.
+        static = nk.generators.DynamicHyperbolicGenerator(1000, moveEachStep=0)
+        events = static.generate(3)
+        timeStep = nk.dynamics.GraphEventType.TIME_STEP
+        self.assertEqual([event.type for event in events], [timeStep] * 3)
+
     def testDynamicPubWebGenerator(self):
         n = 100
         gen = nk.generators.DynamicPubWebGenerator(n, 8, 0.1, 4)
@@ -113,6 +133,25 @@ class TestGraph(unittest.TestCase):
         g = nk.generators.HavelHakimiGenerator([])
         self.assertEqual(g.generate().numberOfNodes(), 0)
         self.assertEqual(g.generate().numberOfEdges(), 0)
+        
+    def testRegularRingLatticeGeneratorSmallGraphs(self):
+        # nNodes / 2 - 1 underflowed for nNodes < 2: a 1-node lattice had a self-loop.
+        one = nk.generators.RegularRingLatticeGenerator(1, 1).generate()
+        self.assertEqual(one.numberOfEdges(), 0)
+        self.assertEqual(list(one.iterEdges()), [])
+        two = nk.generators.RegularRingLatticeGenerator(2, 1).generate()
+        self.assertEqual(two.numberOfEdges(), 0)
+        three = nk.generators.RegularRingLatticeGenerator(3, 1).generate()
+        self.assertEqual(three.numberOfEdges(), 0)  # neighbors are capped at n / 2 - 1
+        six = nk.generators.RegularRingLatticeGenerator(6, 2).generate()
+        self.assertEqual(six.numberOfEdges(), 12)  # n * nNeighbors edges
+        self.assertEqual([(u, v) for (u, v) in six.iterEdges() if u == v], [])
+
+    def testHavelHakimiGeneratorEmptySequence(self):
+        # An empty degree sequence made isRealizable() read out of bounds.
+        g = nk.generators.HavelHakimiGenerator([])
+        self.assertTrue(g.isRealizable())
+        self.assertTrue(g.getRealizable())
 
     def testHyperbolicGenerator(self):
         g = nk.generators.HyperbolicGenerator(100)
