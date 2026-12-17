@@ -1015,8 +1015,6 @@ TYPED_TEST(GraphToolsTypedGTest, testSubgraphAndNeighborsFromNodes) {
 
             for (const bool out : {false, true}) {
                 for (const bool in : {false, true}) {
-                    if (!directed && in)
-                        continue;
                     const auto S = GraphTools::subgraphAndNeighborsFromNodes(G, selected, out, in);
                     static_assert(std::is_same_v<decltype(S), const GraphT>);
                     const bool neighbors = out || in;
