@@ -1003,7 +1003,7 @@ TEST_F(GeneratorsGTest, testHavelHakimiGeneratorEmptySequence) {
     EXPECT_EQ(G.numberOfNodes(), 0);
     EXPECT_EQ(G.numberOfEdges(), 0);
 }
-  
+
 TEST_F(GeneratorsGTest, testHavelHakimiGeneratorEmptySequenceRealizable) {
     // isRealizable() computed n - 1 for an empty sequence (unsigned) and read out of
     // bounds while building the suffix sums.
