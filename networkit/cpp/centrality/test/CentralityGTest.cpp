@@ -123,6 +123,29 @@ TEST_F(CentralityGTest, testBetweennessCentrality) {
     G.forNodes([&](node u) { EXPECT_NEAR(result[u] / pairs, bc[u], tol); });
 }
 
+TEST_F(CentralityGTest, testBetweennessCentralityNormalizationSmallN) {
+    // Normalization divided the scores by (n - 1) * (n - 2), which is 0 for n < 3,
+    // turning every normalized score into NaN (0/0).
+    Graph single(1);
+    Betweenness bcSingle(single, true);
+    bcSingle.run();
+    EXPECT_THAT(bcSingle.scores(), testing::ElementsAre(0.0));
+
+    Graph pair(2);
+    pair.indexEdges();
+    pair.addEdge(0, 1);
+    Betweenness bcPair(pair, true, true);
+    bcPair.run();
+    EXPECT_THAT(bcPair.scores(), testing::ElementsAre(0.0, 0.0));
+
+    // Weighted graph: covers the Dijkstra branch of Betweenness::run().
+    Graph pairW(2, true);
+    pairW.addEdge(0, 1, 2.0);
+    Betweenness bcPairW(pairW, true);
+    bcPairW.run();
+    EXPECT_THAT(bcPairW.scores(), testing::ElementsAre(0.0, 0.0));
+}
+
 TEST_F(CentralityGTest, testBetweenness2Centrality) {
     /* Graph:
           0    3
@@ -1010,6 +1033,68 @@ TEST_F(CentralityGTest, testApproxClosenessCentralityOnDirectedToyGraph) {
     EXPECT_NEAR(cc[5], 0.41, tol);
 }
 
+TEST_F(CentralityGTest, testApproxClosenessSingleNodeAndEmptyGraph) {
+    for (bool directed : {false, true}) {
+        for (bool normalized : {false, true}) {
+            Graph G(1, false, directed);
+            ApproxCloseness acc(G, 1, 0.1, normalized);
+            acc.run();
+
+            EXPECT_DOUBLE_EQ(acc.score(0), 0.0);
+            EXPECT_DOUBLE_EQ(acc.maximum(), 0.0);
+            if (!directed) {
+                EXPECT_DOUBLE_EQ(acc.getSquareErrorEstimates()[0], 0.0);
+            }
+        }
+    }
+
+    Graph emptyGraph(0, false, false);
+    ApproxCloseness emptyAcc(emptyGraph, 1, 0.1, false);
+    emptyAcc.run();
+    EXPECT_THAT(emptyAcc.scores(), testing::IsEmpty());
+    EXPECT_DOUBLE_EQ(emptyAcc.maximum(), 0.0);
+
+    Graph deletedGraph(2, false, false);
+    deletedGraph.removeNode(1);
+    for (bool normalized : {false, true}) {
+        ApproxCloseness acc(deletedGraph, 1, 0.1, normalized);
+        acc.run();
+        EXPECT_DOUBLE_EQ(acc.score(0), 0.0);
+        EXPECT_DOUBLE_EQ(acc.maximum(), 0.0);
+    }
+}
+
+TEST_F(CentralityGTest, testApproxClosenessIsolatedNodes) {
+    for (bool weighted : {false, true}) {
+        Graph G(3, weighted, false);
+        if (weighted) {
+            G.addEdge(0, 1, 2.0);
+        } else {
+            G.addEdge(0, 1);
+        }
+        const double edgeWeight = weighted ? 2.0 : 1.0;
+
+        for (bool normalized : {false, true}) {
+            ApproxCloseness allSampled(G, 3, 0.1, normalized);
+            allSampled.run();
+
+            EXPECT_DOUBLE_EQ(allSampled.maximum(), 0.5);
+            EXPECT_DOUBLE_EQ(allSampled.score(2), 0.0);
+            const double expectedConnected = (normalized ? 2.0 : 1.0) / edgeWeight;
+            EXPECT_DOUBLE_EQ(allSampled.score(0), expectedConnected);
+            EXPECT_DOUBLE_EQ(allSampled.score(1), expectedConnected);
+        }
+
+        Graph twoIsolated(2, weighted, false);
+        for (bool normalized : {false, true}) {
+            ApproxCloseness partial(twoIsolated, 1, 0.1, normalized);
+            partial.run();
+            EXPECT_THAT(partial.scores(), testing::Each(0.0));
+            EXPECT_THAT(partial.getSquareErrorEstimates(), testing::Each(0.0));
+        }
+    }
+}
+
 TEST_F(CentralityGTest, testBetweennessMaximum) {
     /* Graph:
      0    3
@@ -1684,6 +1769,46 @@ TEST_F(CentralityGTest, testLaplacianCentralityNormalized) {
     EXPECT_EQ(0.04, scores[5]);
 }
 
+TEST_F(CentralityGTest, testLaplacianCentralityEmptyGraph) {
+    Graph G(0);
+
+    for (bool normalized : {false, true}) {
+        LaplacianCentrality lc(G, normalized);
+        lc.run();
+        EXPECT_THAT(lc.scores(), testing::IsEmpty());
+    }
+}
+
+TEST_F(CentralityGTest, testLaplacianCentralityWithoutEdges) {
+    Graph G(3, true, true);
+
+    LaplacianCentrality lc(G, true);
+    lc.run();
+
+    EXPECT_THAT(lc.scores(), testing::ElementsAre(0.0, 0.0, 0.0));
+}
+
+TEST_F(CentralityGTest, testLaplacianCentralityIsolatedNode) {
+    // Node 2 is isolated and node 3 has been deleted: both have zero energy, so
+    // normalizing must not produce nan.
+    Graph G(4, true);
+    G.addEdge(0, 1, 2.0);
+    G.removeNode(3);
+
+    LaplacianCentrality unnormalized(G, false);
+    unnormalized.run();
+    EXPECT_DOUBLE_EQ(16.0, unnormalized.score(0));
+    EXPECT_DOUBLE_EQ(16.0, unnormalized.score(1));
+    EXPECT_DOUBLE_EQ(0.0, unnormalized.score(2));
+
+    LaplacianCentrality normalized(G, true);
+    normalized.run();
+    EXPECT_DOUBLE_EQ(1.0, normalized.score(0));
+    EXPECT_DOUBLE_EQ(1.0, normalized.score(1));
+    EXPECT_DOUBLE_EQ(0.0, normalized.score(2));
+    EXPECT_DOUBLE_EQ(0.0, normalized.score(3));
+}
+
 TEST_F(CentralityGTest, testLaplacianCentralityUnweighted) {
     Graph G(6);
 
@@ -2285,6 +2410,31 @@ TEST_F(CentralityGTest, testApproxElectricalCloseness) {
         G.forNodes([&](node u) { EXPECT_NEAR(diag[u], gt[u], eps); });
         EXPECT_EQ(apx.scores().size(), G.numberOfNodes());
     }
+}
+
+TEST_F(CentralityGTest, testApproxElectricalClosenessInvalidParameters) {
+    // epsilon == 0 (or kappa == 1) divides by zero in computeNumberOfUSTs() and an infinite
+    // number of USTs turns run() into an endless loop.
+    Graph G(5);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 4);
+
+    const auto throwsEpsilon = testing::ThrowsMessage<std::invalid_argument>(
+        testing::HasSubstr("epsilon must be positive"));
+    const auto throwsKappa = testing::ThrowsMessage<std::invalid_argument>(
+        testing::HasSubstr("kappa must be in (0, 1)"));
+    EXPECT_THAT([&]() -> void { ApproxElectricalCloseness(G, 0.0); }, throwsEpsilon);
+    EXPECT_THAT([&]() -> void { ApproxElectricalCloseness(G, -0.1); }, throwsEpsilon);
+    EXPECT_THAT([&]() -> void { ApproxElectricalCloseness(G, 0.1, 0.0); }, throwsKappa);
+    EXPECT_THAT([&]() -> void { ApproxElectricalCloseness(G, 0.1, 1.0); }, throwsKappa);
+    EXPECT_THAT([&]() -> void { ApproxElectricalCloseness(G, 0.1, 1.5); }, throwsKappa);
+
+    // a valid configuration must still work
+    ApproxElectricalCloseness apx(G, 0.5, 0.5);
+    apx.run();
+    EXPECT_EQ(apx.getDiagonal().size(), G.numberOfNodes());
 }
 
 TEST_F(CentralityGTest, testGroupClosenessDirected) {
