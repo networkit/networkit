@@ -1153,15 +1153,13 @@ TEST_F(CommunityGTest, testGetImbalance) {
 
 TEST_F(CommunityGTest, testCommunicationGraphWithNoneNodes) {
     Partition zeta(std::vector<index>{0, none, none, 1});
-    // non-contiguous subset ids, communicationGraph compacts them so the result must be the same as
-    // for zeta
+    // non-contiguous subset ids, communicationGraph numbers them in subset order, so the result
+    // must be the same as for zeta
     Partition sparse(std::vector<index>{5, none, none, 9});
-    // separate copy for the weighted call, since communicationGraph compacts sparse in place
-    Partition sparseWeighted(std::vector<index>{5, none, none, 9});
     // correct length, all elements assigned
-    Partition full(std::vector<index>{0, 0, 1, 1});
+    Partition full(std::vector<index>{0, 0, 1, 2});
     // longer than the graph, holey only past the graph, results must be the same as full
-    Partition holeyPastGraph(std::vector<index>{0, 0, 1, 1, none, none, 2});
+    Partition holeyPastGraph(std::vector<index>{0, 0, 1, 2, none, none, 3, 4});
     // empty partition
     Partition emptyPartition(0);
 
@@ -1186,46 +1184,70 @@ TEST_F(CommunityGTest, testCommunicationGraphWithNoneNodes) {
     EXPECT_EQ(cg.numberOfEdges(), 1);
     EXPECT_DOUBLE_EQ(cg.totalEdgeWeight(), 1.0);
 
-    // empty graph and empty partition give an empty communication graph
-    Graph cgEmpty = GraphClusteringTools::communicationGraph(emptyG, emptyPartition);
-    EXPECT_EQ(cgEmpty.numberOfNodes(), 0);
-    EXPECT_EQ(cgEmpty.numberOfEdges(), 0);
-
     Graph cgSparse = GraphClusteringTools::communicationGraph(G, sparse);
     EXPECT_EQ(cgSparse.numberOfNodes(), 2);
     EXPECT_EQ(cgSparse.numberOfEdges(), 1);
     EXPECT_DOUBLE_EQ(cgSparse.totalEdgeWeight(), 1.0);
+
     // must match the result for zeta
     EXPECT_EQ(cgSparse.numberOfNodes(), cg.numberOfNodes());
     EXPECT_EQ(cgSparse.numberOfEdges(), cg.numberOfEdges());
     EXPECT_DOUBLE_EQ(cgSparse.totalEdgeWeight(), cg.totalEdgeWeight());
+    // the input partition is not renumbered
+    EXPECT_EQ(sparse[0], 5);
+    EXPECT_EQ(sparse[3], 9);
 
     // holey only past the graph must give the same edges and weights as full
     Graph cgFull = GraphClusteringTools::communicationGraph(G, full);
     Graph cgHoleyPastGraph = GraphClusteringTools::communicationGraph(G, holeyPastGraph);
+    EXPECT_EQ(cgHoleyPastGraph.numberOfNodes(), cgFull.numberOfNodes());
     EXPECT_EQ(cgHoleyPastGraph.numberOfEdges(), cgFull.numberOfEdges());
     EXPECT_DOUBLE_EQ(cgHoleyPastGraph.totalEdgeWeight(), cgFull.totalEdgeWeight());
+
+    // remove node 2, so subset 1 has no live members anymore and does not result in a node in the
+    // communication graph
+    G.removeNode(2);
+    Graph cgRemoveNode = GraphClusteringTools::communicationGraph(G, full);
+    EXPECT_EQ(cgRemoveNode.numberOfNodes(), cgFull.numberOfNodes() - 1);
+    EXPECT_EQ(cgRemoveNode.numberOfEdges(), cgFull.numberOfEdges() - 2);
+    EXPECT_DOUBLE_EQ(cgRemoveNode.totalEdgeWeight(), cgFull.totalEdgeWeight() - 1 - 1);
+
+    // empty graph and empty partition give an empty communication graph
+    Graph cgEmpty = GraphClusteringTools::communicationGraph(emptyG, emptyPartition);
+    EXPECT_EQ(cgEmpty.numberOfNodes(), 0);
+    EXPECT_EQ(cgEmpty.numberOfEdges(), 0);
 
     // same for weighted
     Graph cgWeighted = GraphClusteringTools::communicationGraph(weighted, zeta);
     EXPECT_EQ(cgWeighted.numberOfNodes(), zeta.numberOfSubsets());
     EXPECT_EQ(cgWeighted.numberOfEdges(), 1);
     EXPECT_DOUBLE_EQ(cgWeighted.totalEdgeWeight(), 2.5);
-    Graph cgEmptyWeighted = GraphClusteringTools::communicationGraph(emptyWeighted, emptyPartition);
-    EXPECT_EQ(cgEmptyWeighted.numberOfNodes(), 0);
-    EXPECT_EQ(cgEmptyWeighted.numberOfEdges(), 0);
-    Graph cgSparseWeighted = GraphClusteringTools::communicationGraph(weighted, sparseWeighted);
+
+    Graph cgSparseWeighted = GraphClusteringTools::communicationGraph(weighted, sparse);
     EXPECT_EQ(cgSparseWeighted.numberOfNodes(), 2);
     EXPECT_EQ(cgSparseWeighted.numberOfEdges(), 1);
     EXPECT_DOUBLE_EQ(cgSparseWeighted.totalEdgeWeight(), 2.5);
     EXPECT_EQ(cgSparseWeighted.numberOfNodes(), cgWeighted.numberOfNodes());
     EXPECT_EQ(cgSparseWeighted.numberOfEdges(), cgWeighted.numberOfEdges());
     EXPECT_DOUBLE_EQ(cgSparseWeighted.totalEdgeWeight(), cgWeighted.totalEdgeWeight());
+
     Graph cgFullWeighted = GraphClusteringTools::communicationGraph(weighted, full);
     Graph cgHoleyPastGraphWeighted =
         GraphClusteringTools::communicationGraph(weighted, holeyPastGraph);
+    EXPECT_EQ(cgHoleyPastGraphWeighted.numberOfNodes(), cgFullWeighted.numberOfNodes());
     EXPECT_EQ(cgHoleyPastGraphWeighted.numberOfEdges(), cgFullWeighted.numberOfEdges());
     EXPECT_DOUBLE_EQ(cgHoleyPastGraphWeighted.totalEdgeWeight(), cgFullWeighted.totalEdgeWeight());
+
+    weighted.removeNode(2);
+    Graph cgRemoveNodeWeighted = GraphClusteringTools::communicationGraph(weighted, full);
+    EXPECT_EQ(cgRemoveNodeWeighted.numberOfNodes(), cgFullWeighted.numberOfNodes() - 1);
+    EXPECT_EQ(cgRemoveNodeWeighted.numberOfEdges(), cgFullWeighted.numberOfEdges() - 2);
+    EXPECT_DOUBLE_EQ(cgRemoveNodeWeighted.totalEdgeWeight(),
+                     cgFullWeighted.totalEdgeWeight() - 3.0 - 1.5);
+
+    Graph cgEmptyWeighted = GraphClusteringTools::communicationGraph(emptyWeighted, emptyPartition);
+    EXPECT_EQ(cgEmptyWeighted.numberOfNodes(), 0);
+    EXPECT_EQ(cgEmptyWeighted.numberOfEdges(), 0);
 }
 
 TEST_F(CommunityGTest, testCommunicationGraphMalformedInput) {
@@ -1263,11 +1285,16 @@ TEST_F(CommunityGTest, testCommunicationGraphMalformedInput) {
     Graph weighted(4, true);
     weighted.addEdge(0, 1, 0.5);
     weighted.addEdge(2, 3, 1.5);
+
     EXPECT_THROW(GraphClusteringTools::communicationGraph(weighted, zeta), std::invalid_argument);
+
     weighted.removeNode(1);
+
     EXPECT_EQ(weighted.numberOfNodes(), eta.numberOfElements());
     EXPECT_THROW(GraphClusteringTools::communicationGraph(weighted, eta), std::invalid_argument);
+
     weighted.removeNode(3);
+
     Graph cgWeighted = GraphClusteringTools::communicationGraph(weighted, eta);
     EXPECT_EQ(cgWeighted.numberOfNodes(), 2);
     EXPECT_EQ(cgWeighted.numberOfEdges(), 0);
@@ -1303,7 +1330,10 @@ TEST_F(CommunityGTest, testWeightedDegreeWithClusterEdgeCases) {
     EXPECT_THROW(GraphClusteringTools::weightedDegreeWithCluster(G, holey, 1, 0),
                  std::invalid_argument);
 
+    // reverse G to original
     G.restoreNode(1);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
 
     // node 42 not in graph
     EXPECT_THROW(GraphClusteringTools::weightedDegreeWithCluster(G, full, 42, 0),
@@ -1325,7 +1355,7 @@ TEST_F(CommunityGTest, testWeightedDegreeWithClusterEdgeCases) {
     G.removeNode(3);
 
     // short partition is now long enough after node 3 has been removed
-    EXPECT_DOUBLE_EQ(GraphClusteringTools::weightedDegreeWithCluster(G, shortPartition, 2, 0), 0.0);
+    EXPECT_DOUBLE_EQ(GraphClusteringTools::weightedDegreeWithCluster(G, shortPartition, 2, 0), 1.0);
 
     // empty graph: node 0 does not exist
     Graph emptyG(0);
@@ -1338,18 +1368,26 @@ TEST_F(CommunityGTest, testWeightedDegreeWithClusterEdgeCases) {
     weighted.addEdge(0, 3, 2.5);
     weighted.addEdge(1, 2, 3.0);
     weighted.addEdge(2, 3, 1.5);
+
     EXPECT_DOUBLE_EQ(GraphClusteringTools::weightedDegreeWithCluster(weighted, holey, 3, 0), 2.5);
     EXPECT_DOUBLE_EQ(GraphClusteringTools::weightedDegreeWithCluster(weighted, holey, 2, 0), 0.0);
     EXPECT_DOUBLE_EQ(GraphClusteringTools::weightedDegreeWithCluster(weighted, holey, 2, none),
                      3.0);
+
     weighted.removeNode(1);
+
     EXPECT_DOUBLE_EQ(GraphClusteringTools::weightedDegreeWithCluster(weighted, holey, 2, none),
                      0.0);
     EXPECT_THROW(GraphClusteringTools::weightedDegreeWithCluster(weighted, holey, 1, 0),
                  std::invalid_argument);
+
     weighted.restoreNode(1);
+    weighted.addEdge(0, 1, 0.5);
+    weighted.addEdge(1, 2, 3.0);
+
     EXPECT_THROW(GraphClusteringTools::weightedDegreeWithCluster(weighted, full, 42, 0),
                  std::invalid_argument);
+
     for (node u = 0; u < 4; ++u) {
         for (index cid : {index(0), index(1), none}) {
             EXPECT_DOUBLE_EQ(
@@ -1357,11 +1395,15 @@ TEST_F(CommunityGTest, testWeightedDegreeWithClusterEdgeCases) {
                 GraphClusteringTools::weightedDegreeWithCluster(weighted, full, u, cid));
         }
     }
+
     EXPECT_THROW(GraphClusteringTools::weightedDegreeWithCluster(weighted, shortPartition, 2, 0),
                  std::invalid_argument);
+
     weighted.removeNode(3);
+
     EXPECT_DOUBLE_EQ(
-        GraphClusteringTools::weightedDegreeWithCluster(weighted, shortPartition, 2, 0), 0.0);
+        GraphClusteringTools::weightedDegreeWithCluster(weighted, shortPartition, 2, 0), 3.0);
+
     Graph emptyWeighted(0, true);
     EXPECT_THROW(GraphClusteringTools::weightedDegreeWithCluster(emptyWeighted, Partition(0), 0, 0),
                  std::invalid_argument);

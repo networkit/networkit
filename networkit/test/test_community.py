@@ -464,17 +464,14 @@ class TestCommunity(unittest.TestCase):
 		# (none-assigned) are skipped, only 0-3 (assigned-assigned) remains
 		zeta = nk.Partition(data=[0, nk.none, nk.none, 1])
 
-		# non-contiguous subset ids: communicationGraph compacts them, so the result must be the same as for zeta
+		# non-contiguous subset ids: communicationGraph numbers them in subset order, so the result must be the same as for zeta
 		sparse = nk.Partition(data=[5, nk.none, nk.none, 9])
 
-		# separate copy for the weighted call, since communicationGraph compacts sparse in place
-		sparseWeighted = nk.Partition(data=[5, nk.none, nk.none, 9])
-
 		# correct length, all elements assigned
-		full = nk.Partition(data=[0, 0, 1, 1])
+		full = nk.Partition(data=[0, 0, 1, 2])
 
 		# longer than the graph, holey only past the graph, results must be the same as full
-		holeyPastGraph = nk.Partition(data=[0, 0, 1, 1, nk.none, nk.none, 2])
+		holeyPastGraph = nk.Partition(data=[0, 0, 1, 2, nk.none, nk.none, 3, 4])
 
 		# unweighted
 		G = nk.Graph(4)
@@ -488,27 +485,39 @@ class TestCommunity(unittest.TestCase):
 		self.assertEqual(cg.numberOfEdges(), 1)
 		self.assertAlmostEqual(cg.totalEdgeWeight(), 1.0)
 
+		cgSparse = GCT.communicationGraph(G, sparse)
+		self.assertEqual(cgSparse.numberOfNodes(), 2)
+		self.assertEqual(cgSparse.numberOfEdges(), 1)
+		self.assertAlmostEqual(cgSparse.totalEdgeWeight(), 1.0)
+
+		# must match the result for zeta
+		self.assertEqual(cgSparse.numberOfNodes(), cg.numberOfNodes())
+		self.assertEqual(cgSparse.numberOfEdges(), cg.numberOfEdges())
+		self.assertAlmostEqual(cgSparse.totalEdgeWeight(), cg.totalEdgeWeight())
+		# the input partition is not renumbered
+		self.assertEqual(sparse[0], 5)
+		self.assertEqual(sparse[3], 9)
+
+		# holey only past the graph must give the same edges and weights as full
+		cgFull = GCT.communicationGraph(G, full)
+		cgHoleyPastGraph = GCT.communicationGraph(G, holeyPastGraph)
+		self.assertEqual(cgHoleyPastGraph.numberOfNodes(), cgFull.numberOfNodes())
+		self.assertEqual(cgHoleyPastGraph.numberOfEdges(), cgFull.numberOfEdges())
+		self.assertAlmostEqual(cgHoleyPastGraph.totalEdgeWeight(), cgFull.totalEdgeWeight())
+
+		# remove node 2, so subset 1 has no live members anymore and does not result in a node in the communication graph
+		G.removeNode(2)
+		cgRemoveNode = GCT.communicationGraph(G, full)
+		self.assertEqual(cgRemoveNode.numberOfNodes(), cgFull.numberOfNodes()-1)
+		self.assertEqual(cgRemoveNode.numberOfEdges(), cgFull.numberOfEdges()-2)
+		self.assertAlmostEqual(cgRemoveNode.totalEdgeWeight(), cgFull.totalEdgeWeight() - 1.0 - 1.0)
+
 		# empty graph and empty partition give an empty communication graph
 		cgEmpty = GCT.communicationGraph(nk.Graph(0), nk.Partition(0))
 		self.assertEqual(cgEmpty.numberOfNodes(), 0)
 		self.assertEqual(cgEmpty.numberOfEdges(), 0)
 
-		cgSparse = GCT.communicationGraph(G, sparse)
-		self.assertEqual(cgSparse.numberOfNodes(), 2)
-		self.assertEqual(cgSparse.numberOfEdges(), 1)
-		self.assertAlmostEqual(cgSparse.totalEdgeWeight(), 1.0)
-		# must match the result for zeta
-		self.assertEqual(cgSparse.numberOfNodes(), cg.numberOfNodes())
-		self.assertEqual(cgSparse.numberOfEdges(), cg.numberOfEdges())
-		self.assertAlmostEqual(cgSparse.totalEdgeWeight(), cg.totalEdgeWeight())
-
-		# holey only past the graph must give the same edges and weights as full
-		cgFull = GCT.communicationGraph(G, full)
-		cgHoleyPastGraph = GCT.communicationGraph(G, holeyPastGraph)
-		self.assertEqual(cgHoleyPastGraph.numberOfEdges(), cgFull.numberOfEdges())
-		self.assertAlmostEqual(cgHoleyPastGraph.totalEdgeWeight(), cgFull.totalEdgeWeight())
-
-		# weighted: same topology, same partition
+		# same for weighted
 		weighted = nk.Graph(4, weighted=True)
 		weighted.addEdge(0, 1, 0.5)
 		weighted.addEdge(0, 3, 2.5)
@@ -520,25 +529,30 @@ class TestCommunity(unittest.TestCase):
 		self.assertEqual(cgWeighted.numberOfEdges(), 1)
 		self.assertAlmostEqual(cgWeighted.totalEdgeWeight(), 2.5)
 
-		# empty weighted graph and empty partition give an empty communication graph
-		cgEmptyWeighted = GCT.communicationGraph(nk.Graph(0, weighted=True), nk.Partition(0))
-		self.assertEqual(cgEmptyWeighted.numberOfNodes(), 0)
-		self.assertEqual(cgEmptyWeighted.numberOfEdges(), 0)
-
-		cgSparseWeighted = GCT.communicationGraph(weighted, sparseWeighted)
+		cgSparseWeighted = GCT.communicationGraph(weighted, sparse)
 		self.assertEqual(cgSparseWeighted.numberOfNodes(), 2)
 		self.assertEqual(cgSparseWeighted.numberOfEdges(), 1)
 		self.assertAlmostEqual(cgSparseWeighted.totalEdgeWeight(), 2.5)
-		# must match the result for zeta
+
 		self.assertEqual(cgSparseWeighted.numberOfNodes(), cgWeighted.numberOfNodes())
 		self.assertEqual(cgSparseWeighted.numberOfEdges(), cgWeighted.numberOfEdges())
 		self.assertAlmostEqual(cgSparseWeighted.totalEdgeWeight(), cgWeighted.totalEdgeWeight())
 
-		# holey only past the graph must give the same edges and weights as full
 		cgFullWeighted = GCT.communicationGraph(weighted, full)
 		cgHoleyPastGraphWeighted = GCT.communicationGraph(weighted, holeyPastGraph)
+		self.assertEqual(cgHoleyPastGraphWeighted.numberOfNodes(), cgFullWeighted.numberOfNodes())
 		self.assertEqual(cgHoleyPastGraphWeighted.numberOfEdges(), cgFullWeighted.numberOfEdges())
 		self.assertAlmostEqual(cgHoleyPastGraphWeighted.totalEdgeWeight(), cgFullWeighted.totalEdgeWeight())
+
+		weighted.removeNode(2)
+		cgRemoveNodeWeighted = GCT.communicationGraph(weighted, full)
+		self.assertEqual(cgRemoveNodeWeighted.numberOfNodes(), cgFullWeighted.numberOfNodes()-1)
+		self.assertEqual(cgRemoveNodeWeighted.numberOfEdges(), cgFullWeighted.numberOfEdges()-2)
+		self.assertAlmostEqual(cgRemoveNodeWeighted.totalEdgeWeight(), cgFullWeighted.totalEdgeWeight() - 3.0 - 1.5)
+
+		cgEmptyWeighted = GCT.communicationGraph(nk.Graph(0, weighted=True), nk.Partition(0))
+		self.assertEqual(cgEmptyWeighted.numberOfNodes(), 0)
+		self.assertEqual(cgEmptyWeighted.numberOfEdges(), 0)
 
 		with self.assertRaises(TypeError):
 			GCT.communicationGraph(None, zeta)
@@ -619,6 +633,8 @@ class TestCommunity(unittest.TestCase):
 			GCT.weightedDegreeWithCluster(G, holey, 1, 0)
 
 		G.restoreNode(1)
+		G.addEdge(0, 1)
+		G.addEdge(1, 2)
 
 		# node 42 not in graph
 		with self.assertRaises(ValueError):
@@ -637,7 +653,7 @@ class TestCommunity(unittest.TestCase):
 		G.removeNode(3)
 
 		# short partition is now long enough after node 3 has been removed
-		self.assertAlmostEqual(GCT.weightedDegreeWithCluster(G, shortPartition, 2, 0), 0.0)
+		self.assertAlmostEqual(GCT.weightedDegreeWithCluster(G, shortPartition, 2, 0), 1.0)
 
 		# empty graph: node 0 does not exist
 		with self.assertRaises(ValueError):
@@ -657,6 +673,8 @@ class TestCommunity(unittest.TestCase):
 		with self.assertRaises(ValueError):
 			GCT.weightedDegreeWithCluster(weighted, holey, 1, 0)
 		weighted.restoreNode(1)
+		weighted.addEdge(0, 1, 0.5)
+		weighted.addEdge(1, 2, 3.0)
 		with self.assertRaises(ValueError):
 			GCT.weightedDegreeWithCluster(weighted, full, 42, 0)
 		for u in weighted.iterNodes():
@@ -666,7 +684,7 @@ class TestCommunity(unittest.TestCase):
 		with self.assertRaises(ValueError):
 			GCT.weightedDegreeWithCluster(weighted, shortPartition, 2, 0)
 		weighted.removeNode(3)
-		self.assertAlmostEqual(GCT.weightedDegreeWithCluster(weighted, shortPartition, 2, 0), 0.0)
+		self.assertAlmostEqual(GCT.weightedDegreeWithCluster(weighted, shortPartition, 2, 0), 3.0)
 		with self.assertRaises(ValueError):
 			GCT.weightedDegreeWithCluster(nk.Graph(0, weighted=True), nk.Partition(0), 0, 0)
 
