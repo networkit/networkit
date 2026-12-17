@@ -9,3 +9,4 @@ networkit_add_test(centrality SpanningEdgeCentralityGTest
 networkit_add_test(centrality TopClosenessGTest
     generators graph io)
 
+networkit_add_test(centrality PageRankGTest)
