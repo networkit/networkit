@@ -1015,8 +1015,6 @@ TYPED_TEST(GraphToolsTypedGTest, testSubgraphAndNeighborsFromNodes) {
 
             for (const bool out : {false, true}) {
                 for (const bool in : {false, true}) {
-                    if (!directed && in)
-                        continue;
                     const auto S = GraphTools::subgraphAndNeighborsFromNodes(G, selected, out, in);
                     static_assert(std::is_same_v<decltype(S), const GraphT>);
                     const bool neighbors = out || in;
@@ -2076,6 +2074,23 @@ TEST_P(GraphToolsGTest, testTranspose) {
     }
 }
 
+TEST_F(GraphToolsGTest, testToUndirectedWithReciprocalEdgesAndSelfLoop) {
+    Graph G(3, true, true);
+    G.addEdge(0, 1, 2.0);
+    G.addEdge(1, 0, 3.0);
+    G.addEdge(2, 1, 4.0);
+    G.addEdge(2, 2, 7.0);
+
+    const auto undirected = GraphTools::toUndirected(G);
+    EXPECT_EQ(undirected.numberOfEdges(), 3u);
+    EXPECT_EQ(undirected.numberOfSelfLoops(), 1u);
+    EXPECT_DOUBLE_EQ(undirected.weight(0, 1), 5.0);
+    EXPECT_DOUBLE_EQ(undirected.weight(1, 0), 5.0);
+    EXPECT_DOUBLE_EQ(undirected.weight(1, 2), 4.0);
+    EXPECT_DOUBLE_EQ(undirected.weight(2, 2), 7.0);
+    EXPECT_TRUE(undirected.checkConsistency());
+}
+
 TEST_P(GraphToolsGTest, testToUndirected) {
     constexpr count n = 200;
     constexpr double p = 0.2;
@@ -2085,11 +2100,12 @@ TEST_P(GraphToolsGTest, testToUndirected) {
         count edgesLost = 0;
         if (G.isDirected())
             edgesLost = G.parallelSumForEdges(
-                [&](node u, node v) { return (u != v && G.hasEdge(v, u)) ? 1 : 0; });
+                [&](node u, node v) -> count { return (u < v && G.hasEdge(v, u)) ? 1 : 0; });
 
         EXPECT_EQ(G.numberOfNodes(), G1.numberOfNodes());
         EXPECT_EQ(G.upperNodeIdBound(), G1.upperNodeIdBound());
         EXPECT_EQ(G.numberOfEdges() - edgesLost, G1.numberOfEdges());
+        EXPECT_TRUE(G1.checkConsistency());
         EXPECT_EQ(G.upperEdgeIdBound(), G1.upperEdgeIdBound());
         EXPECT_EQ(G.isWeighted(), G1.isWeighted());
         EXPECT_NE(G.isDirected(), G1.isDirected());
