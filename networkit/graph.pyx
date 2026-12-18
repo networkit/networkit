@@ -1886,6 +1886,66 @@ cdef class SteinerTree(Algorithm):
 		"""
 		return (<_SteinerTree*>(self._this)).getTotalWeight()
 
+cdef class MinimumCycleBasis(Algorithm):
+	"""
+	MinimumCycleBasis(G)
+
+	Computes a minimum cycle basis of an undirected graph: cycles of minimum total weight such that
+	every cycle of the graph is the symmetric difference of some of them. A graph with n nodes, m
+	edges and c connected components has m - n + c of them.
+
+	The candidates are the cycles of J. D. Horton, "A polynomial-time algorithm to find the shortest
+	cycle basis of a graph" (1987): a shortest-path tree from every node, closed by an edge between
+	two of its branches. They are scanned by increasing weight, and a candidate joins the basis if it
+	is linearly independent of the cycles already in it. This is tested with the witness vectors of
+	J. C. de Pina, "Applications of shortest path methods" (1995), a combination studied by K.
+	Mehlhorn and D. Michail, "Implementing minimum cycle basis algorithms" (2007).
+
+	The trees are computed in parallel, and the result does not depend on the number of threads. All
+	trees are stored, which takes Θ(n²) memory, and the witnesses take N² bits for a basis of N
+	cycles. Each node contributes a candidate for every edge between two branches of its tree, so the
+	algorithm suits sparse graphs.
+
+	Unweighted graphs are treated as having unit weights, so that the basis has the fewest edges.
+	Every self-loop is a cycle of the basis.
+
+	Parameters
+	----------
+	G : networkit.Graph
+		An undirected graph with positive edge weights.
+	"""
+
+	def __cinit__(self, Graph G not None):
+		self._G = G
+		self._this = new _MinimumCycleBasis(G._this)
+
+	def getCycles(self):
+		"""
+		getCycles()
+
+		Returns the cycles of the basis. A cycle is the sequence of its nodes: consecutive nodes are
+		adjacent, and so are the last and the first one.
+
+		Returns
+		-------
+		list(list(int))
+			The cycles of the basis.
+		"""
+		return (<_MinimumCycleBasis*>(self._this)).getCycles()
+
+	def getTotalWeight(self):
+		"""
+		getTotalWeight()
+
+		Returns the total weight of the basis.
+
+		Returns
+		-------
+		float
+			The sum of the weights of the edges of all cycles.
+		"""
+		return (<_MinimumCycleBasis*>(self._this)).getTotalWeight()
+
 cdef class SpanningForest:
 	""" 
 	SpanningForest(G)
