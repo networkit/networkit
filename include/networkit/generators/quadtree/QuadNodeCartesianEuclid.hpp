@@ -240,7 +240,7 @@ public:
          * Need to check whether extremum is between corners.
          */
         double maxDistance = 0;
-        double minDistance = std::numeric_limits<double>::max();
+        double minDistance = std::numeric_limits<double>::infinity();
 
         if (responsible(query))
             minDistance = 0;

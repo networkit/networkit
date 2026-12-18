@@ -385,7 +385,7 @@ template <class Matrix>
 void MultiLevelSetup<Matrix>::coarseningAggregation(Matrix &matrix,
                                                     LevelHierarchy<Matrix> &hierarchy, Vector &tv,
                                                     count numTVVectors) const {
-    Vector B(SETUP_MAX_AGGREGATION_STAGES, std::numeric_limits<double>::max());
+    Vector B(SETUP_MAX_AGGREGATION_STAGES, std::numeric_limits<double>::infinity());
     std::vector<std::vector<index>> S(
         SETUP_MAX_AGGREGATION_STAGES,
         std::vector<index>(matrix.numberOfRows(), std::numeric_limits<index>::max()));
@@ -536,13 +536,13 @@ void MultiLevelSetup<Matrix>::aggregateLooseNodes(const Matrix &strongAdjMatrix,
                                                   std::vector<index> &status, count &nc) const {
     std::vector<index> looseNodes;
     for (index i = 0; i < strongAdjMatrix.numberOfRows(); ++i) {
-        double max = std::numeric_limits<double>::min();
+        double max = 0.0;
         strongAdjMatrix.forNonZeroElementsInRow(i, [&](index /*j*/, double value) {
             if (value > max)
                 max = value;
         });
 
-        if (std::abs(max) < 1e-9 || max == std::numeric_limits<double>::min()) {
+        if (std::abs(max) < 1e-9) {
             looseNodes.push_back(i);
         }
     }
@@ -560,6 +560,7 @@ void MultiLevelSetup<Matrix>::aggregateLooseNodes(const Matrix &strongAdjMatrix,
 template <class Matrix>
 void MultiLevelSetup<Matrix>::computeStrongAdjacencyMatrix(const Matrix &matrix,
                                                            Matrix &strongAdjMatrix) const {
+    // min() is the smallest positive double: it keeps zero entries from counting as strong.
     std::vector<double> maxNeighbor(matrix.numberOfRows(), std::numeric_limits<double>::min());
 #pragma omp parallel for
     for (omp_index i = 0; i < static_cast<omp_index>(matrix.numberOfRows()); ++i) {
@@ -687,10 +688,9 @@ void MultiLevelSetup<Matrix>::computeStrongNeighbors(const Matrix &affinityMatri
                                                      const std::vector<index> &status,
                                                      std::vector<std::vector<index>> &bins) const {
     std::vector<bool> undecided(affinityMatrix.numberOfRows(), false);
-    std::vector<double> maxNeighbor(affinityMatrix.numberOfRows(),
-                                    std::numeric_limits<double>::min());
+    std::vector<double> maxNeighbor(affinityMatrix.numberOfRows(), 0.0);
     double overallMax = 0.0;
-    double overallMin = std::numeric_limits<double>::max();
+    double overallMin = std::numeric_limits<double>::infinity();
 
     affinityMatrix.parallelForNonZeroElementsInRowOrder(
         [&](index i, index j,
@@ -844,6 +844,7 @@ template <>
 inline void
 MultiLevelSetup<CSRMatrix>::computeStrongAdjacencyMatrix(const CSRMatrix &matrix,
                                                          CSRMatrix &strongAdjMatrix) const {
+    // min() is the smallest positive double: it keeps zero entries from counting as strong.
     std::vector<double> maxNeighbor(matrix.numberOfRows(), std::numeric_limits<double>::min());
 #pragma omp parallel for
     for (omp_index i = 0; i < static_cast<omp_index>(matrix.numberOfRows()); ++i) {
@@ -985,7 +986,7 @@ inline void MultiLevelSetup<CSRMatrix>::coarseningAggregation(CSRMatrix &matrix,
                                                               LevelHierarchy<CSRMatrix> &hierarchy,
                                                               Vector &tv,
                                                               count numTVVectors) const {
-    Vector B(SETUP_MAX_AGGREGATION_STAGES, std::numeric_limits<double>::max());
+    Vector B(SETUP_MAX_AGGREGATION_STAGES, std::numeric_limits<double>::infinity());
     std::vector<std::vector<index>> S(
         SETUP_MAX_AGGREGATION_STAGES,
         std::vector<index>(matrix.numberOfRows(), std::numeric_limits<index>::max()));
