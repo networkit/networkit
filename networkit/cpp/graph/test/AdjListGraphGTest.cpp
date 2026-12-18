@@ -74,13 +74,14 @@ TYPED_TEST_P(AdjListGraphGTest, testNodeAndEdgeIterators) {
 
 TYPED_TEST_P(AdjListGraphGTest, testWeightedDegreeSums) {
     using GraphT = AdjListGraph<typename TestFixture::NodeT, typename TestFixture::EdgeWeightT>;
-    for (const bool indexed : {false, true}) {
+    for (bool indexed : {false, true}) {
         GraphT G(5, TypeParam::weighted, TypeParam::directed);
         G.addEdge(0, 1, 7);
         G.addEdge(0, 2, 11);
         G.addEdge(3, 0, 13);
-        if (indexed)
+        if (indexed) {
             G.indexEdges();
+        }
 
         const auto expectedOut =
             TypeParam::weighted ? (TypeParam::directed ? 18 : 31) : (TypeParam::directed ? 2 : 3);
@@ -98,15 +99,16 @@ TYPED_TEST_P(AdjListGraphGTest, testWeightedDegreeSums) {
 
 TYPED_TEST_P(AdjListGraphGTest, testWeightedDegreeSelfLoops) {
     using GraphT = AdjListGraph<typename TestFixture::NodeT, typename TestFixture::EdgeWeightT>;
-    for (const bool indexed : {false, true}) {
+    for (bool indexed : {false, true}) {
         GraphT G(5, TypeParam::weighted, TypeParam::directed);
         G.addEdge(0, 1, 7);
         G.addEdge(0, 2, 11);
         G.addEdge(3, 0, 13);
         G.addEdge(0, 0, 17);
         G.addEdge(4, 4, 19);
-        if (indexed)
+        if (indexed) {
             G.indexEdges();
+        }
 
         const auto expectedOut =
             TypeParam::weighted ? (TypeParam::directed ? 35 : 48) : (TypeParam::directed ? 3 : 4);
