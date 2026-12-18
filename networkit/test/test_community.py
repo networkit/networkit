@@ -4,7 +4,6 @@ from io import StringIO
 import unittest
 import os
 import networkit as nk
-import math
 
 
 class TestCommunity(unittest.TestCase):

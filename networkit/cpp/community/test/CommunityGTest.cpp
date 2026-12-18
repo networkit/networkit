@@ -36,7 +36,6 @@
 #include <networkit/community/ParallelAgglomerativeClusterer.hpp>
 #include <networkit/community/ParallelLeiden.hpp>
 #include <networkit/community/PartitionFragmentation.hpp>
-#include <networkit/community/PartitionHubDominance.hpp>
 #include <networkit/community/PartitionIntersection.hpp>
 #include <networkit/community/SampledGraphStructuralRandMeasure.hpp>
 #include <networkit/community/SampledNodeStructuralRandMeasure.hpp>
