@@ -322,9 +322,9 @@ GraphT subgraphAndNeighborsFromNodes(const GraphT &G,
                 for (const NodeT v : G.neighborRange(u))
                     neighbors.insert(v);
 
-            if (includeInNeighbors)
-                for (const NodeT v : G.inNeighborRange(u))
-                    neighbors.insert(v);
+            if (includeInNeighbors && (G.isDirected() || !includeOutNeighbors)) {
+                G.forInNeighborsOf(u, [&](NodeT v) -> void { neighbors.insert(v); });
+            }
         }
 
         return neighbors;

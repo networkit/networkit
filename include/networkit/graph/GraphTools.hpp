@@ -392,7 +392,7 @@ GraphT subgraphFromNodes(const GraphT &G, const std::unordered_set<typename Grap
  * @param nodes Nodes of the induced subgraph.
  * @param includeOutNeighbors If set to true, all out-neighbors will also be included.
  * @param includeInNeighbors If set to true, all in-neighbors will also be included
- * (relevant only for directed graphs).
+ * (equivalent to including out-neighbors for undirected graphs).
  *
  * @return Induced subgraph.
  */
