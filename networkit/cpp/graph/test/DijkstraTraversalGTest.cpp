@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -17,6 +18,7 @@ namespace NetworKit {
 namespace {
 
 using ::testing::ElementsAre;
+using ::testing::FieldsAre;
 using ::testing::IsEmpty;
 using ::testing::Pair;
 using ::testing::UnorderedElementsAre;
@@ -222,6 +224,99 @@ TYPED_TEST(GenericDijkstraTraversalGTest, testDijkstraFromInvalidSources) {
                      std::runtime_error);
     }
     EXPECT_EQ(calls, 0);
+}
+
+TYPED_TEST(GenericDijkstraTraversalGTest, testDijkstraEdgesFromTypedGraphs) {
+    using NodeT = typename TestFixture::NodeT;
+    using EdgeWeightT = typename TestFixture::EdgeWeightT;
+
+    auto G = this->weightedGraph();
+    G.indexEdges();
+    std::vector<std::tuple<NodeT, NodeT, EdgeWeightT, edgeid>> edgeSequence;
+
+    Traversal::DijkstraEdgesFrom(G, NodeT{0}, [&](NodeT u, NodeT v, EdgeWeightT w, edgeid eid) {
+        edgeSequence.emplace_back(u, v, w, eid);
+    });
+
+    // The edge {2, 3} is on no shortest path from node 0.
+    EXPECT_THAT(
+        edgeSequence,
+        ElementsAre(FieldsAre(NodeT{0}, NodeT{1}, EdgeWeightT{10}, G.edgeId(NodeT{0}, NodeT{1})),
+                    FieldsAre(NodeT{0}, NodeT{2}, EdgeWeightT{20}, G.edgeId(NodeT{0}, NodeT{2})),
+                    FieldsAre(NodeT{1}, NodeT{3}, EdgeWeightT{30}, G.edgeId(NodeT{1}, NodeT{3})),
+                    FieldsAre(NodeT{2}, NodeT{4}, EdgeWeightT{40}, G.edgeId(NodeT{2}, NodeT{4})),
+                    FieldsAre(NodeT{3}, NodeT{5}, EdgeWeightT{50}, G.edgeId(NodeT{3}, NodeT{5})),
+                    FieldsAre(NodeT{4}, NodeT{6}, EdgeWeightT{60}, G.edgeId(NodeT{4}, NodeT{6}))));
+}
+
+TYPED_TEST(GenericDijkstraTraversalGTest, testDijkstraEdgesFromDistanceUpdates) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    using EdgeWeightT = typename TestFixture::EdgeWeightT;
+
+    GraphT G(4, true);
+    G.addEdge(NodeT{0}, NodeT{1}, EdgeWeightT{10});
+    G.addEdge(NodeT{0}, NodeT{2}, EdgeWeightT{1});
+    G.addEdge(NodeT{2}, NodeT{1}, EdgeWeightT{1});
+    G.addEdge(NodeT{1}, NodeT{3}, EdgeWeightT{1});
+    G.addEdge(NodeT{2}, NodeT{3}, EdgeWeightT{20});
+
+    std::vector<std::tuple<NodeT, NodeT, EdgeWeightT>> edgeSequence;
+    Traversal::DijkstraEdgesFrom(G, NodeT{0}, [&](NodeT u, NodeT v, EdgeWeightT w, edgeid) {
+        edgeSequence.emplace_back(u, v, w);
+    });
+
+    // Nodes 1 and 3 are first reached over heavier edges, which must be replaced.
+    EXPECT_THAT(edgeSequence, ElementsAre(FieldsAre(NodeT{0}, NodeT{2}, EdgeWeightT{1}),
+                                          FieldsAre(NodeT{2}, NodeT{1}, EdgeWeightT{1}),
+                                          FieldsAre(NodeT{1}, NodeT{3}, EdgeWeightT{1})));
+}
+
+TEST(DijkstraTraversalGTest, testDijkstraEdgesFromLongPathsDoNotOverflow) {
+    // The path 0-1-2-3 has length 600, which does not fit into the weight type. It must not wrap
+    // around and beat the path 0-4-3 of length 500.
+    AdjListGraph<uint32_t, uint8_t> G(5, true);
+    G.addEdge(0, 1, 200);
+    G.addEdge(1, 2, 200);
+    G.addEdge(2, 3, 200);
+    G.addEdge(0, 4, 250);
+    G.addEdge(4, 3, 250);
+
+    std::vector<std::pair<uint32_t, uint32_t>> edgeSequence;
+    Traversal::DijkstraEdgesFrom(G, uint32_t{0}, [&](uint32_t u, uint32_t v, uint8_t, edgeid) {
+        edgeSequence.emplace_back(u, v);
+    });
+
+    EXPECT_THAT(edgeSequence, ElementsAre(Pair(0, 1), Pair(0, 4), Pair(1, 2), Pair(4, 3)));
+}
+
+TYPED_TEST(GenericDijkstraTraversalGTest, testDijkstraEdgesFromCornerCases) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    using EdgeWeightT = typename TestFixture::EdgeWeightT;
+
+    // A directed graph with a self-loop, an unreachable node and an isolated node.
+    GraphT G(5, true, true);
+    G.addEdge(NodeT{0}, NodeT{0}, EdgeWeightT{10});
+    G.addEdge(NodeT{0}, NodeT{1}, EdgeWeightT{20});
+    G.addEdge(NodeT{0}, NodeT{2}, EdgeWeightT{30});
+    G.addEdge(NodeT{1}, NodeT{2}, EdgeWeightT{40});
+    G.addEdge(NodeT{3}, NodeT{0}, EdgeWeightT{50});
+
+    std::vector<std::tuple<NodeT, NodeT, EdgeWeightT>> edgeSequence;
+    const auto handle = [&](NodeT u, NodeT v, EdgeWeightT w, edgeid) {
+        edgeSequence.emplace_back(u, v, w);
+    };
+    Traversal::DijkstraEdgesFrom(G, NodeT{0}, handle);
+    EXPECT_THAT(edgeSequence, ElementsAre(FieldsAre(NodeT{0}, NodeT{1}, EdgeWeightT{20}),
+                                          FieldsAre(NodeT{0}, NodeT{2}, EdgeWeightT{30})));
+
+    edgeSequence.clear();
+    Traversal::DijkstraEdgesFrom(G, NodeT{4}, handle);
+    EXPECT_THAT(edgeSequence, IsEmpty());
+
+    EXPECT_THROW(Traversal::DijkstraEdgesFrom(G, static_cast<NodeT>(G.upperNodeIdBound()), handle),
+                 std::runtime_error);
 }
 
 } // namespace

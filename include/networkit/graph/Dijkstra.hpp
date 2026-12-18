@@ -4,8 +4,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <limits>
 #include <stdexcept>
+#include <type_traits>
 #include <vector>
 
 #include <networkit/Globals.hpp>
@@ -95,6 +97,65 @@ template <typename Lambda, class GraphT>
 void DijkstraFrom(const GraphT &G, typename GraphT::NodeT u, Lambda lambda) {
     const auto sources = std::to_array({u});
     DijkstraFrom(G, sources.begin(), sources.end(), lambda);
+}
+
+/**
+ * Iterate over the edges of a shortest-path tree with Dijkstra starting from the given source
+ * node. An edge is passed when its target node is settled, so the targets come in order of
+ * non-decreasing distance from the source. Distances are computed in a 64-bit integer type, or in
+ * double for floating-point weights, so that they do not overflow narrow edge weight types.
+ *
+ * @param G The input graph.
+ * @param source The source node.
+ * @param handle Takes an edge as (u, v, weight, edge id), where u precedes v on a shortest path
+ * from the source.
+ * @throws std::runtime_error If the source node is not in the graph.
+ */
+template <typename L, class GraphT>
+void DijkstraEdgesFrom(const GraphT &G, typename GraphT::NodeT source, L handle) {
+    using NodeT = typename GraphT::NodeT;
+    using EdgeWeightT = typename GraphT::EdgeWeightT;
+
+    if (!Impl::isValidNode(G, source))
+        throw std::runtime_error("Error: source node not in the graph.");
+
+    using DistanceT =
+        std::conditional_t<std::is_floating_point_v<EdgeWeightT>,
+                           std::common_type_t<EdgeWeightT, double>,
+                           std::conditional_t<std::is_signed_v<EdgeWeightT>, int64_t, uint64_t>>;
+    // The edge over which a node currently has its shortest distance.
+    struct TreeEdge {
+        NodeT parent;
+        EdgeWeightT weight;
+        edgeid id;
+    };
+    std::vector<DistanceT> distance(G.upperNodeIdBound(), std::numeric_limits<DistanceT>::max());
+    std::vector<TreeEdge> treeEdge(G.upperNodeIdBound());
+    const auto compareDistance = [&distance](std::size_t u, std::size_t v) noexcept -> bool {
+        return distance[u] < distance[v];
+    };
+
+    tlx::d_ary_addressable_int_heap<std::size_t, 2, decltype(compareDistance)> heap{
+        compareDistance};
+
+    distance[source] = 0;
+    heap.push(Impl::nodeIndex(source));
+
+    while (!heap.empty()) {
+        const auto u = static_cast<NodeT>(heap.extract_top());
+        if (u != source) {
+            const TreeEdge &edge = treeEdge[u];
+            handle(edge.parent, u, edge.weight, edge.id);
+        }
+        G.forNeighborsOf(u, [&](NodeT /* source */, const NodeT v, const EdgeWeightT w, edgeid id) {
+            const DistanceT newDistance = distance[u] + static_cast<DistanceT>(w);
+            if (distance[v] > newDistance) {
+                distance[v] = newDistance;
+                treeEdge[v] = {u, w, id};
+                heap.update(Impl::nodeIndex(v));
+            }
+        });
+    }
 }
 
 } // namespace Traversal
