@@ -96,8 +96,8 @@ Graph communicationGraph(const Graph &graph, const Partition &zeta) {
 // Current behaviour:
 // - Neighbour v with zeta[v] == none is never counted for a real cid, so edges to unassigned
 //   nodes are silently ignored.
-// - If cid == none, the function sums the edges from u to unassigned nodes. That is a count of
-//   unassigned neighbours, not the degree of a cluster.
+// - If cid == none, the function sums the weights of the edges from u to unassigned nodes. That is
+//   not the degree of a cluster.
 // - u's own assignment is never read.
 edgeweight weightedDegreeWithCluster(const Graph &graph, const Partition &zeta, node u, index cid) {
     if (!graph.hasNode(u)) {

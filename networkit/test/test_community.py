@@ -628,6 +628,10 @@ class TestCommunity(unittest.TestCase):
 		G.removeNode(1)
 		self.assertAlmostEqual(GCT.weightedDegreeWithCluster(G, holey, 2, nk.none), 0.0)
 
+		# shortPartition has as many entries as G has live nodes, but node 3 is past its end
+		with self.assertRaises(ValueError):
+			GCT.weightedDegreeWithCluster(G, shortPartition, 2, 0)
+
 		# node 1 no longer in graph
 		with self.assertRaises(ValueError):
 			GCT.weightedDegreeWithCluster(G, holey, 1, 0)
@@ -672,6 +676,8 @@ class TestCommunity(unittest.TestCase):
 		self.assertAlmostEqual(GCT.weightedDegreeWithCluster(weighted, holey, 2, nk.none), 0.0)
 		with self.assertRaises(ValueError):
 			GCT.weightedDegreeWithCluster(weighted, holey, 1, 0)
+		with self.assertRaises(ValueError):
+			GCT.weightedDegreeWithCluster(weighted, shortPartition, 2, 0)
 		weighted.restoreNode(1)
 		weighted.addEdge(0, 1, 0.5)
 		weighted.addEdge(1, 2, 3.0)
@@ -819,6 +825,11 @@ class TestCommunity(unittest.TestCase):
 
 		# none on isolated nodes is ignored as well
 		self.assertTrue(GCT.equalClustering(nk.Partition(data=[nk.none, 0, 0, nk.none]), nk.Partition(data=[0, 0, 0, 0]), G))
+
+		# node 0 removed: zeta has as many entries as G has live nodes, but node 3 is past its end
+		G.removeNode(0)
+		with self.assertRaises(ValueError):
+			GCT.equalClustering(nk.Partition(data=[0, 0, 0]), nk.Partition(data=[0, 0, 0, 0]), G)
 
 		with self.assertRaises(TypeError):
 			GCT.equalClustering(None, nk.Partition(0), G)

@@ -252,7 +252,7 @@ cdef class GraphClusteringTools:
 
 		Returns
 		-------
-		int
+		float
 			Imbalance of the partition.
 		"""
 		if G is not None:
@@ -353,7 +353,7 @@ cdef class GraphClusteringTools:
 	@staticmethod
 	def isOneClustering(Graph G not None, Partition zeta not None):
 		"""  
-		isOneClusteringClustering(G, zeta)
+		isOneClustering(G, zeta)
 
 		Check whether a partition is a one clustering for a given graph.
 
@@ -373,9 +373,9 @@ cdef class GraphClusteringTools:
 	@staticmethod
 	def equalClustering(Partition zeta not None, Partition eta not None, Graph G not None):
 		"""  
-		equalClusteringClustering(zeta, eta, G)
+		equalClustering(zeta, eta, G)
 
-		Check whether two paritions are equal for a given graph.
+		Check whether two partitions are equal for a given graph.
 
 		Parameters
 		----------

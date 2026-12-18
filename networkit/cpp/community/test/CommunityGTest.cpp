@@ -1326,6 +1326,10 @@ TEST_F(CommunityGTest, testWeightedDegreeWithClusterEdgeCases) {
     G.removeNode(1);
     EXPECT_DOUBLE_EQ(GraphClusteringTools::weightedDegreeWithCluster(G, holey, 2, none), 0.0);
 
+    // shortPartition has as many entries as G has live nodes, but node 3 is past its end
+    EXPECT_THROW(GraphClusteringTools::weightedDegreeWithCluster(G, shortPartition, 2, 0),
+                 std::invalid_argument);
+
     // node 1 no longer in graph
     EXPECT_THROW(GraphClusteringTools::weightedDegreeWithCluster(G, holey, 1, 0),
                  std::invalid_argument);
@@ -1378,6 +1382,8 @@ TEST_F(CommunityGTest, testWeightedDegreeWithClusterEdgeCases) {
 
     EXPECT_DOUBLE_EQ(GraphClusteringTools::weightedDegreeWithCluster(weighted, holey, 2, none),
                      0.0);
+    EXPECT_THROW(GraphClusteringTools::weightedDegreeWithCluster(weighted, shortPartition, 2, 0),
+                 std::invalid_argument);
     EXPECT_THROW(GraphClusteringTools::weightedDegreeWithCluster(weighted, holey, 1, 0),
                  std::invalid_argument);
 
@@ -1551,6 +1557,13 @@ TEST_F(CommunityGTest, testEqualClusterings) {
     EXPECT_TRUE(
         GraphClusteringTools::equalClusterings(Partition(std::vector<index>{none, 0, 0, none}),
                                                Partition(std::vector<index>{0, 0, 0, 0}), G));
+
+    // node 0 removed: zeta has as many entries as G has live nodes, but node 3 is past its end
+    G.removeNode(0);
+    EXPECT_THROW(GraphClusteringTools::equalClusterings(Partition(std::vector<index>{0, 0, 0}),
+                                                        Partition(std::vector<index>{0, 0, 0, 0}),
+                                                        G),
+                 std::invalid_argument);
 
     // empty graph and empty partitions: nothing to compare, so they are equal
     Graph emptyG(0);

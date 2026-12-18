@@ -86,7 +86,7 @@ bool isSingletonClustering(const Graph &G, const Partition &zeta);
 bool isOneClustering(const Graph &G, const Partition &zeta);
 
 /**
- * Check whether two paritions are equal for a given graph
+ * Check whether two partitions are equal for a given graph
  *
  * @param graph The input graph
  * @param zeta Partition, which contains information about clusters in the graph
