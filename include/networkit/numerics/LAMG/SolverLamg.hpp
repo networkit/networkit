@@ -142,10 +142,12 @@ void SolverLamg<Matrix>::solve(Vector &x, const Vector &b, LAMGSolverStatus &sta
 
     double residual = (b - hierarchy.at(0).getLaplacian() * x).length();
     status.residual = residual;
-    if (reducedToOneNode)
+    if (reducedToOneNode) {
         status.numIters = 0;
-    if (fineTarget)
+    }
+    if (fineTarget) {
         status.converged = residual <= *fineTarget;
+    }
 }
 
 template <class Matrix>
