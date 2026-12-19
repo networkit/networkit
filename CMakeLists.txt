@@ -485,6 +485,10 @@ if (NETWORKIT_BUILD_TESTS)
 	if (NETWORKIT_MONOLITH)
 		add_executable(networkit_tests networkit/cpp/Unittests-X.cpp)
 
+		if (MSVC)
+			target_compile_options(networkit_tests PRIVATE /bigobj)
+		endif()
+
 		target_link_libraries(networkit_tests
 			PRIVATE
 				gmock

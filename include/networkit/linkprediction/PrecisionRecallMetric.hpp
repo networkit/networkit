@@ -24,8 +24,7 @@ class PrecisionRecallMetric final : public EvaluationMetric {
     /**
      * Generates the points for the Precision-Recall curve with respect to the given predictions.
      * The curve assigns every recall-value a corresponding precision as the y-value.
-     * In case of a tie regarding multiple y-values for a x-value the smallest (= latest) y-value
-     * will be used.
+     * All points are kept, so several points can share a recall value.
      * @return a pair of vectors where the first vector contains all recall-values and the second
      * vector the corresponding precision-values
      */

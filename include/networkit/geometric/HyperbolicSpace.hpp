@@ -11,6 +11,8 @@
 #include <cmath>
 #include <map>
 #include <numbers>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 #include <networkit/auxiliary/Random.hpp>
@@ -190,18 +192,27 @@ public:
         double currentR = 2 * std::log(n / v);
         double lowerBound = currentR / 2;
         double upperBound = currentR * 2;
-        assert(getExpectedDegree(n, alpha, lowerBound) > k);
-        assert(getExpectedDegree(n, alpha, upperBound) < k);
-        do {
+        while (true) {
             currentR = (lowerBound + upperBound) / 2;
             double currentK = getExpectedDegree(n, alpha, currentR);
+            if (abs(currentK - k) <= epsilon) {
+                return currentR;
+            }
+            // Stop if the interval cannot shrink. The ordered comparisons also reject NaN and
+            // infinite radii, while a NaN degree cannot satisfy the return condition above.
+            if (!(lowerBound < currentR && currentR < upperBound)) {
+                break;
+            }
             if (currentK < k) {
                 upperBound = currentR;
             } else {
                 lowerBound = currentR;
             }
-        } while (abs(getExpectedDegree(n, alpha, currentR) - k) > epsilon);
-        return currentR;
+        }
+        throw std::runtime_error(
+            "HyperbolicSpace: the radius search did not reach the target average degree "
+            + std::to_string(k) + " for n = " + std::to_string(n)
+            + " and alpha = " + std::to_string(alpha) + ".");
     }
 
     static double getTargetRadius(double n, double m, double alpha = 1, double T = 0,

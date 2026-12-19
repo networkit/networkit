@@ -711,7 +711,7 @@ cdef extern from "<networkit/community/ParallelLeiden.hpp>":
 
 cdef class ParallelLeiden(CommunityDetector):
 	""" 
-	ParallelLeiden(G, randomize=True, iterations=3, gamma=1)
+	ParallelLeiden(G, iterations=3, randomize=True, gamma=1)
 
 	Parallel Leiden Algorithm.
 
@@ -722,7 +722,10 @@ cdef class ParallelLeiden(CommunityDetector):
 	randomize : bool, optional
 		Whether to randomize the node order or not. Default: True
 	iterations : int, optional
-		Maximum count of Leiden runs. Default: 3
+		Maximum number of Leiden iterations. The algorithm stops early if an iteration does not
+		improve modularity (computed with resolution ``gamma``). If negative, there is no upper
+		limit and it iterates until modularity stops improving, similar to ``n_iterations=-1`` in
+		leidenalg. Unlike igraph and leidenalg, a positive value is only an upper bound. Default: 3
 	gamma : float, optional
 		Multi-resolution modularity parameter: 1.0 (standard modularity), 0.0 (one community), 2m (singleton communities). Default: 1.0
 	"""
@@ -1688,17 +1691,18 @@ def inspectCommunities(zeta, G):
 	if not have_tabulate:
 		raise MissingDependencyError("tabulate")
 	communitySizes = zeta.subsetSizes()
-	mod = Modularity().getQuality(zeta, G)
+	nEdges = G.numberOfEdges()
+	mod = Modularity().getQuality(zeta, G) if nEdges else "n/a"
 	eCut = EdgeCut().getQuality(zeta, G)
-	imbalance = GraphClusteringTools.getImbalance(zeta, G)
+	imbalance = GraphClusteringTools.getImbalance(zeta, G) if communitySizes else "n/a"
 	commProps = [
 		["# communities", zeta.numberOfSubsets()],
-		["min community size", min(communitySizes)],
-		["max community size", max(communitySizes)],
-		["avg. community size", sum(communitySizes) / len(communitySizes)],
+		["min community size", min(communitySizes) if communitySizes else 0],
+		["max community size", max(communitySizes) if communitySizes else 0],
+		["avg. community size", sum(communitySizes) / len(communitySizes) if communitySizes else 0],
 		["imbalance", imbalance],
 		["edge cut", eCut],
-		["edge cut (portion)", eCut / G.numberOfEdges() ],
+		["edge cut (portion)", eCut / nEdges if nEdges else "n/a"],
 		["modularity", mod],
 	]
 	print(tabulate.tabulate(commProps))

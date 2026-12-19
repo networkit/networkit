@@ -558,7 +558,7 @@ node GroupHarmonicClosenessImpl<WeightType>::findTopHarmonicCloseness() {
 template <class WeightType>
 node GroupHarmonicClosenessImpl<WeightType>::findNodeWithHighestMargGain() {
     node bestNode = none;
-    double bestScore = -std::numeric_limits<double>::max();
+    double bestScore = -std::numeric_limits<double>::infinity();
     if (!G->isDirected())
         G->forNodes([&](node u) {
             if (distFromGroup[u] > 0)
