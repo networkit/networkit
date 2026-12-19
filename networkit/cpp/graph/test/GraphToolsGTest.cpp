@@ -742,6 +742,120 @@ TYPED_TEST(GraphToolsTypedGTest, testBipartiteGraphs) {
     EXPECT_FALSE(GraphTools::isBipartite(G));
 }
 
+TYPED_TEST(GraphToolsTypedGTest, testGreedyEdgeColoringRejectsInvalidGraphs) {
+    using GraphT = typename TestFixture::GraphT;
+    GraphT directed(2, false, true);
+    directed.addEdge(0, 1);
+    directed.indexEdges();
+    EXPECT_THROW(GraphTools::greedyEdgeColoring(directed), std::runtime_error);
+
+    GraphT selfLoop(2);
+    selfLoop.addEdge(0, 0);
+    selfLoop.indexEdges();
+    EXPECT_THROW(GraphTools::greedyEdgeColoring(selfLoop), std::runtime_error);
+
+    GraphT unindexed(2);
+    unindexed.addEdge(0, 1);
+    EXPECT_THROW(GraphTools::greedyEdgeColoring(unindexed), std::runtime_error);
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testGreedyEdgeColoringEmptyGraphs) {
+    using GraphT = typename TestFixture::GraphT;
+    for (const count n : {0, 5}) {
+        GraphT G(n);
+        G.indexEdges();
+        EXPECT_TRUE(GraphTools::greedyEdgeColoring(G).empty());
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testGreedyEdgeColoringReusesColorsAcrossComponents) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+
+    for (const bool weighted : {false, true}) {
+        GraphT G(6, weighted);
+        for (const NodeT offset : {NodeT{0}, NodeT{3}}) {
+            G.addEdge(offset, offset + 1);
+            G.addEdge(offset + 1, offset + 2);
+            G.addEdge(offset + 2, offset);
+        }
+        G.indexEdges();
+
+        const auto colors = GraphTools::greedyEdgeColoring(G);
+        ASSERT_EQ(colors.size(), G.upperEdgeIdBound());
+        for (const NodeT offset : {NodeT{0}, NodeT{3}}) {
+            const std::vector<index> componentColors{colors[G.edgeId(offset, offset + 1)],
+                                                     colors[G.edgeId(offset + 1, offset + 2)],
+                                                     colors[G.edgeId(offset + 2, offset)]};
+            EXPECT_THAT(componentColors, testing::UnorderedElementsAre(0, 1, 2));
+        }
+    }
+}
+
+TYPED_TEST(GraphToolsTypedGTest, testGreedyEdgeColoring) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    using EdgeWeightT = typename TestFixture::EdgeWeightT;
+
+    auto checkColoring = [](const GraphT &G) {
+        const auto colors = GraphTools::greedyEdgeColoring(G);
+        ASSERT_EQ(colors.size(), G.upperEdgeIdBound());
+        std::vector<bool> liveEdges(colors.size(), false);
+        G.forEdges([&](NodeT, NodeT, EdgeWeightT, edgeid eid) {
+            liveEdges[eid] = true;
+            EXPECT_NE(colors[eid], none);
+            EXPECT_LT(colors[eid], 2 * GraphTools::maxDegree(G) - 1);
+        });
+        G.forNodes([&](NodeT u) {
+            std::unordered_set<index> incidentColors;
+            G.forEdgesOf(u, [&](NodeT, NodeT, EdgeWeightT, edgeid eid) {
+                EXPECT_TRUE(incidentColors.insert(colors[eid]).second);
+            });
+        });
+        for (edgeid eid = 0; eid < colors.size(); ++eid) {
+            if (!liveEdges[eid]) {
+                EXPECT_EQ(colors[eid], none);
+            }
+        }
+        EXPECT_EQ(colors, GraphTools::greedyEdgeColoring(G));
+    };
+
+    for (const bool weighted : {false, true}) {
+        // A clique has more edges than nodes; node 6 remains isolated.
+        GraphT G(7, weighted);
+        for (NodeT u = 0; u < 6; ++u) {
+            for (NodeT v = u + 1; v < 6; ++v)
+                G.addEdge(u, v, EdgeWeightT{2});
+        }
+        G.indexEdges();
+        checkColoring(G);
+        // Preserve holes in both the node and edge ID spaces.
+        G.removeEdge(0, 1);
+        G.removeNode(2);
+        checkColoring(G);
+
+        GraphT star(6, weighted);
+        for (NodeT v = 1; v < 6; ++v)
+            star.addEdge(0, v, EdgeWeightT{3});
+        star.indexEdges();
+        checkColoring(star);
+        const auto colors = GraphTools::greedyEdgeColoring(star);
+        EXPECT_THAT(colors, testing::UnorderedElementsAre(0, 1, 2, 3, 4));
+
+        GraphT matching(6, weighted);
+        matching.addEdge(0, 1);
+        matching.addEdge(2, 3);
+        matching.indexEdges();
+        checkColoring(matching);
+        EXPECT_THAT(GraphTools::greedyEdgeColoring(matching), testing::Each(0));
+        matching.removeEdge(0, 1);
+        matching.removeEdge(2, 3);
+        const auto matchingColors = GraphTools::greedyEdgeColoring(matching);
+        ASSERT_EQ(matchingColors.size(), matching.upperEdgeIdBound());
+        EXPECT_THAT(matchingColors, testing::Each(none));
+    }
+}
+
 TYPED_TEST(GraphToolsTypedGTest, testSizeOfEmptyGraphs) {
     using GraphT = typename TestFixture::GraphT;
     static_assert(std::is_same_v<decltype(GraphTools::size(std::declval<const GraphT &>())),
