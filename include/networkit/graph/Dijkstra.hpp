@@ -4,13 +4,12 @@
 
 #include <algorithm>
 #include <array>
-#include <cstdint>
 #include <limits>
 #include <stdexcept>
-#include <type_traits>
 #include <vector>
 
 #include <networkit/Globals.hpp>
+#include <networkit/graph/GraphConcepts.hpp>
 #include <networkit/graph/TraversalImpl.hpp>
 
 #include <tlx/container/d_ary_addressable_int_heap.hpp>
@@ -119,10 +118,7 @@ void DijkstraEdgesFrom(const GraphT &G, typename GraphT::NodeT source, L handle)
     if (!Impl::isValidNode(G, source))
         throw std::runtime_error("Error: source node not in the graph.");
 
-    using DistanceT =
-        std::conditional_t<std::is_floating_point_v<EdgeWeightT>,
-                           std::common_type_t<EdgeWeightT, double>,
-                           std::conditional_t<std::is_signed_v<EdgeWeightT>, int64_t, uint64_t>>;
+    using DistanceT = WeightSumT<EdgeWeightT>;
     // The edge over which a node currently has its shortest distance.
     struct TreeEdge {
         NodeT parent;
