@@ -22,10 +22,10 @@ PageRank::PageRank(const Graph &G, double damp, double tol, bool normalized,
       distributeSinks(distributeSinks) {
     // Without a teleport term the power iteration oscillates on periodic
     // graphs, so it never meets the stopping criterion and runs forever
-    if (damp >= 1.0) {
-        throw std::invalid_argument("The damping factor must be smaller than 1");
+    if (!(damp >= 0.0 && damp < 1.0)) {
+        throw std::invalid_argument("The damping factor must be in [0, 1)");
     }
-    if (tol <= 0.0) {
+    if (!(tol > 0.0)) {
         throw std::invalid_argument("The tolerance must be positive");
     }
 }
