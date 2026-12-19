@@ -238,7 +238,7 @@ cdef class Traversal:
 		Parameters
 		----------
 		graph : networkit.Graph
-			The input graph.
+			The input graph. Its edge weights must not be negative.
 		start : int
 			The node from where Dijkstra will start.
 		callback : function
@@ -267,7 +267,7 @@ cdef class Traversal:
 		Parameters
 		----------
 		graph : networkit.Graph
-			The input graph.
+			The input graph. Its edge weights must not be negative.
 		start : int
 			The root of the tree.
 		callback : function

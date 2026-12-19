@@ -14,6 +14,8 @@ namespace {
 
 using ::testing::ElementsAre;
 using ::testing::FieldsAre;
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 template <class TestT>
 using GenericShortestPathTreeTraversalGTest = GenericTraversalGTest<TestT>;
@@ -58,9 +60,12 @@ TYPED_TEST(GenericShortestPathTreeTraversalGTest, testShortestPathTreeFromInvali
 
     const auto handle = [](NodeT, NodeT, EdgeWeightT, edgeid) {};
     for (const auto &G : {this->weightedGraph(), this->unweightedGraph()}) {
-        EXPECT_THROW(
-            Traversal::ShortestPathTreeFrom(G, static_cast<NodeT>(G.upperNodeIdBound()), handle),
-            std::runtime_error);
+        EXPECT_THAT(
+            [&]() -> void {
+                Traversal::ShortestPathTreeFrom(G, static_cast<NodeT>(G.upperNodeIdBound()),
+                                                handle);
+            },
+            ThrowsMessage<std::runtime_error>(HasSubstr("source node not in the graph")));
     }
 }
 

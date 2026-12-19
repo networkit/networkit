@@ -19,8 +19,10 @@ namespace {
 
 using ::testing::ElementsAre;
 using ::testing::FieldsAre;
+using ::testing::HasSubstr;
 using ::testing::IsEmpty;
 using ::testing::Pair;
+using ::testing::ThrowsMessage;
 using ::testing::UnorderedElementsAre;
 
 template <class TestT>
@@ -272,6 +274,31 @@ TYPED_TEST(GenericDijkstraTraversalGTest, testDijkstraEdgesFromDistanceUpdates) 
                                           FieldsAre(NodeT{1}, NodeT{3}, EdgeWeightT{1})));
 }
 
+TYPED_TEST(GenericDijkstraTraversalGTest, testDijkstraEdgesFromRemovedNode) {
+    using NodeT = typename TestFixture::NodeT;
+    using EdgeWeightT = typename TestFixture::EdgeWeightT;
+
+    // Without node 1, node 3 is reached over the edge {2, 3}.
+    auto G = this->weightedGraph();
+    G.removeNode(NodeT{1});
+
+    std::vector<std::tuple<NodeT, NodeT, EdgeWeightT>> edgeSequence;
+    const auto handle = [&](NodeT u, NodeT v, EdgeWeightT w, edgeid) {
+        edgeSequence.emplace_back(u, v, w);
+    };
+    Traversal::DijkstraEdgesFrom(G, NodeT{0}, handle);
+    EXPECT_THAT(edgeSequence, ElementsAre(FieldsAre(NodeT{0}, NodeT{2}, EdgeWeightT{20}),
+                                          FieldsAre(NodeT{2}, NodeT{4}, EdgeWeightT{40}),
+                                          FieldsAre(NodeT{2}, NodeT{3}, EdgeWeightT{70}),
+                                          FieldsAre(NodeT{4}, NodeT{6}, EdgeWeightT{60}),
+                                          FieldsAre(NodeT{3}, NodeT{5}, EdgeWeightT{50})));
+
+    edgeSequence.clear();
+    EXPECT_THAT([&]() -> void { Traversal::DijkstraEdgesFrom(G, NodeT{1}, handle); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("source node not in the graph")));
+    EXPECT_THAT(edgeSequence, IsEmpty());
+}
+
 TEST(DijkstraTraversalGTest, testDijkstraEdgesFromLongPathsDoNotOverflow) {
     // The path 0-1-2-3 has length 600, which does not fit into the weight type. It must not wrap
     // around and beat the path 0-4-3 of length 500.
@@ -315,8 +342,11 @@ TYPED_TEST(GenericDijkstraTraversalGTest, testDijkstraEdgesFromCornerCases) {
     Traversal::DijkstraEdgesFrom(G, NodeT{4}, handle);
     EXPECT_THAT(edgeSequence, IsEmpty());
 
-    EXPECT_THROW(Traversal::DijkstraEdgesFrom(G, static_cast<NodeT>(G.upperNodeIdBound()), handle),
-                 std::runtime_error);
+    EXPECT_THAT(
+        [&]() -> void {
+            Traversal::DijkstraEdgesFrom(G, static_cast<NodeT>(G.upperNodeIdBound()), handle);
+        },
+        ThrowsMessage<std::runtime_error>(HasSubstr("source node not in the graph")));
 }
 
 } // namespace

@@ -164,5 +164,13 @@ class TestTraversal(unittest.TestCase):
 				G, 0, lambda u, v, w, eid: result.append((u, v)))
 			self.assertListEqual(result, expected)
 
+	def testShortestPathTreeInvalidSource(self):
+		for weighted in [True, False]:
+			G = nk.Graph(2, weighted=weighted)
+			G.addEdge(0, 1)
+			for traversal in [nk.graph.Traversal.DijkstraEdgesFrom, nk.graph.Traversal.ShortestPathTreeFrom]:
+				with self.assertRaisesRegex(RuntimeError, "source node not in the graph"):
+					traversal(G, 2, lambda u, v, w, eid: None)
+
 if __name__ == "__main__":
 	unittest.main()

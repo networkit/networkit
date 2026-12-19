@@ -105,7 +105,7 @@ void DijkstraFrom(const GraphT &G, typename GraphT::NodeT u, Lambda lambda) {
  * non-decreasing distance from the source. Distances are computed in a 64-bit integer type, or in
  * double for floating-point weights, so that they do not overflow narrow edge weight types.
  *
- * @param G The input graph.
+ * @param G The input graph. Its edge weights must not be negative.
  * @param source The source node.
  * @param handle Takes an edge as (u, v, weight, edge id), where u precedes v on a shortest path
  * from the source.
