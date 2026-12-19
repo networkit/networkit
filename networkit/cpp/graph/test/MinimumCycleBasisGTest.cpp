@@ -1,7 +1,9 @@
 #include <algorithm>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <stdexcept>
+#include <string>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -18,6 +20,16 @@
 namespace NetworKit {
 
 namespace {
+
+using ::testing::AnyOf;
+using ::testing::Each;
+using ::testing::ElementsAre;
+using ::testing::Ge;
+using ::testing::HasSubstr;
+using ::testing::IsEmpty;
+using ::testing::SizeIs;
+using ::testing::ThrowsMessage;
+using ::testing::UnorderedElementsAre;
 
 template <class NodeT_, class EdgeWeightT_>
 struct MinimumCycleBasisConfig {
@@ -92,13 +104,13 @@ public:
             }
         });
         const auto &cycles = algo.getCycles();
-        EXPECT_EQ(cycles.size(), G.numberOfEdges() + numberOfComponents - G.numberOfNodes());
+        EXPECT_THAT(cycles, SizeIs(G.numberOfEdges() + numberOfComponents - G.numberOfNodes()));
 
         std::vector<uint64_t> independent;
         WeightSumT totalWeight = 0;
         for (const std::vector<NodeT> &cycle : cycles) {
             // Two nodes would walk the same edge forth and back.
-            ASSERT_TRUE(cycle.size() == 1 || cycle.size() >= 3);
+            ASSERT_THAT(cycle, SizeIs(AnyOf(1, Ge(3))));
             std::vector<NodeT> sorted = cycle;
             std::ranges::sort(sorted);
             EXPECT_EQ(std::ranges::adjacent_find(sorted), sorted.end()) << "repeated node";
@@ -114,6 +126,12 @@ public:
             EXPECT_TRUE(addIfIndependent(independent, edges));
         }
         EXPECT_EQ(algo.getTotalWeight(), totalWeight);
+    }
+
+    // Expects that the constructor rejects the graph with a message that contains the given one.
+    static void expectRejected(const GraphT &G, const std::string &message) {
+        EXPECT_THAT([&]() -> void { BasisT algo(G); },
+                    ThrowsMessage<std::runtime_error>(HasSubstr(message)));
     }
 
     static GraphT grid(NodeT rows, NodeT columns) {
@@ -143,13 +161,13 @@ TYPED_TEST_P(MinimumCycleBasisGTest, testForestHasNoCycles) {
     typename TestFixture::BasisT algo(G);
     algo.run();
 
-    EXPECT_THAT(algo.getCycles(), testing::IsEmpty());
+    EXPECT_THAT(algo.getCycles(), IsEmpty());
     EXPECT_EQ(algo.getTotalWeight(), typename TestFixture::WeightSumT{0});
 
     typename TestFixture::GraphT empty(0);
     typename TestFixture::BasisT algoEmpty(empty);
     algoEmpty.run();
-    EXPECT_THAT(algoEmpty.getCycles(), testing::IsEmpty());
+    EXPECT_THAT(algoEmpty.getCycles(), IsEmpty());
 }
 
 TYPED_TEST_P(MinimumCycleBasisGTest, testRing) {
@@ -163,8 +181,7 @@ TYPED_TEST_P(MinimumCycleBasisGTest, testRing) {
     typename TestFixture::BasisT algo(G);
     algo.run();
 
-    ASSERT_EQ(algo.getCycles().size(), 1);
-    EXPECT_THAT(algo.getCycles().front(), testing::UnorderedElementsAre(0, 1, 2, 3, 4));
+    EXPECT_THAT(algo.getCycles(), ElementsAre(UnorderedElementsAre(0, 1, 2, 3, 4)));
     TestFixture::expectValidBasis(G, algo);
 }
 
@@ -175,7 +192,7 @@ TYPED_TEST_P(MinimumCycleBasisGTest, testGridHasSquares) {
     typename TestFixture::BasisT algo(G);
     algo.run();
 
-    EXPECT_THAT(algo.getCycles(), testing::Each(testing::SizeIs(4)));
+    EXPECT_THAT(algo.getCycles(), Each(SizeIs(4)));
     EXPECT_EQ(algo.getTotalWeight(), typename TestFixture::WeightSumT{24});
     TestFixture::expectValidBasis(G, algo);
 }
@@ -193,7 +210,7 @@ TYPED_TEST_P(MinimumCycleBasisGTest, testCompleteGraphHasTriangles) {
     typename TestFixture::BasisT algo(G);
     algo.run();
 
-    EXPECT_THAT(algo.getCycles(), testing::Each(testing::SizeIs(3)));
+    EXPECT_THAT(algo.getCycles(), Each(SizeIs(3)));
     EXPECT_EQ(algo.getTotalWeight(), typename TestFixture::WeightSumT{30});
     TestFixture::expectValidBasis(G, algo);
 }
@@ -214,8 +231,7 @@ TYPED_TEST_P(MinimumCycleBasisGTest, testWeightsDecide) {
     BasisT algo(G);
     algo.run();
 
-    EXPECT_THAT(algo.getCycles(),
-                testing::UnorderedElementsAre(testing::SizeIs(4), testing::SizeIs(3)));
+    EXPECT_THAT(algo.getCycles(), UnorderedElementsAre(SizeIs(4), SizeIs(3)));
     EXPECT_EQ(algo.getTotalWeight(), WeightSumT{16});
     TestFixture::expectValidBasis(G, algo);
 
@@ -223,7 +239,7 @@ TYPED_TEST_P(MinimumCycleBasisGTest, testWeightsDecide) {
     BasisT algoUnweighted(unweighted);
     algoUnweighted.run();
 
-    EXPECT_THAT(algoUnweighted.getCycles(), testing::Each(testing::SizeIs(3)));
+    EXPECT_THAT(algoUnweighted.getCycles(), Each(SizeIs(3)));
     EXPECT_EQ(algoUnweighted.getTotalWeight(), WeightSumT{6});
 }
 
@@ -274,8 +290,7 @@ TYPED_TEST_P(MinimumCycleBasisGTest, testComponentsSelfLoopsAndDeletedNodes) {
     algo.run();
 
     EXPECT_THAT(algo.getCycles(),
-                testing::UnorderedElementsAre(testing::ElementsAre(4), testing::SizeIs(3),
-                                              testing::SizeIs(3), testing::SizeIs(3)));
+                UnorderedElementsAre(ElementsAre(4), SizeIs(3), SizeIs(3), SizeIs(3)));
     EXPECT_EQ(algo.getTotalWeight(), typename TestFixture::WeightSumT{10});
     TestFixture::expectValidBasis(G, algo);
 }
@@ -298,23 +313,53 @@ TYPED_TEST_P(MinimumCycleBasisGTest, testNumberOfThreadsDoesNotChangeTheResult) 
 TYPED_TEST_P(MinimumCycleBasisGTest, testInvalidInput) {
     using GraphT = typename TestFixture::GraphT;
     using BasisT = typename TestFixture::BasisT;
+    using NodeT = typename TestFixture::NodeT;
+    using EdgeWeightT = typename TestFixture::EdgeWeightT;
 
-    EXPECT_THROW(BasisT(GraphT(2, false, true)), std::runtime_error);
+    TestFixture::expectRejected(GraphT(2, false, true), "must be undirected");
 
     GraphT zeroWeight(2, true);
     zeroWeight.addEdge(0, 1, 0);
-    EXPECT_THROW(BasisT{zeroWeight}, std::runtime_error);
+    TestFixture::expectRejected(zeroWeight, "must be positive");
 
-    if constexpr (std::is_signed_v<typename TestFixture::EdgeWeightT>) {
+    if constexpr (std::is_signed_v<EdgeWeightT>) {
         GraphT negative(2, true);
         negative.addEdge(0, 1, -1);
-        EXPECT_THROW(BasisT{negative}, std::runtime_error);
+        TestFixture::expectRejected(negative, "must be positive");
+    }
+
+    // The two edges between the nodes 0 and 1 share an id at node 0.
+    GraphT parallelEdges(3);
+    for (const auto &[u, v] :
+         std::vector<std::pair<NodeT, NodeT>>{{0, 1}, {1, 2}, {2, 0}, {0, 1}}) {
+        parallelEdges.addEdge(u, v);
+    }
+    TestFixture::expectRejected(parallelEdges, "must not have parallel edges");
+
+    if constexpr (std::numeric_limits<EdgeWeightT>::has_infinity) {
+        GraphT infinite(2, true);
+        infinite.addEdge(0, 1, std::numeric_limits<EdgeWeightT>::infinity());
+        TestFixture::expectRejected(infinite, "must be finite");
+    }
+
+    // Opposite nodes of this ring are at infinite distance, if sums have the type of the weights.
+    if constexpr (std::is_floating_point_v<EdgeWeightT>
+                  && std::is_same_v<EdgeWeightT, typename TestFixture::WeightSumT>) {
+        GraphT ring(4, true);
+        for (NodeT u = 0; u < 4; ++u) {
+            ring.addEdge(u, (u + 1) % 4, 0.75 * std::numeric_limits<EdgeWeightT>::max());
+        }
+        BasisT overflowing(ring);
+        EXPECT_THAT([&]() -> void { overflowing.run(); },
+                    ThrowsMessage<std::runtime_error>(HasSubstr("overflow")));
     }
 
     GraphT G(2);
     BasisT algo(G);
-    EXPECT_THROW(algo.getCycles(), std::runtime_error);
-    EXPECT_THROW(algo.getTotalWeight(), std::runtime_error);
+    EXPECT_THAT([&]() -> void { algo.getCycles(); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("run must be called first")));
+    EXPECT_THAT([&]() -> void { algo.getTotalWeight(); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("run must be called first")));
 }
 
 REGISTER_TYPED_TEST_SUITE_P(MinimumCycleBasisGTest, testForestHasNoCycles, testRing,
@@ -331,6 +376,21 @@ using MinimumCycleBasisTestTypes =
 
 INSTANTIATE_TYPED_TEST_SUITE_P(TestMinimumCycleBasis, MinimumCycleBasisGTest,
                                MinimumCycleBasisTestTypes, );
+
+TEST(MinimumCycleBasisForestGTest, testLargeForestNeedsNoTrees) {
+    // The trees of all roots would take 320 GB.
+    const node n = 200000;
+    AdjListGraph<node, edgeweight> G(n);
+    for (node u = 0; u + 1 < n; ++u) {
+        G.addEdge(u, u + 1);
+    }
+    G.addEdge(7, 7);
+
+    MinimumCycleBasis<AdjListGraph<node, edgeweight>> algo(G);
+    algo.run();
+
+    EXPECT_THAT(algo.getCycles(), ElementsAre(ElementsAre(7)));
+}
 
 } // namespace
 

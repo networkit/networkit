@@ -2,12 +2,12 @@
 #define NETWORKIT_GRAPH_MINIMUM_CYCLE_BASIS_HPP_
 
 #include <compare>
-#include <cstdint>
-#include <type_traits>
+#include <cstddef>
 #include <vector>
 
 #include <networkit/Globals.hpp>
 #include <networkit/base/Algorithm.hpp>
+#include <networkit/graph/GraphConcepts.hpp>
 
 namespace NetworKit {
 
@@ -27,10 +27,11 @@ namespace NetworKit {
  * The trees are computed in parallel, and the result does not depend on the number of threads. All
  * trees are stored, which takes Θ(n²) memory, and the witnesses take N² bits for a basis of N
  * cycles. Each node contributes a candidate for every edge between two branches of its tree, so the
- * algorithm suits sparse graphs.
+ * algorithm suits sparse graphs. A graph without cycles needs neither trees nor witnesses.
  *
  * Unweighted graphs are treated as having unit weights, so that the basis has the fewest edges.
- * Every self-loop is a cycle of the basis.
+ * Every self-loop is a cycle of the basis. Parallel edges are not supported: an indexed graph does
+ * not give them distinct ids at both of their endpoints.
  *
  * @tparam GraphT The type of the input graph.
  */
@@ -41,21 +42,22 @@ public:
     using NodeT = typename GraphT::NodeT;
     using EdgeWeightT = typename GraphT::EdgeWeightT;
     // The type of sums of edge weights, such as the weight of a cycle.
-    using WeightSumT =
-        std::conditional_t<std::is_floating_point_v<EdgeWeightT>,
-                           std::common_type_t<EdgeWeightT, double>,
-                           std::conditional_t<std::is_signed_v<EdgeWeightT>, int64_t, uint64_t>>;
+    using WeightSumT = NetworKit::WeightSumT<EdgeWeightT>;
 
     /**
      * Constructs the algorithm for the Graph @a G.
      *
-     * @param[in] G An undirected graph with positive edge weights.
-     * @throws std::runtime_error if @a G is directed or has an edge weight that is not positive.
+     * @param[in] G An undirected graph without parallel edges, whose edge weights are positive and
+     * finite.
+     * @throws std::runtime_error if @a G is directed, has parallel edges, or has an edge weight
+     * that is not positive or not finite.
      */
     explicit MinimumCycleBasis(const GraphT &G);
 
     /**
      * Computes the basis for the graph passed in the constructor.
+     *
+     * @throws std::runtime_error if a sum of floating-point edge weights overflows.
      */
     void run() override;
 
@@ -91,14 +93,23 @@ private:
         auto operator<=>(const Candidate &) const = default;
     };
 
+    // The shortest-path trees of all roots.
+    struct Trees;
+
+    // The witness vectors of de Pina, which tell whether a cycle is independent of the basis.
+    class Witnesses;
+
     const GraphT *G;
     std::vector<std::vector<NodeT>> cycles;
     WeightSumT totalWeight = 0;
 
-    // Fills parentEdge, which holds for every root and node the id of the tree edge to the parent
-    // of the node, and returns the sorted candidates.
-    static std::vector<Candidate> computeCandidates(const GraphT &graph,
-                                                    std::vector<edgeid> &parentEdge);
+    // Adds the self-loops to the basis. Fills coordinate, which holds for every edge outside of a
+    // spanning forest its index among these edges, and none for the other edges. Returns the number
+    // of these edges, which is the number of cycles that the basis needs besides the self-loops.
+    std::size_t computeCoordinates(const GraphT &graph, std::vector<index> &coordinate);
+
+    // Computes the tree of every root and returns the sorted candidates.
+    static std::vector<Candidate> computeCandidates(const GraphT &graph, Trees &trees);
 };
 
 } /* namespace NetworKit */
