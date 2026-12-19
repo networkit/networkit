@@ -1,6 +1,12 @@
 
 # API Breaking Changes
 
+## Unreleased changes in behavior
+
+- `Vector::innerProduct`, dot product, vector arithmetic, and vector-matrix
+  multiplication now throw `std::invalid_argument` for dimension or orientation
+  mismatches instead of relying on debug assertions.
+
 API-breaking changes are extracted and filtered by using [ABI-compliance checker](https://lvc.github.io/abi-compliance-checker/) together with [ABI-dumper](https://github.com/lvc/abi-dumper) for C++ core-library and the Cython-interface. Native Python-code functions are covered by diffs.
 
 ## Changes in NetworKit 11.0
