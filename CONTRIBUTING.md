@@ -5,6 +5,10 @@
 We encourage contributions to the NetworKit source code.
 If you encounter any questions regarding NetworKit development open an issue on GitHub or contact the [mailing list][list].
 
+This document gives the guidelines and policies in short form. The [developer guide](docs/DevGuide.rst) holds the
+detailed rules: for code in "Style guide", for input handling in "Input and results" and for tests in
+"Unit Tests and Testing". These rules apply to every pull request.
+
 ### General Guidelines
 
 - NetworKit comes with a large collection of unit tests.
@@ -12,8 +16,6 @@ If you encounter any questions regarding NetworKit development open an issue on 
   See below for instructions on building and running the tests.
 - We generally welcome Jupyter notebooks that demonstrate how new algorithms are used. If you add a new feature,
   consider adding a notebook to the `notebooks/` directory (or add your feature to an existing notebook).
-- The [developer guide](docs/DevGuide.rst) holds the rules for code, input handling and tests, in its sections
-  "Style guide", "Input and results" and "Unit Tests and Testing". These rules apply to every pull request.
 
 ### Coding Style
 
