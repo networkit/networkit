@@ -288,7 +288,8 @@ class TestCentrality(unittest.TestCase):
         G.addEdge(3, 4)  # diameter 3, so ApproxBetweenness samples paths
         bc = nk.centrality.Betweenness(G)
         bc.run()
-        self.assertEqual(bc.scores(), [0.0, 0.0, 2.0, 2.0, 0.0])
+        # Unnormalized scores count both (s, t) and (t, s) on undirected graphs.
+        self.assertEqual(bc.scores(), [0.0, 0.0, 4.0, 4.0, 0.0])
         abc = nk.centrality.ApproxBetweenness(G, epsilon=0.1)
         abc.run()
         self.assertTrue(all(math.isfinite(s) for s in abc.scores()))
