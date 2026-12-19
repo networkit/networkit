@@ -83,5 +83,39 @@ class TestSCD(unittest.TestCase):
 		self.assertEqual(len(community), 5)
 		self.assertRaises(TypeError, bfs.expandOneCommunity(5))
 
+
+class TestSCDInvalidSeeds(unittest.TestCase):
+	# Seeds that are not nodes of the graph used to trigger internal assertions
+	# (debug builds) or undefined behavior (release builds).
+	def setUp(self):
+		self.G = nk.Graph(10)
+		for u, v in [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 8), (8, 4)]:
+			self.G.addEdge(u, v)
+		self.bad_seeds = [100]
+
+	def testInvalidSeedsRaise(self):
+		detectors = [
+			nk.scd.PageRankNibble(self.G, 0.1, 1e-12),
+			nk.scd.GCE(self.G, "L"),
+			nk.scd.GCE(self.G, "M"),
+			nk.scd.LFMLocal(self.G, 0.8),
+			nk.scd.TwoPhaseL(self.G),
+			nk.scd.TCE(self.G),
+			nk.scd.LocalTightnessExpansion(self.G),
+			nk.scd.LocalT(self.G),
+			nk.scd.CliqueDetect(self.G),
+		]
+		for det in detectors:
+			with self.assertRaises(ValueError):
+				det.expandOneCommunity(self.bad_seeds)
+
+		with self.assertRaises(ValueError):
+			nk.scd.ApproximatePageRank(self.G, 0.1, 1e-12).run(self.bad_seeds)
+		with self.assertRaises(ValueError):
+			nk.scd.ApproximatePageRank(self.G, 0.1, 1e-12).run(100)
+		with self.assertRaises(ValueError):
+			nk.scd.CliqueDetect(self.G).expandOneCommunity(100)
+
+
 if __name__ == "__main__":
 	unittest.main()
