@@ -5,6 +5,11 @@
 We encourage contributions to the NetworKit source code.
 If you encounter any questions regarding NetworKit development open an issue on GitHub or contact the [mailing list][list].
 
+This document gives the guidelines and policies in short form. The [developer guide](docs/DevGuide.rst) holds the
+detailed rules: for pull requests in "Contribution Workflow", for code in "Style guide", for input handling in
+"Input and results" and for tests in "Unit Tests and Testing". Each rule has an identifier, such as `S12` or `T6`,
+that a review can cite. These rules apply to every pull request.
+
 ### General Guidelines
 
 - NetworKit comes with a large collection of unit tests.
@@ -19,6 +24,8 @@ If you encounter any questions regarding NetworKit development open an issue on 
 - Adapt to the existing naming conventions. NetworKit generally uses lowerCamelCase
   for (global and local) variables and UpperCamelCase for classes.
 - We have a `.clang-format` file in the root directory for C++ code styling. To use it, call `clang-format -style=file <code-file>`. Note: We do not require all code to follow the coding style specified. However, it should be taken as a strong suggestion. If you use clang-format, add an extra line with `// networkit-format` before the includes.     
+- `./check_code.sh` runs the style checks of the CI, and `./check_code.sh -w` fixes what it can. It needs
+  clang-format 22. The environment variable `NETWORKIT_OVERRIDE_CLANG_FORMAT` selects the executable.
 
 ###  Usage of Git
 
@@ -32,17 +39,34 @@ We prefer a linear Git history. In particular:
 NetworKit comes with a large suite of unit tests. We use the Google Test framework to define and run our tests.
 The unit tests can only be run from a clone or copy of the repository and not from a pip installation. In order to run the unit tests, you need to compile them first.
 
-This is done by setting the [CMake] `NETWORKI_BUILD_TESTS` flag to `ON`:
+The CMake preset `release` builds the library and the tests in `build/release`, with warnings as errors:
+
+    cmake --preset release
+    cmake --build --preset release
+
+Without a preset, set the CMake flag `NETWORKIT_BUILD_TESTS` to `ON`:
 
     cmake -DNETWORKIT_BUILD_TESTS=ON ..
 
+All unit tests can be executed with:
+
+    build/release/networkit_tests --tests
+
 Single tests can be executed with:
 
-    ./networkit_tests --gtest_filter=CentralityGTest.testBetweennessCentrality
+    build/release/networkit_tests --gtest_filter=CentralityGTest.testBetweennessCentrality
+
+`--tests` replaces a `--gtest_filter`. Without an option, the executable also runs the benchmarks and the
+debugging cases.
 
 Additionally, one can specify the level of the logs outputs by adding `--loglevel=<log_level>`;
 supported log levels are: `TRACE`, `DEBUG`, `INFO`, `WARN`, `ERROR`, and `FATAL`. For more details, see the
-output of `./networkit_tests -h`.
+output of `build/release/networkit_tests -h`.
+
+The Python tests need the Python module, built from the same clone:
+
+    python3 setup.py build_ext && pip3 install -e .
+    python3 -m unittest discover -v networkit/test/
 
 ## Policies and Maintainance
 
