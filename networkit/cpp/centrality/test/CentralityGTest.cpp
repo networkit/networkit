@@ -170,7 +170,8 @@ TEST_F(CentralityGTest, testBetweennessEmptyAndDeletedSourceGraphs) {
     const auto expectScores = [](const Graph &G) -> void {
         Betweenness bc(G);
         bc.run();
-        EXPECT_THAT(bc.scores(), testing::ElementsAre(0.0, 0.0, 2.0, 2.0, 0.0));
+        // Unnormalized scores count both (s, t) and (t, s) on undirected graphs.
+        EXPECT_THAT(bc.scores(), testing::ElementsAre(0.0, 0.0, 4.0, 4.0, 0.0));
 
         ApproxBetweenness abc(G, 0.1);
         abc.run();
