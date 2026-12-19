@@ -10,6 +10,7 @@
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <numbers>
 #include <random>
 #include <stdexcept>
@@ -770,6 +771,25 @@ TEST_F(CentralityGTest, testPageRankOnEmptyGraph) {
     EXPECT_THAT(pr.ranking(), testing::IsEmpty());
     EXPECT_EQ(pr.numberOfIterations(), 0);
     EXPECT_DOUBLE_EQ(pr.maximum(), 0.0);
+}
+
+TEST_F(CentralityGTest, testPageRankInvalidDampingFactor) {
+    const Graph G(3);
+    const auto throwsDamping =
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("damping factor"));
+    for (double damp : {-0.1, 1.0, 1.5, std::numeric_limits<double>::quiet_NaN()}) {
+        EXPECT_THAT([&]() -> void { PageRank(G, damp); }, throwsDamping);
+    }
+    EXPECT_NO_THROW(PageRank(G, 0.0));
+}
+
+TEST_F(CentralityGTest, testPageRankInvalidTolerance) {
+    const Graph G(3);
+    const auto throwsTolerance =
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("tolerance"));
+    for (double tol : {0.0, -1e-8, std::numeric_limits<double>::quiet_NaN()}) {
+        EXPECT_THAT([&]() -> void { PageRank(G, 0.85, tol); }, throwsTolerance);
+    }
 }
 
 TEST_P(CentralityGTest, testNormalizedPageRank) {
