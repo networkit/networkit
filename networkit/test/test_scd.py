@@ -83,5 +83,18 @@ class TestSCD(unittest.TestCase):
 		self.assertEqual(len(community), 5)
 		self.assertRaises(TypeError, bfs.expandOneCommunity(5))
 
+
+class TestLocalTTriangleFree(unittest.TestCase):
+	# LocalT's internal sanity check aborted on triangle-free graphs
+	# (e.g. a cycle) in debug builds.
+	def testTriangleFreeComponents(self):
+		G = nk.Graph(10)
+		for u, v in [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 8), (8, 4)]:
+			G.addEdge(u, v)
+		localT = nk.scd.LocalT(G)
+		self.assertEqual(sorted(localT.expandOneCommunity(0)), [0, 1, 2, 3])
+		self.assertEqual(sorted(localT.expandOneCommunity(4)), [4, 5, 6, 7, 8])
+
+
 if __name__ == "__main__":
 	unittest.main()

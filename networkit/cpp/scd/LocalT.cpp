@@ -176,10 +176,11 @@ std::set<node> LocalT::expandOneCommunity(const std::set<node> &s) {
         }
 
         if (uMax != none) {
-#ifdef NETWORKIT_SANITY_CHECKS
-            assert(result.find(uMax) == result.end());
-#endif
             node gUMax = localGraph.toGlobal(uMax);
+#ifdef NETWORKIT_SANITY_CHECKS
+            // uMax is a local id, but result stores global node ids
+            assert(result.find(gUMax) == result.end());
+#endif
             result.insert(gUMax);
             shell.erase(uMax);
             inResult[uMax] = true;
