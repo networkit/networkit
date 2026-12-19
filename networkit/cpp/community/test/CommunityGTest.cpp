@@ -134,10 +134,12 @@ TEST_F(CommunityGTest, testCommunicationGraph) {
 TEST_F(CommunityGTest, testGetImbalanceEmptyPartition) {
     // A partition without subsets made getImbalance dereference std::max_element's
     // end() iterator on an empty vector and crash.
-    Partition zeta(4);
-    Graph G(4);
-    EXPECT_THROW(GraphClusteringTools::getImbalance(zeta), std::runtime_error);
-    EXPECT_THROW(GraphClusteringTools::getImbalance(zeta, G), std::runtime_error);
+    const Partition zeta(4);
+    const Graph G(4);
+    const auto throwsNoSubsets =
+        testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("Partition has no subsets"));
+    EXPECT_THAT([&]() -> void { GraphClusteringTools::getImbalance(zeta); }, throwsNoSubsets);
+    EXPECT_THAT([&]() -> void { GraphClusteringTools::getImbalance(zeta, G); }, throwsNoSubsets);
 }
 
 TEST_F(CommunityGTest, testWeightedDegreeWithCluster) {
