@@ -594,7 +594,7 @@ compiler - coming from C++, its error messages are in general pleasantly
 human-readable.
 
 Adding new C++ Modules to Python
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 After having added a new C++ module to NetwoKit, you need to do the same
 in Cython before the new code is available in Python.
