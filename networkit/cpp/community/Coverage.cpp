@@ -22,13 +22,16 @@ double Coverage::getQuality(const Partition &zeta, const Graph &G) {
             "Coverage is undefined for graphs without edges (including self-loops).");
     }
 
-    // zeta[u] == index::none would pass the c == d test below and write far out of
-    // bounds of intraEdgeWeight in NDEBUG builds; unassigned elements make coverage
-    // undefined, so reject them explicitly.
-    G.forNodes([&zeta](node u) {
+    // Unassigned nodes and subset ids at or above the upper bound (e.g., set via operator[]
+    // without updating it) would index intraEdgeWeight out of bounds below.
+    G.forNodes([&zeta](node u) -> void {
         if (!zeta.contains(u)) {
             throw std::invalid_argument(
                 "Coverage is undefined for partitions that do not assign all nodes.");
+        }
+        if (zeta[u] >= zeta.upperBound()) {
+            throw std::invalid_argument(
+                "Coverage requires all subset ids to be below the partition's upper bound.");
         }
     });
 
