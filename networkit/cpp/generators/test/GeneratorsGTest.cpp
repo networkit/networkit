@@ -57,9 +57,6 @@
 
 namespace NetworKit {
 
-using ::testing::HasSubstr;
-using ::testing::ThrowsMessage;
-
 class GeneratorsGTest : public testing::Test {
 
 protected:
@@ -80,6 +77,11 @@ public:
 
     vector<double> getRadii(const DynamicHyperbolicGenerator &dynGen) { return dynGen.radii; }
 };
+
+namespace {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 TEST_F(GeneratorsGTest, testClusteredRandomGraphGenerator) {
     Aux::Random::setSeed(42, false);
@@ -1474,4 +1476,5 @@ TEST_F(GeneratorsGTest, testPowerLawDegreeSequenceFromGraph) {
     EXPECT_EQ(PLDS.getMaximumDegree(), 100);
 }
 
-} /* namespace NetworKit */
+} // namespace
+} // namespace NetworKit
