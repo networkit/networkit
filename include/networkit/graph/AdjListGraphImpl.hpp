@@ -961,8 +961,16 @@ NodeT AdjListGraph<NodeT, EdgeWeightT>::addNodes(count numberOfNewNodes) {
 
 template <GraphNode NodeT, GraphEdgeWeight EdgeWeightT>
 void AdjListGraph<NodeT, EdgeWeightT>::removeNode(NodeT v) {
-    assert(v < z);
-    assert(exists[v]);
+    if (v >= z) {
+        throw std::invalid_argument("Cannot remove node " + std::to_string(v)
+                                    + ": the node id is out of range");
+    }
+    if (!exists[v]) {
+        // Removing a deleted node would decrement the number of nodes a second time and
+        // silently corrupt the graph (numberOfNodes() would underflow).
+        throw std::invalid_argument("Cannot remove node " + std::to_string(v)
+                                    + ": the node does not exist");
+    }
 
     // Remove all outgoing and ingoing edges
     while (!outEdges[v].empty())
@@ -984,8 +992,16 @@ void AdjListGraph<NodeT, EdgeWeightT>::removeNode(NodeT v) {
 
 template <GraphNode NodeT, GraphEdgeWeight EdgeWeightT>
 void AdjListGraph<NodeT, EdgeWeightT>::restoreNode(NodeT v) {
-    assert(v < z);
-    assert(!exists[v]);
+    if (v >= z) {
+        throw std::invalid_argument("Cannot restore node " + std::to_string(v)
+                                    + ": the node id is out of range");
+    }
+    if (exists[v]) {
+        // Restoring an existing node would increment the number of nodes a second time
+        // and silently corrupt the graph.
+        throw std::invalid_argument("Cannot restore node " + std::to_string(v)
+                                    + ": the node already exists");
+    }
 
     exists[v] = true;
     ++n;

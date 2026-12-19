@@ -71,7 +71,24 @@ TYPED_TEST_P(AdjListGraphGTest, testNodeAndEdgeIterators) {
                                            WeightedEdgeEq(NodeT{1}, NodeT{2}, secondWeight)));
 }
 
-REGISTER_TYPED_TEST_SUITE_P(AdjListGraphGTest, testDefaultConstructor, testNodeAndEdgeIterators);
+TYPED_TEST_P(AdjListGraphGTest, testRemoveRestoreNodeGuards) {
+    using Graph = AdjListGraph<typename TestFixture::NodeT, typename TestFixture::EdgeWeightT>;
+    using NodeT = typename TestFixture::NodeT;
+
+    Graph G(2, TypeParam::weighted, TypeParam::directed);
+    G.removeNode(NodeT{0});
+    EXPECT_THROW(G.removeNode(NodeT{0}), std::invalid_argument); // would underflow node count
+    EXPECT_EQ(G.numberOfNodes(), 1u);
+    EXPECT_THROW(G.removeNode(NodeT{10}), std::invalid_argument);
+
+    G.restoreNode(NodeT{0});
+    EXPECT_THROW(G.restoreNode(NodeT{0}), std::invalid_argument); // would inflate node count
+    EXPECT_THROW(G.restoreNode(NodeT{10}), std::invalid_argument);
+    EXPECT_EQ(G.numberOfNodes(), 2u);
+}
+
+REGISTER_TYPED_TEST_SUITE_P(AdjListGraphGTest, testDefaultConstructor, testNodeAndEdgeIterators,
+                            testRemoveRestoreNodeGuards);
 
 using AdjListTestTypes = ::testing::Types<
     AdjListConfig<node, edgeweight, false, false>, AdjListConfig<node, edgeweight, true, false>,

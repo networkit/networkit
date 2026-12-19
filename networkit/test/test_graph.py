@@ -388,6 +388,19 @@ class TestGraph(unittest.TestCase):
         g.removeNode(nk.graphtools.randomNode(g))
         doTest(g)
 
+    def testRemoveRestoreDeletedNode(self):
+        # Removing an already deleted node used to silently decrement the number of nodes
+        # a second time (corrupting the graph state), likewise restoring an existing node.
+        G = nk.Graph(2)
+        G.removeNode(0)
+        self.assertRaises(ValueError, G.removeNode, 0)
+        self.assertEqual(G.numberOfNodes(), 1)
+        self.assertRaises(ValueError, G.removeNode, 5)
+        G.restoreNode(0)
+        self.assertRaises(ValueError, G.restoreNode, 0)
+        self.assertRaises(ValueError, G.restoreNode, 5)
+        self.assertEqual(G.numberOfNodes(), 2)
+
     def testNodeAttributes(self):
         G = nk.Graph(5)
 
