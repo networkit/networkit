@@ -8,6 +8,7 @@
 #ifndef NETWORKIT_CENTRALITY_TOP_CLOSENESS_HPP_
 #define NETWORKIT_CENTRALITY_TOP_CLOSENESS_HPP_
 
+#include <algorithm>
 #include <memory>
 
 #include <networkit/base/Algorithm.hpp>
@@ -41,6 +42,7 @@ public:
      * degree.
      * @param sec_heu If true, the BFSbound is re-computed at each iteration. If
      * false, BFScut is used.
+     * @throws std::runtime_error if @a k is not in [1, n], where n is the number of nodes.
      */
     TopCloseness(const Graph &G, count k = 1, bool first_heu = true, bool sec_heu = true);
 
@@ -113,8 +115,11 @@ private:
 inline std::vector<node> TopCloseness::topkNodesList(bool includeTrail) {
     assureFinished();
     if (!includeTrail) {
+        // Fewer than k nodes may have been computed (e.g. graphs with isolated
+        // nodes), so the prefix cannot exceed the actual number of results.
+        const count size = std::min(k, static_cast<count>(topk.size()));
         auto begin = topk.begin();
-        std::vector<node> topkNoTrail(begin, begin + k);
+        std::vector<node> topkNoTrail(begin, begin + size);
         return topkNoTrail;
     }
 
@@ -124,8 +129,11 @@ inline std::vector<node> TopCloseness::topkNodesList(bool includeTrail) {
 inline std::vector<edgeweight> TopCloseness::topkScoresList(bool includeTrail) {
     assureFinished();
     if (!includeTrail) {
+        // Fewer than k nodes may have been computed (e.g. graphs with isolated
+        // nodes), so the prefix cannot exceed the actual number of results.
+        const count size = std::min(k, static_cast<count>(topkScores.size()));
         auto begin = topkScores.begin();
-        std::vector<double> topkScoresNoTrail(begin, begin + k);
+        std::vector<double> topkScoresNoTrail(begin, begin + size);
         return topkScoresNoTrail;
     }
 

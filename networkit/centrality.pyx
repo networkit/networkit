@@ -975,6 +975,7 @@ cdef class TopCloseness(Algorithm):
 	k : int
 		Number of nodes with highest closeness that have to be found. 
 		For example, if k = 10, the top 10 nodes with highest closeness will be computed.
+		Must be in [1, n], where n is the number of nodes; otherwise a RuntimeError is raised.
 	first_heu : bool, optional
 		If true, the neighborhood-based lower bound is computed and nodes are sorted according to it. 
 		If false, nodes are simply sorted by degree. Default: True
