@@ -22,6 +22,9 @@ Graph HavelHakimiGenerator::generate() {
     count n = seq.size();
 
     Graph G(n);
+    if (n == 0) { // max_element below would dereference the end of an empty sequence
+        return G;
+    }
     count numDegVals = (*std::max_element(seq.begin(), seq.end())) + 1;
 
     // Havel-Hakimi algorithm, adapted with appropriate data structure for linear time
