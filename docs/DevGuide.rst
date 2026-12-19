@@ -225,8 +225,9 @@ An algorithm must be correct for every input that its interface accepts:
    ``std::numeric_limits<T>::max()``) reach an index or a sum.
 -  _`I4` Return early for trivial input, before memory is allocated whose size
    depends on the input.
--  _`I5` A result must be unambiguous for every accepted input. Reject an
-   input for which it is not.
+-  _`I5` Encode a result so that it identifies each element without
+   ambiguity, for example edges by edge id if the graph can have
+   parallel edges. Reject an input that allows no such encoding.
 -  _`I6` Check a length, a count or an id that is read from a file before it
    becomes an index or the size of an allocation.
 -  _`I7` State a new exception or a changed result in the documentation of the
@@ -336,11 +337,12 @@ test framework currently relies on ``nose`` to collect the tests.
    removed nodes, invalid arguments (also through the Python binding),
    infinite edge weights, sums that overflow, parallel edges, and input
    with an empty result.
--  _`T10` Reach every path that the change touches: the directed and the
-   undirected case, the weighted and the unweighted case, a graph with a
-   removed node and the empty graph.
--  _`T11` Compare a result with its exact expected value, not only with a
-   size, a sign or a finite value.
+-  _`T10` Reach every path that the change touches. Where the code
+   handles them, this includes the directed and the undirected case, the
+   weighted and the unweighted case, a graph with a removed node and the
+   empty graph.
+-  _`T11` Compare a deterministic result with its expected value, not
+   only with a size, a sign or a finite value.
 -  _`T12` A regression test must fail on the code before the fix, also in a
    release build, where ``assert`` does nothing.
 -  _`T13` Each behavior that the description of the pull request claims has a
