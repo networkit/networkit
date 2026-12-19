@@ -769,6 +769,7 @@ TEST_F(GeneratorsGTest, testWeightedRmatGeneratorAllowsHighEdgeFactor) {
 }
 
 TEST_F(GeneratorsGTest, testRmatGeneratorDistribution) {
+    Aux::Random::setSeed(42, false);
     constexpr count scale = 2;
     constexpr count n = (1 << scale);
     count edgeFactor = 1;
