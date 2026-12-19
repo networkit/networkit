@@ -758,10 +758,9 @@ TYPED_TEST(GraphToolsTypedGTest, testGreedyEdgeColoringReusesColorsAcrossCompone
         const auto colors = GraphTools::greedyEdgeColoring(G);
         ASSERT_EQ(colors.size(), G.upperEdgeIdBound());
         for (const NodeT offset : {NodeT{0}, NodeT{3}}) {
-            const std::vector<index> componentColors{
-                colors[G.edgeId(offset, offset + 1)],
-                colors[G.edgeId(offset + 1, offset + 2)],
-                colors[G.edgeId(offset + 2, offset)]};
+            const std::vector<index> componentColors{colors[G.edgeId(offset, offset + 1)],
+                                                     colors[G.edgeId(offset + 1, offset + 2)],
+                                                     colors[G.edgeId(offset + 2, offset)]};
             EXPECT_THAT(componentColors, testing::UnorderedElementsAre(0, 1, 2));
         }
     }
@@ -824,6 +823,7 @@ TYPED_TEST(GraphToolsTypedGTest, testGreedyEdgeColoring) {
         EXPECT_THAT(GraphTools::greedyEdgeColoring(matching), testing::Each(0));
         matching.removeEdge(0, 1);
         matching.removeEdge(2, 3);
+        ASSERT_EQ(colors.size(), matching.upperEdgeIdBound());
         EXPECT_THAT(GraphTools::greedyEdgeColoring(matching), testing::Each(none));
     }
 }
