@@ -145,15 +145,30 @@ public:
      * @param zero The zero element (default is 0).
      * @param isSorted True if the column indices in @a columnIdx are sorted in
      * every row.
+     * @throws std::invalid_argument if @a columnIdx or @a values does not have @a nRows
+     * rows, corresponding row lengths differ, or a column ID is out of range.
      */
     CSRGeneralMatrix(count nRows, count nCols, const std::vector<std::vector<index>> &columnIdx,
                      const std::vector<std::vector<ValueType>> &values, ValueType zero = 0,
                      bool isSorted = false)
         : rowIdx(nRows + 1), nRows(nRows), nCols(nCols), isSorted(isSorted), zero(zero) {
 
-        count nnz = columnIdx[0].size();
-        for (index i = 1; i < columnIdx.size(); ++i) {
-            rowIdx[i] = rowIdx[i - 1] + columnIdx[i - 1].size();
+        if (columnIdx.size() != nRows || values.size() != nRows)
+            throw std::invalid_argument(
+                "CSRGeneralMatrix: columnIdx and values must have nRows rows");
+
+        count nnz = 0;
+        for (index i = 0; i < nRows; ++i) {
+            if (columnIdx[i].size() != values[i].size())
+                throw std::invalid_argument(
+                    "CSRGeneralMatrix: columnIdx and values row sizes must match");
+
+            for (index column : columnIdx[i]) {
+                if (column >= nCols)
+                    throw std::invalid_argument("CSRGeneralMatrix: column index out of range");
+            }
+
+            rowIdx[i] = nnz;
             nnz += columnIdx[i].size();
         }
         rowIdx[nRows] = nnz;

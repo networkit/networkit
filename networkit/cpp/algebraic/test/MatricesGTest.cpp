@@ -5,7 +5,9 @@
  *      Author: Michael Wegner (michael.wegner@student.kit.edu)
  */
 
+#include <stdexcept>
 #include <type_traits>
+#include <vector>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -23,6 +25,10 @@
 namespace NetworKit {
 
 namespace {
+
+using ::testing::HasSubstr;
+using ::testing::IsEmpty;
+using ::testing::ThrowsMessage;
 
 template <class Type>
 class MatricesGTest : public testing::Test {
@@ -60,7 +66,7 @@ TEST_F(DenseMatricesGTest, testEmptyLU) {
     DenseMatrix matrix;
     std::vector<index> permutation{0};
     DenseMatrix::LUDecomposition(matrix, permutation);
-    EXPECT_THAT(permutation, testing::IsEmpty());
+    EXPECT_THAT(permutation, IsEmpty());
     const Vector x = DenseMatrix::LUSolve(matrix, permutation, Vector(0));
     EXPECT_EQ(x.getDimension(), 0);
 }
@@ -69,7 +75,7 @@ TEST_F(DenseMatricesGTest, testSingularLU) {
     DenseMatrix matrix(2, 2, std::vector<double>{1, 2, 2, 4});
     std::vector<index> permutation;
     EXPECT_THAT([&] { DenseMatrix::LUDecomposition(matrix, permutation); },
-                testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("singular")));
+                ThrowsMessage<std::runtime_error>(HasSubstr("singular")));
 }
 
 TYPED_TEST(MatricesGTest, testDimension) {
@@ -1539,6 +1545,57 @@ TEST_F(CSRMatrixGTest, testCSRMatrixSort) {
 
     CSRGeneralMatrix<double> csr(4, 4, triplets);
     csr.sort();
+}
+
+TEST_F(CSRMatrixGTest, testVectorOfVectorsRejectsInvalidRowCounts) {
+    std::vector<std::vector<index>> columnIdx(2, std::vector<index>{0});
+    std::vector<std::vector<double>> values(1, std::vector<double>{1.0});
+    EXPECT_THAT([&] { CSRMatrix(2, 2, columnIdx, values); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("CSRGeneralMatrix: columnIdx and values must have nRows rows")));
+
+    std::vector<std::vector<index>> emptyColumns;
+    std::vector<std::vector<double>> emptyValues;
+    EXPECT_THAT([&] { CSRMatrix(1, 1, emptyColumns, emptyValues); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("CSRGeneralMatrix: columnIdx and values must have nRows rows")));
+}
+
+TEST_F(CSRMatrixGTest, testVectorOfVectorsRejectsMismatchedRowLengths) {
+    std::vector<std::vector<index>> columnIdx = {{0, 1}, {0, 1}};
+    std::vector<std::vector<double>> values = {{1.0, 2.0}, {3.0}};
+
+    EXPECT_THAT([&] { CSRMatrix(2, 2, columnIdx, values); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("CSRGeneralMatrix: columnIdx and values row sizes must match")));
+}
+
+TEST_F(CSRMatrixGTest, testVectorOfVectorsRejectsInvalidColumn) {
+    std::vector<std::vector<index>> columnIdx = {{2}, {0}};
+    std::vector<std::vector<double>> values = {{1.0}, {2.0}};
+
+    EXPECT_THAT([&] { CSRMatrix(2, 2, columnIdx, values); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("CSRGeneralMatrix: column index out of range")));
+}
+
+TEST_F(CSRMatrixGTest, testVectorOfVectorsAcceptsEmptyMatrix) {
+    CSRMatrix empty(0, 0, std::vector<std::vector<index>>{}, std::vector<std::vector<double>>{});
+
+    EXPECT_EQ(empty.numberOfRows(), 0);
+    EXPECT_EQ(empty.numberOfColumns(), 0);
+    EXPECT_EQ(empty.nnz(), 0);
+}
+
+TEST_F(CSRMatrixGTest, testVectorOfVectorsAcceptsValidRows) {
+    std::vector<std::vector<index>> columnIdx = {{0, 2}, {1}};
+    std::vector<std::vector<double>> values = {{1.0, 2.0}, {3.0}};
+
+    CSRMatrix matrix(2, 3, columnIdx, values);
+    EXPECT_EQ(matrix.nnz(), 3);
+    EXPECT_DOUBLE_EQ(matrix(0, 0), 1.0);
+    EXPECT_DOUBLE_EQ(matrix(0, 2), 2.0);
+    EXPECT_DOUBLE_EQ(matrix(1, 1), 3.0);
 }
 
 } // namespace

@@ -1,6 +1,12 @@
 
 # API Breaking Changes
 
+## Unreleased changes in behavior
+
+- The `CSRGeneralMatrix` vector-of-vectors constructor now throws
+  `std::invalid_argument` for inconsistent row counts, mismatched row lengths, or
+  out-of-range column IDs.
+
 API-breaking changes are extracted and filtered by using [ABI-compliance checker](https://lvc.github.io/abi-compliance-checker/) together with [ABI-dumper](https://github.com/lvc/abi-dumper) for C++ core-library and the Cython-interface. Native Python-code functions are covered by diffs.
 
 ## Changes in NetworKit 11.0
