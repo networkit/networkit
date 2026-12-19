@@ -6,6 +6,7 @@
  */
 
 #include <cassert>
+#include <cmath>
 #include <stack>
 
 #include <networkit/auxiliary/Log.hpp>
@@ -56,6 +57,7 @@ void KPathCentrality::run() {
 
         while (j <= l) {
             edgeweight sum = 0;
+            bool validWeights = true;
             std::vector<node> neighbours;
             neighbours.clear();
             std::vector<edgeweight> weights;
@@ -63,14 +65,17 @@ void KPathCentrality::run() {
             G.forNeighborsOf(s, [&](node u, edgeweight ew) {
                 if (!explored[u]) {
                     neighbours.push_back(u);
-                    weights.push_back(1 / ew);
-                    sum += 1 / ew;
+                    edgeweight inverseWeight = 1 / ew;
+                    weights.push_back(inverseWeight);
+                    sum += inverseWeight;
+                    validWeights = validWeights && inverseWeight >= 0;
                 }
             });
             if (neighbours.empty()) {
                 break;
             }
-            if (G.isWeighted()) {
+            v = none;
+            if (G.isWeighted() && validWeights && std::isfinite(sum) && sum > 0) {
                 double random = Aux::Random::real(0, sum);
                 for (index x = 0; x < weights.size(); x++) {
                     if (random < weights[x]) {
@@ -79,7 +84,8 @@ void KPathCentrality::run() {
                     }
                     random -= weights[x];
                 }
-            } else {
+            }
+            if (v == none) {
                 v = neighbours[Aux::Random::integer(0, neighbours.size() - 1)];
             }
             assert(v != none);
