@@ -173,8 +173,8 @@ Graph RmatGenerator::generate() {
     if (n <= reduceNodes) {
         throw std::runtime_error("Error, shall delete more nodes than the graph originally has");
     }
-    count numNodes = n - reduceNodes;
-    count neighborLimit = discardSelfLoops ? numNodes - 1 : numNodes + 1;
+    const count numNodes = n - reduceNodes;
+    const count neighborLimit = discardSelfLoops ? numNodes - 1 : numNodes + 1;
     if (!weighted && edgeFactor > neighborLimit / 2) {
         throw std::runtime_error("RmatGenerator: edgeFactor " + std::to_string(edgeFactor)
                                  + " is too large for " + std::to_string(numNodes)

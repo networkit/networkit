@@ -5,6 +5,7 @@
  *      Author: cls
  */
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <cmath>
@@ -55,6 +56,9 @@
 #include <networkit/viz/PostscriptWriter.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class GeneratorsGTest : public testing::Test {
 
@@ -726,35 +730,24 @@ TEST_F(GeneratorsGTest, testRmatGenerator) {
 
 TEST_F(GeneratorsGTest, testRmatGeneratorRejectsTooManyEdges) {
     RmatGenerator rmat(3, 4, 0.25, 0.25, 0.25, 0.25);
-
-    try {
-        rmat.generate();
-        FAIL() << "Expected an impossible edgeFactor to be rejected";
-    } catch (const std::runtime_error &error) {
-        EXPECT_NE(std::string(error.what()).find("at most 3"), std::string::npos);
-    }
+    EXPECT_THAT([&]() -> void { rmat.generate(); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("at most 3")));
 }
 
 TEST_F(GeneratorsGTest, testRmatGeneratorAcceptsMaximumEdgeFactor) {
     RmatGenerator rmat(4, 7, 0.25, 0.25, 0.25, 0.25);
-
-    Graph G = rmat.generate();
-
-    EXPECT_EQ(G.numberOfEdges(), 112);
+    EXPECT_EQ(rmat.generate().numberOfEdges(), 112);
 }
 
 TEST_F(GeneratorsGTest, testRmatGeneratorKeepsSelfLoops) {
     RmatGenerator rmat(3, 4, 0.25, 0.25, 0.25, 0.25, false, 0, false);
-
-    Graph G = rmat.generate();
-
-    EXPECT_EQ(G.numberOfEdges(), 32);
+    EXPECT_EQ(rmat.generate().numberOfEdges(), 32);
 }
 
 TEST_F(GeneratorsGTest, testRmatGeneratorReduceNodesRejectsTooManyEdges) {
     RmatGenerator rmat(3, 3, 0.25, 0.25, 0.25, 0.25, false, 2);
-
-    EXPECT_THROW(rmat.generate(), std::runtime_error);
+    EXPECT_THAT([&]() -> void { rmat.generate(); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("at most 2")));
 }
 
 TEST_F(GeneratorsGTest, testRmatGeneratorReduceNodesAcceptsMaximumEdgeFactor) {
