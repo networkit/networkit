@@ -34,5 +34,20 @@ class TestGraphTools(unittest.TestCase):
 		#Set {1,2} is independent
 		self.assertTrue(luby.isIndependentSet([False,True,True], G))	
 
+	def testLubyWithDeletedNodes(self):
+		# The internal vectors used to be sized after the number of nodes while being
+		# indexed by node id, which accessed memory out of bounds on graphs with deleted
+		# nodes.
+		G = nk.Graph(10)
+		for u, v in [(1, 2), (2, 3), (3, 4)]:
+			G.addEdge(u, v)
+		for u in range(5, 10):
+			G.removeNode(u)
+		luby = nk.independentset.Luby()
+		res = luby.run(G)
+		self.assertEqual(len(res), G.upperNodeIdBound())
+		self.assertTrue(luby.isIndependentSet(res, G))
+		self.assertGreaterEqual(sum(res), 1)
+
 if __name__ == "__main__":
 	unittest.main()

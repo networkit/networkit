@@ -15,9 +15,12 @@ std::vector<bool> Luby::run(const Graph &G) {
     if (G.isDirected()) {
         throw std::runtime_error("current implementation can only deal with undirected graphs");
     }
-    std::vector<bool> I(G.numberOfNodes(), false); // independent set $I = \emptyset$
+    // The vectors are indexed by node id, so they must be sized after the node id
+    // bound: on graphs with deleted nodes numberOfNodes() < upperNodeIdBound().
+    std::vector<bool> I(G.upperNodeIdBound(), false); // independent set $I = \emptyset$
     // instead of pruning the graph, store here whether a node in G is still in G'
-    std::vector<bool> V(G.numberOfNodes(), true);
+    std::vector<bool> V(G.upperNodeIdBound(), false);
+    G.forNodes([&](node u) { V[u] = true; });
 
     // test if there are no active nodes left (G' is empty)
     auto empty = [&]() {
@@ -43,7 +46,7 @@ std::vector<bool> Luby::run(const Graph &G) {
 
     while (!empty()) {
         // choose set S - weighted choice of active nodes with probability $1 / 2 \omega(v)$
-        std::vector<bool> S(G.numberOfNodes(), false);
+        std::vector<bool> S(G.upperNodeIdBound(), false);
 
         G.parallelForNodes([&](node u) {
             if (V[u]) {
