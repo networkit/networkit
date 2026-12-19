@@ -19,6 +19,33 @@ If you encounter any questions regarding NetworKit development open an issue on 
 - Adapt to the existing naming conventions. NetworKit generally uses lowerCamelCase
   for (global and local) variables and UpperCamelCase for classes.
 - We have a `.clang-format` file in the root directory for C++ code styling. To use it, call `clang-format -style=file <code-file>`. Note: We do not require all code to follow the coding style specified. However, it should be taken as a strong suggestion. If you use clang-format, add an extra line with `// networkit-format` before the includes.     
+- In new files, open namespaces as one nested definition: `namespace NetworKit::Traversal {`.
+- Do not add a second copy of a type alias or helper. Search for an existing one and move it to a shared header.
+- Give constants a name (`std::numeric_limits<uint64_t>::digits`, not `64`), put repeated bit arithmetic
+  into a helper, and use the utilities of `tlx`, for example `tlx::div_ceil`.
+- Use structured bindings for pairs and tuples: `const auto [u, v] = endpoints[id];`.
+- Split a long function such as `run()` along its phases, so that its main loop reads like the algorithm.
+
+### Input and Results
+
+- Enforce each precondition on the input with an exception whose message names it, or state it in the
+  documentation of the C++ code and of the Python binding.
+- Reject floating-point input that is not finite if the algorithm computes with it.
+- Do not let a sentinel value (`none`, `std::numeric_limits<T>::max()`) reach an index or a sum.
+- Return early for trivial input, before memory is allocated whose size depends on the input.
+- A result must be unambiguous for every accepted input. Reject an input for which it is not.
+
+### Writing Tests
+
+- Check the message of an expected exception, not only its type:
+  `EXPECT_THAT(callable, ThrowsMessage<std::runtime_error>(HasSubstr("...")))` in C++, `assertRaisesRegex` in Python.
+- Declare the GoogleMock matchers once per file (`using ::testing::HasSubstr;`, sorted) and use them without
+  the `testing::` prefix.
+- Compare containers with matchers (`SizeIs`, `IsEmpty`, `ElementsAre`, `UnorderedElementsAre`), not through
+  their size or a boolean.
+- Cover the inputs that the interface accepts or rejects: graphs with removed nodes, invalid arguments (also
+  through the Python binding), infinite edge weights, sums that overflow, parallel edges, and input with an
+  empty result.
 
 ###  Usage of Git
 
