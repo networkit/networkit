@@ -439,10 +439,14 @@ GraphT restoreGraph(std::span<const typename GraphT::NodeT> invertedIdMap, const
     GraphT Goriginal(invertedIdMap.back(), G.isWeighted(), G.isDirected());
 
     std::vector<bool> present(invertedIdMap.back(), false);
-    G.forNodes([&](NodeT u) { present[invertedIdMap[u]] = true; });
+    G.forNodes([&](NodeT u) {
+        assert(invertedIdMap[u] < invertedIdMap.back());
+        present[invertedIdMap[u]] = true;
+    });
     Goriginal.forNodes([&](NodeT u) {
-        if (!present[u])
+        if (!present[u]) {
             Goriginal.removeNode(u);
+        }
     });
     G.forEdges([&](NodeT u, NodeT v, EdgeWeightT w, edgeid) {
         Goriginal.addEdge(invertedIdMap[u], invertedIdMap[v], w);
