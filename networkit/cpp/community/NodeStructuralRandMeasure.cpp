@@ -51,7 +51,13 @@ double NodeStructuralRandMeasure::getDissimilarity(const Graph &G, const Partiti
     double A = n * (n - 1.0) / 2.0 + 2.0 * static_cast<double>(sumIntersection)
                - static_cast<double>(sumZeta + sumEta);
 
-    double rand = 1 - ((2 * A) * 1.0 / (n * (n - 1)));
+    double rand;
+    if (n > 1) { // no pairs of nodes exist for n <= 1; JaccardMeasure guards its
+                 // divisor the same way
+        rand = 1 - ((2 * A) * 1.0 / (n * (n - 1)));
+    } else {
+        rand = 0;
+    }
 
     // assert range [0, 1]
     assert(rand <= 1.0);

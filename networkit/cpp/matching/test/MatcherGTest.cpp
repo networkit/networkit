@@ -105,6 +105,36 @@ TEST_F(MatcherGTest, testPgaMatchingOnWeightedGraph) {
     EXPECT_NO_THROW(pgaMatcher.run());
 }
 
+TEST_F(MatcherGTest, testPgaMatchingNonPositiveWeights) {
+    // bestNeighbor was the sentinel node 0 and edges were only accepted when
+    // weight > 0: with non-positive weights v was matched with node 0, which can be
+    // dead or non-adjacent, corrupting the matching (or looping forever when v == 0).
+    Graph G(4, true);
+    G.addEdge(0, 1, 10.0);
+    G.addEdge(2, 3, -1.0);
+
+    PathGrowingMatcher pgaMatcher(G);
+    pgaMatcher.run();
+    Matching M = pgaMatcher.getMatching();
+
+    EXPECT_TRUE(M.isProper(G));
+    EXPECT_EQ(M.size(G), 1);
+    EXPECT_DOUBLE_EQ(10.0, M.weight(G));
+
+    // A single star with only non-positive weights: every extraction picked the
+    // sentinel neighbor 0, i.e. matched node 0 with itself and spun forever.
+    Graph S(4, true);
+    S.addEdge(0, 1, -1.0);
+    S.addEdge(0, 2, -2.0);
+    S.addEdge(0, 3, -3.0);
+
+    PathGrowingMatcher pgaStar(S);
+    pgaStar.run();
+    Matching MS = pgaStar.getMatching();
+    EXPECT_TRUE(MS.isProper(S));
+    EXPECT_EQ(MS.size(S), 0);
+}
+
 TEST_F(MatcherGTest, testPgaMatchingWithSelfLoops) {
     count n = 50;
     Graph G(n);

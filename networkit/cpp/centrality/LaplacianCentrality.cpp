@@ -36,7 +36,9 @@ void LaplacianCentrality::run() {
         return;
     }
 
-    G.parallelForNodes([&](node u) { scoreData[u] /= totalLaplacianEnergy; });
+    if (totalLaplacianEnergy > 0.0) {
+        G.parallelForNodes([&](node u) { scoreData[u] /= totalLaplacianEnergy; });
+    } // else: no edges, hence all energies are zero and the scores are already 0.0.
 
     hasRun = true;
 }

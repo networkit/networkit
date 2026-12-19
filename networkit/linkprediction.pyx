@@ -626,10 +626,11 @@ cdef class EvaluationMetric:
 		
 		Returns a pair of X- and Y-lists describing the evaluation curve generated from the given predictions.
 
-		The latest y-value will be used as a tie-breaker in case there are multiple y-values for one x-value.
-		Note that the given number of thresholds is an upper bound for the number of points returned. 
-		This is due to the fact that multiple y-values can map to one x-value in which case the tie-breaking 
-		behaviour described above will intervene.
+		Thresholds are only placed between predictions with different scores, and all points are kept,
+		so several points can share an x-value (e.g. on a vertical segment of a ROC curve). Points are
+		returned sorted by x-value, keeping the threshold order for equal x-values.
+		Note that the given number of thresholds is an upper bound for the number of points returned,
+		since thresholds that fall into a block of tied scores coincide.
 
 		Parameters
 		----------
