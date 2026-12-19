@@ -586,7 +586,7 @@ void randomizeWeights(GraphT &G, Distribution distr) {
     }
 }
 
-template <typename GraphT>
+template <class GraphT>
 std::vector<index> greedyEdgeColoring(const GraphT &graph) {
     using NodeT = typename GraphT::NodeT;
     using EdgeWeightT = typename GraphT::EdgeWeightT;

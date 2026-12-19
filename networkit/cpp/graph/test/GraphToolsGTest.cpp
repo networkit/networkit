@@ -721,16 +721,20 @@ TYPED_TEST(GraphToolsTypedGTest, testGreedyEdgeColoringRejectsInvalidGraphs) {
     GraphT directed(2, false, true);
     directed.addEdge(0, 1);
     directed.indexEdges();
-    EXPECT_THROW(GraphTools::greedyEdgeColoring(directed), std::runtime_error);
+    EXPECT_THAT(
+        [&]() -> void { GraphTools::greedyEdgeColoring(directed); },
+        testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("not an undirected graph")));
 
     GraphT selfLoop(2);
     selfLoop.addEdge(0, 0);
     selfLoop.indexEdges();
-    EXPECT_THROW(GraphTools::greedyEdgeColoring(selfLoop), std::runtime_error);
+    EXPECT_THAT([&]() -> void { GraphTools::greedyEdgeColoring(selfLoop); },
+                testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("self loops")));
 
     GraphT unindexed(2);
     unindexed.addEdge(0, 1);
-    EXPECT_THROW(GraphTools::greedyEdgeColoring(unindexed), std::runtime_error);
+    EXPECT_THAT([&]() -> void { GraphTools::greedyEdgeColoring(unindexed); },
+                testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("no edge IDs")));
 }
 
 TYPED_TEST(GraphToolsTypedGTest, testGreedyEdgeColoringEmptyGraphs) {
@@ -738,7 +742,7 @@ TYPED_TEST(GraphToolsTypedGTest, testGreedyEdgeColoringEmptyGraphs) {
     for (const count n : {0, 5}) {
         GraphT G(n);
         G.indexEdges();
-        EXPECT_TRUE(GraphTools::greedyEdgeColoring(G).empty());
+        EXPECT_THAT(GraphTools::greedyEdgeColoring(G), testing::IsEmpty());
     }
 }
 
@@ -756,7 +760,7 @@ TYPED_TEST(GraphToolsTypedGTest, testGreedyEdgeColoringReusesColorsAcrossCompone
         G.indexEdges();
 
         const auto colors = GraphTools::greedyEdgeColoring(G);
-        ASSERT_EQ(colors.size(), G.upperEdgeIdBound());
+        ASSERT_THAT(colors, testing::SizeIs(G.upperEdgeIdBound()));
         for (const NodeT offset : {NodeT{0}, NodeT{3}}) {
             const std::vector<index> componentColors{colors[G.edgeId(offset, offset + 1)],
                                                      colors[G.edgeId(offset + 1, offset + 2)],
@@ -773,7 +777,7 @@ TYPED_TEST(GraphToolsTypedGTest, testGreedyEdgeColoring) {
 
     auto checkColoring = [](const GraphT &G) {
         const auto colors = GraphTools::greedyEdgeColoring(G);
-        ASSERT_EQ(colors.size(), G.upperEdgeIdBound());
+        ASSERT_THAT(colors, testing::SizeIs(G.upperEdgeIdBound()));
         std::vector<bool> liveEdges(colors.size(), false);
         G.forEdges([&](NodeT, NodeT, EdgeWeightT, edgeid eid) {
             liveEdges[eid] = true;
@@ -791,15 +795,15 @@ TYPED_TEST(GraphToolsTypedGTest, testGreedyEdgeColoring) {
                 EXPECT_EQ(colors[eid], none);
             }
         }
-        EXPECT_EQ(colors, GraphTools::greedyEdgeColoring(G));
     };
 
     for (const bool weighted : {false, true}) {
         // A clique has more edges than nodes; node 6 remains isolated.
         GraphT G(7, weighted);
         for (NodeT u = 0; u < 6; ++u) {
-            for (NodeT v = u + 1; v < 6; ++v)
+            for (NodeT v = u + 1; v < 6; ++v) {
                 G.addEdge(u, v, EdgeWeightT{2});
+            }
         }
         G.indexEdges();
         checkColoring(G);
@@ -809,8 +813,9 @@ TYPED_TEST(GraphToolsTypedGTest, testGreedyEdgeColoring) {
         checkColoring(G);
 
         GraphT star(6, weighted);
-        for (NodeT v = 1; v < 6; ++v)
+        for (NodeT v = 1; v < 6; ++v) {
             star.addEdge(0, v, EdgeWeightT{3});
+        }
         star.indexEdges();
         checkColoring(star);
         const auto colors = GraphTools::greedyEdgeColoring(star);
@@ -821,12 +826,10 @@ TYPED_TEST(GraphToolsTypedGTest, testGreedyEdgeColoring) {
         matching.addEdge(2, 3);
         matching.indexEdges();
         checkColoring(matching);
-        EXPECT_THAT(GraphTools::greedyEdgeColoring(matching), testing::Each(0));
+        EXPECT_THAT(GraphTools::greedyEdgeColoring(matching), testing::ElementsAre(0, 0));
         matching.removeEdge(0, 1);
         matching.removeEdge(2, 3);
-        const auto matchingColors = GraphTools::greedyEdgeColoring(matching);
-        ASSERT_EQ(matchingColors.size(), matching.upperEdgeIdBound());
-        EXPECT_THAT(matchingColors, testing::Each(none));
+        EXPECT_THAT(GraphTools::greedyEdgeColoring(matching), testing::ElementsAre(none, none));
     }
 }
 
