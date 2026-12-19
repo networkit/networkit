@@ -102,8 +102,12 @@ TEST_P(TopClosenessGTest, testTopClosenessWithNodeList) {
 
 TEST_P(TopClosenessGTest, testTopClosenessInvalidK) {
     const Graph G(10);
-    EXPECT_THROW(TopCloseness(G, 0, useFirstHeu(), useSecondHeu()), std::runtime_error);
-    EXPECT_THROW(TopCloseness(G, 11, useFirstHeu(), useSecondHeu()), std::runtime_error);
+    const auto throwsInvalidK =
+        testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("k must be in"));
+    EXPECT_THAT([&]() -> void { TopCloseness(G, 0, useFirstHeu(), useSecondHeu()); },
+                throwsInvalidK);
+    EXPECT_THAT([&]() -> void { TopCloseness(G, 11, useFirstHeu(), useSecondHeu()); },
+                throwsInvalidK);
 }
 
 TEST_P(TopClosenessGTest, testTopClosenessEdgelessGraph) {
@@ -118,6 +122,35 @@ TEST_P(TopClosenessGTest, testTopClosenessEdgelessGraph) {
         EXPECT_EQ(topk.size(), topC.topkScoresList().size());
         EXPECT_EQ(topk.size(), std::set<node>(topk.begin(), topk.end()).size());
     }
+}
+
+TEST_P(TopClosenessGTest, testTopClosenessDirectedPathWithSink) {
+    Graph G(3, false, true);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    TopCloseness topC(G, 3, useFirstHeu(), useSecondHeu());
+    topC.run();
+    // The sink reaches no node, so its closeness is 0.
+    EXPECT_THAT(topC.topkNodesList(), testing::ElementsAre(0, 1, 2));
+    EXPECT_THAT(topC.topkScoresList(),
+                testing::ElementsAre(testing::DoubleEq(2.0 / 3.0), testing::DoubleEq(0.5), 0.0));
+}
+
+TEST_P(TopClosenessGTest, testTopClosenessRestrictedToFewerNodesThanK) {
+    Graph G(5);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 4);
+    TopCloseness topC(G, 3, useFirstHeu(), useSecondHeu());
+    // The list must outlive run(): TopCloseness keeps a pointer to it.
+    const std::vector<node> nodeList{0, 4};
+    topC.restrictTopKComputationToNodes(nodeList);
+    topC.run();
+    // Only the two restricted nodes can be returned, even though k = 3.
+    EXPECT_THAT(topC.topkNodesList(), testing::ElementsAre(0, 4));
+    EXPECT_THAT(topC.topkScoresList(),
+                testing::ElementsAre(testing::DoubleEq(0.4), testing::DoubleEq(0.4)));
 }
 
 TEST_P(TopHarmonicClosenessGTest, testTopHarmonicCloseness) {

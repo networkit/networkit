@@ -42,6 +42,7 @@ public:
      * degree.
      * @param sec_heu If true, the BFSbound is re-computed at each iteration. If
      * false, BFScut is used.
+     * @throws std::runtime_error if @a k is not in [1, n], where n is the number of nodes.
      */
     TopCloseness(const Graph &G, count k = 1, bool first_heu = true, bool sec_heu = true);
 
