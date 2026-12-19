@@ -18,6 +18,9 @@ void NetworKit::IntrapartitionDensity::run() {
     handler.assureRunning();
 
     G->forEdges([&](node u, node v) {
+        if ((*P)[u] == none) {
+            return; // unassigned nodes would index with none
+        }
         if ((*P)[u] == (*P)[v]) {
             ++intraEdges[(*P)[u]];
         }
@@ -25,7 +28,11 @@ void NetworKit::IntrapartitionDensity::run() {
 
     handler.assureRunning();
 
-    G->forNodes([&](node u) { ++clusterSizes[(*P)[u]]; });
+    G->forNodes([&](node u) {
+        if ((*P)[u] != none) {
+            ++clusterSizes[(*P)[u]];
+        }
+    });
 
     handler.assureRunning();
 
@@ -60,9 +67,16 @@ void NetworKit::IntrapartitionDensity::run() {
 
     handler.assureRunning();
 
-    unweightedAverage /= numClusters;
-    weightedAverage /= G->numberOfNodes();
+    if (numClusters > 0) {
+        unweightedAverage /= numClusters;
+    }
+    if (G->numberOfNodes() > 0) {
+        weightedAverage /= G->numberOfNodes();
+    }
 
-    globalValue = intraEdgesSum * 1.0 / possibleIntraEdgesSum;
+    // All-singleton (or empty) clusterings have no possible intra-cluster edge; the
+    // per-cluster loop counts such clusters as fully dense, so do the same here
+    // instead of dividing 0 by 0.
+    globalValue = (possibleIntraEdgesSum > 0) ? intraEdgesSum * 1.0 / possibleIntraEdgesSum : 1.0;
     hasRun = true;
 }
