@@ -243,6 +243,29 @@ class TestGraphIO(unittest.TestCase):
         finally:
             os.unlink(path)
 
+    def testEdgeListPartitionReaderMalformedInput(self):
+        # Blank and comment lines used to index split[0] out of bounds; lines without
+        # the cluster column indexed split[1] out of bounds; a node id below firstNode
+        # wrapped the unsigned index and (essentially) looped forever.
+        fd, path = tempfile.mkstemp(suffix=".dat")
+        os.close(fd)
+        try:
+            with open(path, "w") as f:
+                f.write("# comment\n\n1\t2\n2\t3\n")
+            reader = nk.graphio.EdgeListPartitionReader(1, "\t")
+            P = reader.read(path)
+            self.assertEqual(P.numberOfElements(), 2)
+
+            with open(path, "w") as f:
+                f.write("1\t2\n1\n")
+            self.assertRaises(RuntimeError, reader.read, path)
+
+            with open(path, "w") as f:
+                f.write("1\t2\n0\t3\n")
+            self.assertRaises(RuntimeError, reader.read, path)
+        finally:
+            os.unlink(path)
+
     def testEdgeListPartitionReaderDefaultSepChar(self):
         # The default separator used to be an apostrophe, not a tab, so the default
         # constructor silently failed to parse tab-separated partition files.
@@ -257,6 +280,72 @@ class TestGraphIO(unittest.TestCase):
             self.assertEqual(P[1], 3)
         finally:
             os.unlink(path)
+
+    def testBinaryPartitionRoundTripWithHoles(self):
+        # Width 4 truncated index::none to 0xFFFFFFFF and the reader turned that
+        # into a regular cluster id (fake cluster 4294967295, upperBound 2^32).
+        none_value = 2**64 - 1
+        P = nk.Partition(4)
+        P.setUpperBound(10)
+        P.addToSubset(7, 0)
+        P.addToSubset(7, 2)  # elements 1 and 3 stay unassigned
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "partition.bin")
+            nk.graphio.BinaryPartitionWriter().write(P, path)
+            Q = nk.graphio.BinaryPartitionReader().read(path)
+        self.assertEqual(Q[0], 7)
+        self.assertEqual(Q[1], none_value)
+        self.assertEqual(Q[2], 7)
+        self.assertEqual(Q[3], none_value)
+        self.assertEqual(Q.upperBound(), 8)
+
+    def testBinaryEdgeListPartitionRoundTripWithHoles(self):
+        # Same truncation of index::none as BinaryPartitionWriter: the fake cluster
+        # 4294967295 and an upper bound of 2^32 after the round-trip.
+        none_value = 2**64 - 1
+        P = nk.Partition(4)
+        P.setUpperBound(10)
+        P.addToSubset(7, 0)
+        P.addToSubset(7, 2)  # elements 1 and 3 stay unassigned
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "partition.bin")
+            nk.graphio.BinaryEdgeListPartitionWriter().write(P, path)
+            Q = nk.graphio.BinaryEdgeListPartitionReader().read(path)
+        self.assertEqual(Q[0], 7)
+        self.assertEqual(Q[1], none_value)
+        self.assertEqual(Q[2], 7)
+        self.assertEqual(Q[3], none_value)
+        self.assertEqual(Q.upperBound(), 8)
+
+
+class TestMatIO(unittest.TestCase):
+    def testWeightedRoundtrip(self):
+        G = nk.Graph(4, weighted=True)
+        G.addEdge(0, 1, 1.5)
+        G.addEdge(2, 3, 2.5)
+
+        for key in ("G", "X"):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = os.path.join(tmp, "graph.mat")
+                nk.graphio.MatWriter(key=key).write(G, path)
+                H = nk.graphio.MatReader(key=key).read(path)
+                self.assertEqual(H.numberOfNodes(), 4)
+                self.assertEqual(H.numberOfEdges(), 2)
+                self.assertTrue(H.isWeighted())
+                self.assertAlmostEqual(H.weight(0, 1), 1.5)
+                self.assertAlmostEqual(H.weight(2, 3), 2.5)
+
+    def testUnweightedRoundtrip(self):
+        G = nk.Graph(3)
+        G.addEdge(0, 1)
+        G.addEdge(1, 2)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "graph.mat")
+            nk.graphio.MatWriter().write(G, path)
+            H = nk.graphio.MatReader().read(path)
+            self.assertFalse(H.isWeighted())
+            self.assertEqual(H.numberOfEdges(), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

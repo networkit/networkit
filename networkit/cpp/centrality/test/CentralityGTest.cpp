@@ -10,6 +10,7 @@
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <numbers>
 #include <random>
 #include <stdexcept>
@@ -772,6 +773,25 @@ TEST_F(CentralityGTest, testPageRankOnEmptyGraph) {
     EXPECT_DOUBLE_EQ(pr.maximum(), 0.0);
 }
 
+TEST_F(CentralityGTest, testPageRankInvalidDampingFactor) {
+    const Graph G(3);
+    const auto throwsDamping =
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("damping factor"));
+    for (double damp : {-0.1, 1.0, 1.5, std::numeric_limits<double>::quiet_NaN()}) {
+        EXPECT_THAT([&]() -> void { PageRank(G, damp); }, throwsDamping);
+    }
+    EXPECT_NO_THROW(PageRank(G, 0.0));
+}
+
+TEST_F(CentralityGTest, testPageRankInvalidTolerance) {
+    const Graph G(3);
+    const auto throwsTolerance =
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("tolerance"));
+    for (double tol : {0.0, -1e-8, std::numeric_limits<double>::quiet_NaN()}) {
+        EXPECT_THAT([&]() -> void { PageRank(G, 0.85, tol); }, throwsTolerance);
+    }
+}
+
 TEST_P(CentralityGTest, testNormalizedPageRank) {
     /* Graph:
      0 <---> 1
@@ -1102,6 +1122,40 @@ TEST_F(CentralityGTest, testApproxClosenessCentralityOnToyGraph) {
     EXPECT_NEAR(0.625, cc2[4], tol);
     EXPECT_NEAR(0.5, cc2[5], tol);
     EXPECT_NEAR(0.2, maximum2, tol);
+}
+
+TEST_F(CentralityGTest, testApproxClosenessInvalidParameters) {
+    // Zero samples were only guarded by an assert; in release builds the score
+    // normalization divides by zero.
+    Graph G(6, false, false);
+    G.addEdge(0, 2);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(2, 4);
+    G.addEdge(3, 5);
+    G.addEdge(4, 5);
+
+    EXPECT_THAT([&]() -> void { ApproxCloseness(G, 0, 0.1, false); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("at least one sample is required")));
+    EXPECT_THAT([&]() -> void { ApproxCloseness(G, 6, -1.0, false); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("epsilon must not be negative")));
+}
+
+TEST_F(CentralityGTest, testEstimateBetweennessInvalidSampleCount) {
+    // Zero samples made the normalization divide by zero, yielding NaN scores.
+    Graph G(6, false, false);
+    G.addEdge(0, 2);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(2, 4);
+    G.addEdge(3, 5);
+    G.addEdge(4, 5);
+
+    EXPECT_THAT([&]() -> void { EstimateBetweenness(G, 0); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("at least one sample is required")));
 }
 
 TEST_F(CentralityGTest, testApproxClosenessCentralityOnDirectedToyGraph) {

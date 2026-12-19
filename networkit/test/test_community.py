@@ -131,6 +131,12 @@ class TestCommunity(unittest.TestCase):
 		self.assertIsInstance(GCT.isProperClustering(self.LL, PLMLLP), bool)
 		self.assertIsInstance(GCT.isSingletonClustering(self.LL, PLPLLP), bool)
 
+	def testGetImbalanceEmptyPartition(self):
+		# A partition without subsets crashed in std::max_element(end()).
+		G = nk.Graph(4)
+		P = nk.Partition(4)
+		self.assertRaises(RuntimeError, nk.community.GraphClusteringTools.getImbalance, P, G)
+
 	def testGetImbalanceWithoutGraph(self):
 		# The wrapper tested the always-truthy networkit.graph module instead of G, so
 		# the one-arg overload was never used and G=None was passed to the C++ call.
@@ -421,6 +427,21 @@ class TestCommunity(unittest.TestCase):
 		PLMLLP = PLMLL.getPartition()
 		Cov = nk.community.Coverage()
 		self.assertAlmostEqual(Cov.getQuality(PLMLLP, self.LL), 0.929, 3)
+
+	def testCoverageUnassignedPartition(self):
+		# Unassigned partition elements made the accumulation index out of bounds.
+		G = nk.Graph(5)
+		G.addEdge(0, 1)
+		G.addEdge(1, 2)
+		G.addEdge(2, 3)
+		Cov = nk.community.Coverage()
+		with self.assertRaises(ValueError):
+			Cov.getQuality(nk.Partition(5), G)
+		partial = nk.Partition(5)
+		for u in range(4):
+			partial[u] = 0
+		with self.assertRaises(ValueError):
+			Cov.getQuality(partial, G)
 
 if __name__ == "__main__":
 	unittest.main()
