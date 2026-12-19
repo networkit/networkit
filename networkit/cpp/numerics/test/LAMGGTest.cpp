@@ -311,6 +311,43 @@ void LAMGGTest::runTest() {
         throw std::logic_error("unhandled variant!");
 }
 
+TEST(LAMGGTest, disconnectedRelativeResidual) {
+    Graph graph(4);
+    graph.addEdge(0, 1);
+    graph.addEdge(2, 3);
+    Lamg<CSRMatrix> solver(1e-6);
+    solver.setup(CSRMatrix::laplacianMatrix(graph));
+
+    // With no iterations the residual is known exactly from the initial guess.
+    for (double scale : {1e-200, 1e-9, 1.0, 1e12, 1e180}) {
+        const Vector rhs{scale, -scale, 0.0, 0.0};
+        Vector zero(4);
+        const auto far = solver.solve(rhs, zero, 10000, 0);
+        EXPECT_FALSE(far.converged);
+        EXPECT_NEAR(far.residual / scale, std::sqrt(2.0), 1e-12);
+
+        Vector close{scale * (1.0 - 1e-7), 0.0, 0.0, 0.0};
+        const auto near = solver.solve(rhs, close, 10000, 0);
+        EXPECT_TRUE(near.converged);
+        EXPECT_NEAR(near.residual / scale, std::sqrt(2.0) * 1e-7, 1e-12);
+    }
+}
+
+TEST(LAMGGTest, disconnectedZeroTolerance) {
+    Graph graph(4);
+    graph.addEdge(0, 1);
+    graph.addEdge(2, 3);
+    Lamg<CSRMatrix> solver(0.0);
+    solver.setup(CSRMatrix::laplacianMatrix(graph));
+
+    // The relative residual rounds to zero, but the second component is not exact.
+    const Vector rhs{1e100, -1e100, 1e-250, -1e-250};
+    Vector result{1e100, 0.0, 0.0, 0.0};
+    const auto status = solver.solve(rhs, result, 10000, 0);
+    EXPECT_GT(status.residual, 0.0);
+    EXPECT_FALSE(status.converged);
+}
+
 TEST(LAMGGTest, starEliminatedToOneNode) {
     omp_set_num_threads(1);
 
