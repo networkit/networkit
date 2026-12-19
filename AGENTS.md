@@ -1,7 +1,8 @@
 # Instructions for AI Coding Agents
 
-[CONTRIBUTING.md](CONTRIBUTING.md) holds the project rules and the [developer guide](docs/DevGuide.rst) explains
-the code base. Read both before you change code. This file adds only what an agent needs on top of them.
+[CONTRIBUTING.md](CONTRIBUTING.md) holds the project policies and the [developer guide](docs/DevGuide.rst) the
+rules for code, input handling and tests. Read both before you change code. This file adds only what an agent
+needs on top of them.
 
 ## Build and Test
 
@@ -21,6 +22,7 @@ the code base. Read both before you change code. This file adds only what an age
 
 ## Pull Requests
 
-- Before you open or update a pull request, check the change against each rule in `CONTRIBUTING.md`, and run
-  the unit tests and `check_code.sh`.
+- Before you open or update a pull request, check the change against each rule in the sections "Style guide",
+  "Input and results" and "Unit Tests and Testing" of the developer guide, and run the unit tests and
+  `check_code.sh`.
 - Say in the description of the pull request that an AI agent wrote it, and name the agent.
