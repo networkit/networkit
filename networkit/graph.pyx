@@ -1904,15 +1904,16 @@ cdef class MinimumCycleBasis(Algorithm):
 	The trees are computed in parallel, and the result does not depend on the number of threads. All
 	trees are stored, which takes Θ(n²) memory, and the witnesses take N² bits for a basis of N
 	cycles. Each node contributes a candidate for every edge between two branches of its tree, so the
-	algorithm suits sparse graphs.
+	algorithm suits sparse graphs. A graph without cycles needs neither trees nor witnesses.
 
 	Unweighted graphs are treated as having unit weights, so that the basis has the fewest edges.
-	Every self-loop is a cycle of the basis.
+	Every self-loop is a cycle of the basis. Parallel edges are not supported: an indexed graph does
+	not give them distinct ids at both of their endpoints.
 
 	Parameters
 	----------
 	G : networkit.Graph
-		An undirected graph with positive edge weights.
+		An undirected graph without parallel edges, whose edge weights are positive and finite.
 	"""
 
 	def __cinit__(self, Graph G not None):

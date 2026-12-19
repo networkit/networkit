@@ -72,11 +72,17 @@ class TestGraph(unittest.TestCase):
         self.assertEqual(algo.getTotalWeight(), 6)
 
     def testMinimumCycleBasisInvalidInput(self):
-        with self.assertRaises(RuntimeError):
+        with self.assertRaisesRegex(RuntimeError, "must be undirected"):
             nk.graph.MinimumCycleBasis(nk.Graph(2, directed=True))
-        G = nk.Graph(2, weighted=True)
-        G.addEdge(0, 1, 0)
-        with self.assertRaises(RuntimeError):
+        for weight, message in [(0, "must be positive"), (float("inf"), "must be finite")]:
+            G = nk.Graph(2, weighted=True)
+            G.addEdge(0, 1, weight)
+            with self.assertRaisesRegex(RuntimeError, message):
+                nk.graph.MinimumCycleBasis(G)
+        G = nk.Graph(2)
+        G.addEdge(0, 1)
+        G.addEdge(0, 1)
+        with self.assertRaisesRegex(RuntimeError, "must not have parallel edges"):
             nk.graph.MinimumCycleBasis(G)
 
     def testConstructorWithCooAndNumNodes(self):
