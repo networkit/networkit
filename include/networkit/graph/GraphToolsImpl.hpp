@@ -603,7 +603,7 @@ std::vector<index> greedyEdgeColoring(const GraphT &graph) {
         throw std::runtime_error("The graph has no edge IDs!");
     }
 
-    std::vector<index> colors(graph.upperNodeIdBound(), none);
+    std::vector<index> colors(graph.upperEdgeIdBound(), none);
     // For each color, stores the edge ID for which it was last marked as forbidden.
     std::vector<edgeid> colorForbiddenForEdge;
 
