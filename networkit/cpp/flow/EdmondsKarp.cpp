@@ -24,45 +24,6 @@ EdmondsKarp::EdmondsKarp(const Graph &graph, node source, node sink)
     }
 }
 
-edgeweight EdmondsKarp::BFS(std::vector<node> &pred) const {
-    std::fill(pred.begin(), pred.end(), none);
-    pred.resize(graph->upperNodeIdBound(), none);
-    std::vector<edgeweight> gain(graph->upperNodeIdBound(), 0);
-
-    std::queue<node> Q;
-    Q.push(source);
-    pred[source] = source;
-    gain[source] = std::numeric_limits<edgeweight>::infinity();
-
-    do {
-        node u = Q.front();
-        Q.pop();
-
-        bool sinkReached = false;
-        graph->forNeighborsOf(u, [&](node, node v, edgeweight weight, edgeid eid) {
-            if ((pred[v] == none)
-                && ((u > v && flow[eid] < weight) || (u < v && -flow[eid] < weight))) {
-                // only add those neighbors with rest capacity and which were not discovered yet
-                pred[v] = u;
-                auto residFlow = u > v ? flow[eid] : -flow[eid];
-                gain[v] = std::min(gain[u], weight - residFlow);
-
-                if (v != sink && !sinkReached) {
-                    Q.push(v);
-                } else {
-                    sinkReached = true;
-                }
-            }
-        });
-
-        if (sinkReached) {
-            return gain[sink];
-        }
-    } while (!Q.empty());
-
-    return 0.0;
-}
-
 edgeweight EdmondsKarp::directedBFS(const std::vector<count> &reverseEdges,
                                     std::vector<node> &pred) const {
     std::fill(pred.begin(), pred.end(), none);
@@ -178,23 +139,74 @@ void EdmondsKarp::runDirected() {
 }
 
 void EdmondsKarp::runUndirected() {
-    std::vector<node> pred;
-    edgeweight gain = BFS(pred);
+    // Breadth-first search from the source (side 0) and from the sink (side 1), one level of the
+    // smaller frontier at a time, until they meet. In each round, the search from a side marks the
+    // nodes it reaches with 2 * round + side.
+    std::vector<count> reached(graph->upperNodeIdBound(), 0);
+    std::vector<std::pair<node, edgeid>> parent(graph->upperNodeIdBound());
+    std::vector<node> frontier[2], nextFrontier;
 
-    while (gain > 0) {
-        flowValue += gain;
-        node v = sink;
-        while (v != source) {
-            node u = pred[v];
-            edgeid eid = graph->edgeId(u, v);
-            if (u >= v) {
-                flow[eid] += gain;
-            } else {
-                flow[eid] -= gain;
+    // Flow is positive from the node with the larger id to the node with the smaller id.
+    auto flowAlong = [&](node u, node v, edgeid eid) { return u > v ? flow[eid] : -flow[eid]; };
+
+    for (count round = 1; source != sink; ++round) {
+        frontier[0] = {source};
+        frontier[1] = {sink};
+        reached[source] = 2 * round;
+        reached[sink] = 2 * round + 1;
+        // The edge joining the two searches, directed from the source to the sink.
+        node joinTail = none, joinHead = none;
+        edgeid joinEdge = none;
+
+        while (joinEdge == none && !frontier[0].empty() && !frontier[1].empty()) {
+            const count side = frontier[0].size() <= frontier[1].size() ? 0 : 1;
+            nextFrontier.clear();
+            for (node u : frontier[side]) {
+                graph->forNeighborsOf(u, [&](node, node v, edgeweight capacity, edgeid eid) {
+                    if (joinEdge != none || reached[v] == 2 * round + side) {
+                        return;
+                    }
+                    // A path uses the edge as u -> v on the source side, v -> u on the sink side.
+                    const node tail = side == 0 ? u : v;
+                    const node head = side == 0 ? v : u;
+                    if (flowAlong(tail, head, eid) >= capacity) {
+                        return;
+                    }
+                    if (reached[v] == 2 * round + 1 - side) {
+                        joinTail = tail;
+                        joinHead = head;
+                        joinEdge = eid;
+                    } else {
+                        reached[v] = 2 * round + side;
+                        parent[v] = {u, eid};
+                        nextFrontier.push_back(v);
+                    }
+                });
+                if (joinEdge != none) {
+                    break;
+                }
             }
-            v = u;
+            frontier[side].swap(nextFrontier);
         }
-        gain = BFS(pred);
+        if (joinEdge == none) {
+            break;
+        }
+
+        auto forEdgesOfPath = [&](auto handle) {
+            handle(joinTail, joinHead, joinEdge);
+            for (node v = joinTail; v != source; v = parent[v].first) {
+                handle(parent[v].first, v, parent[v].second);
+            }
+            for (node v = joinHead; v != sink; v = parent[v].first) {
+                handle(v, parent[v].first, parent[v].second);
+            }
+        };
+        edgeweight gain = std::numeric_limits<edgeweight>::max();
+        forEdgesOfPath([&](node u, node v, edgeid eid) {
+            gain = std::min(gain, graph->weight(u, v) - flowAlong(u, v, eid));
+        });
+        forEdgesOfPath([&](node u, node v, edgeid eid) { flow[eid] += u > v ? gain : -gain; });
+        flowValue += gain;
     }
 }
 
