@@ -787,8 +787,9 @@ TYPED_TEST(GraphToolsTypedGTest, testGreedyEdgeColoring) {
             });
         });
         for (edgeid eid = 0; eid < colors.size(); ++eid) {
-            if (!liveEdges[eid])
+            if (!liveEdges[eid]) {
                 EXPECT_EQ(colors[eid], none);
+            }
         }
         EXPECT_EQ(colors, GraphTools::greedyEdgeColoring(G));
     };
@@ -823,8 +824,9 @@ TYPED_TEST(GraphToolsTypedGTest, testGreedyEdgeColoring) {
         EXPECT_THAT(GraphTools::greedyEdgeColoring(matching), testing::Each(0));
         matching.removeEdge(0, 1);
         matching.removeEdge(2, 3);
-        ASSERT_EQ(colors.size(), matching.upperEdgeIdBound());
-        EXPECT_THAT(GraphTools::greedyEdgeColoring(matching), testing::Each(none));
+        const auto matchingColors = GraphTools::greedyEdgeColoring(matching);
+        ASSERT_EQ(matchingColors.size(), matching.upperEdgeIdBound());
+        EXPECT_THAT(matchingColors, testing::Each(none));
     }
 }
 
