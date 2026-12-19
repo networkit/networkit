@@ -3,14 +3,14 @@ from contextlib import redirect_stdout
 from io import StringIO
 import unittest
 import os
-import networkit as nk 
+import networkit as nk
 
 
 class TestCommunity(unittest.TestCase):
 
 	def setUp(self):
 		self.L = nk.readGraph("input/looptest1.gml", nk.Format.GML) #without self-loops
-		self.LL = nk.readGraph("input/looptest2.gml", nk.Format.GML) #with self-loops	
+		self.LL = nk.readGraph("input/looptest2.gml", nk.Format.GML) #with self-loops
 
 	def testCutClustering(self):
 		CL = nk.community.CutClustering(self.L, 0.2)
@@ -421,6 +421,425 @@ class TestCommunity(unittest.TestCase):
 		PLMLLP = PLMLL.getPartition()
 		Cov = nk.community.Coverage()
 		self.assertAlmostEqual(Cov.getQuality(PLMLLP, self.LL), 0.929, 3)
+
+	def testGCTGetImbalance(self):
+		GCT = nk.community.GraphClusteringTools
+		G = nk.Graph(3)
+
+		# fully assigned: max subset size 3, average ceil(4 / 2) = 2, imbalance 3 / 2
+		unbalanced = nk.Partition(data=[0, 0, 0, 1])
+		self.assertAlmostEqual(GCT.getImbalance(unbalanced), 1.5)
+		self.assertAlmostEqual(GCT.getImbalance(unbalanced, G), 1.5)
+
+		# fully assigned and balanced: max subset size 2, average 2, imbalance 1
+		balanced = nk.Partition(data=[0, 0, 1, 1])
+		self.assertAlmostEqual(GCT.getImbalance(balanced), 1.0)
+		self.assertAlmostEqual(GCT.getImbalance(balanced, G), 1.0)
+
+		# right length for the graph, all elements are unassigned i.e. partition has no subsets
+		zeta = nk.Partition(data=[nk.none, nk.none, nk.none])
+		with self.assertRaises(RuntimeError):
+			GCT.getImbalance(zeta)
+		with self.assertRaises(RuntimeError):
+			GCT.getImbalance(zeta, G)
+
+		# right length for the graph, but some elements are unassigned
+		eta = nk.Partition(data=[0, nk.none, nk.none])
+		GCT.getImbalance(eta, G)
+
+		# longer than the graph
+		# all graph nodes are unassigned, but the elements outside G are assigned so the partition has
+		# more than zero subsets
+		theta = nk.Partition(data=[nk.none, nk.none, nk.none, 0])
+		GCT.getImbalance(theta, G)
+
+		with self.assertRaises(TypeError):
+			GCT.getImbalance(None)
+
+	def testGCTCommunicationGraphWithNoneNodes(self):
+		GCT = nk.community.GraphClusteringTools
+
+		# nodes 1 and 2 are unassigned: edges 0-1 (assigned-none), 1-2 (none-none) and 2-3
+		# (none-assigned) are skipped, only 0-3 (assigned-assigned) remains
+		zeta = nk.Partition(data=[0, nk.none, nk.none, 1])
+
+		# non-contiguous subset ids: communicationGraph numbers them in subset order, so the result must be the same as for zeta
+		sparse = nk.Partition(data=[5, nk.none, nk.none, 9])
+
+		# correct length, all elements assigned
+		full = nk.Partition(data=[0, 0, 1, 2])
+
+		# longer than the graph, holey only past the graph, results must be the same as full
+		holeyPastGraph = nk.Partition(data=[0, 0, 1, 2, nk.none, nk.none, 3, 4])
+
+		# unweighted
+		G = nk.Graph(4)
+		G.addEdge(0, 1)
+		G.addEdge(0, 3)
+		G.addEdge(1, 2)
+		G.addEdge(2, 3)
+
+		cg = GCT.communicationGraph(G, zeta)
+		self.assertEqual(cg.numberOfNodes(), 2)
+		self.assertEqual(cg.numberOfEdges(), 1)
+		self.assertAlmostEqual(cg.totalEdgeWeight(), 1.0)
+
+		cgSparse = GCT.communicationGraph(G, sparse)
+		self.assertEqual(cgSparse.numberOfNodes(), 2)
+		self.assertEqual(cgSparse.numberOfEdges(), 1)
+		self.assertAlmostEqual(cgSparse.totalEdgeWeight(), 1.0)
+
+		# must match the result for zeta
+		self.assertEqual(cgSparse.numberOfNodes(), cg.numberOfNodes())
+		self.assertEqual(cgSparse.numberOfEdges(), cg.numberOfEdges())
+		self.assertAlmostEqual(cgSparse.totalEdgeWeight(), cg.totalEdgeWeight())
+		# the input partition is not renumbered
+		self.assertEqual(sparse[0], 5)
+		self.assertEqual(sparse[3], 9)
+
+		# holey only past the graph must give the same edges and weights as full
+		cgFull = GCT.communicationGraph(G, full)
+		cgHoleyPastGraph = GCT.communicationGraph(G, holeyPastGraph)
+		self.assertEqual(cgHoleyPastGraph.numberOfNodes(), cgFull.numberOfNodes())
+		self.assertEqual(cgHoleyPastGraph.numberOfEdges(), cgFull.numberOfEdges())
+		self.assertAlmostEqual(cgHoleyPastGraph.totalEdgeWeight(), cgFull.totalEdgeWeight())
+
+		# remove node 2, so subset 1 has no live members anymore and does not result in a node in the communication graph
+		G.removeNode(2)
+		cgRemoveNode = GCT.communicationGraph(G, full)
+		self.assertEqual(cgRemoveNode.numberOfNodes(), cgFull.numberOfNodes()-1)
+		self.assertEqual(cgRemoveNode.numberOfEdges(), cgFull.numberOfEdges()-2)
+		self.assertAlmostEqual(cgRemoveNode.totalEdgeWeight(), cgFull.totalEdgeWeight() - 1.0 - 1.0)
+
+		# empty graph and empty partition give an empty communication graph
+		cgEmpty = GCT.communicationGraph(nk.Graph(0), nk.Partition(0))
+		self.assertEqual(cgEmpty.numberOfNodes(), 0)
+		self.assertEqual(cgEmpty.numberOfEdges(), 0)
+
+		# same for weighted
+		weighted = nk.Graph(4, weighted=True)
+		weighted.addEdge(0, 1, 0.5)
+		weighted.addEdge(0, 3, 2.5)
+		weighted.addEdge(1, 2, 3.0)
+		weighted.addEdge(2, 3, 1.5)
+
+		cgWeighted = GCT.communicationGraph(weighted, zeta)
+		self.assertEqual(cgWeighted.numberOfNodes(), 2)
+		self.assertEqual(cgWeighted.numberOfEdges(), 1)
+		self.assertAlmostEqual(cgWeighted.totalEdgeWeight(), 2.5)
+
+		cgSparseWeighted = GCT.communicationGraph(weighted, sparse)
+		self.assertEqual(cgSparseWeighted.numberOfNodes(), 2)
+		self.assertEqual(cgSparseWeighted.numberOfEdges(), 1)
+		self.assertAlmostEqual(cgSparseWeighted.totalEdgeWeight(), 2.5)
+
+		self.assertEqual(cgSparseWeighted.numberOfNodes(), cgWeighted.numberOfNodes())
+		self.assertEqual(cgSparseWeighted.numberOfEdges(), cgWeighted.numberOfEdges())
+		self.assertAlmostEqual(cgSparseWeighted.totalEdgeWeight(), cgWeighted.totalEdgeWeight())
+
+		cgFullWeighted = GCT.communicationGraph(weighted, full)
+		cgHoleyPastGraphWeighted = GCT.communicationGraph(weighted, holeyPastGraph)
+		self.assertEqual(cgHoleyPastGraphWeighted.numberOfNodes(), cgFullWeighted.numberOfNodes())
+		self.assertEqual(cgHoleyPastGraphWeighted.numberOfEdges(), cgFullWeighted.numberOfEdges())
+		self.assertAlmostEqual(cgHoleyPastGraphWeighted.totalEdgeWeight(), cgFullWeighted.totalEdgeWeight())
+
+		weighted.removeNode(2)
+		cgRemoveNodeWeighted = GCT.communicationGraph(weighted, full)
+		self.assertEqual(cgRemoveNodeWeighted.numberOfNodes(), cgFullWeighted.numberOfNodes()-1)
+		self.assertEqual(cgRemoveNodeWeighted.numberOfEdges(), cgFullWeighted.numberOfEdges()-2)
+		self.assertAlmostEqual(cgRemoveNodeWeighted.totalEdgeWeight(), cgFullWeighted.totalEdgeWeight() - 3.0 - 1.5)
+
+		cgEmptyWeighted = GCT.communicationGraph(nk.Graph(0, weighted=True), nk.Partition(0))
+		self.assertEqual(cgEmptyWeighted.numberOfNodes(), 0)
+		self.assertEqual(cgEmptyWeighted.numberOfEdges(), 0)
+
+		with self.assertRaises(TypeError):
+			GCT.communicationGraph(None, zeta)
+		with self.assertRaises(TypeError):
+			GCT.communicationGraph(G, None)
+
+	def testGCTCommunicationGraphMalformedInput(self):
+		GCT = nk.community.GraphClusteringTools
+
+		zeta = nk.Partition(data=[0, 0])
+		eta = nk.Partition(data=[0, nk.none, 1])
+
+		# unweighted
+		G = nk.Graph(4)
+		G.addEdge(0, 1)
+		G.addEdge(2, 3)
+
+		# short partition
+		with self.assertRaises(ValueError):
+			GCT.communicationGraph(G, zeta)
+
+		G.removeNode(1)
+
+		# eta length now matches number of nodes in graph but node 3 not covered
+		self.assertEqual(G.numberOfNodes(), eta.numberOfElements())
+		with self.assertRaises(ValueError):
+			GCT.communicationGraph(G, eta)
+
+		G.removeNode(3)
+
+		# eta now covers all nodes: nodes 0 and 2 are in different subsets, both edges were removed
+		cg = GCT.communicationGraph(G, eta)
+		self.assertEqual(cg.numberOfNodes(), 2)
+		self.assertEqual(cg.numberOfEdges(), 0)
+
+		# same for weighted
+		weighted = nk.Graph(4, weighted=True)
+		weighted.addEdge(0, 1, 0.5)
+		weighted.addEdge(2, 3, 1.5)
+		with self.assertRaises(ValueError):
+			GCT.communicationGraph(weighted, zeta)
+		weighted.removeNode(1)
+		self.assertEqual(weighted.numberOfNodes(), eta.numberOfElements())
+		with self.assertRaises(ValueError):
+			GCT.communicationGraph(weighted, eta)
+		weighted.removeNode(3)
+		cgWeighted = GCT.communicationGraph(weighted, eta)
+		self.assertEqual(cgWeighted.numberOfNodes(), 2)
+		self.assertEqual(cgWeighted.numberOfEdges(), 0)
+
+	def testGCTWeightedDegreeWithCluster(self):
+		GCT = nk.community.GraphClusteringTools
+
+		# holey[0] = 0, holey[1] = none, holey[2] = none, holey[3] = 1
+		holey = nk.Partition(data=[0, nk.none, nk.none, 1])
+		full = nk.Partition(data=[0, 0, 1, 1])
+		# longer than the graph, holey only past the graph, results must be the same as full
+		holeyPastGraph = nk.Partition(data=[0, 0, 1, 1, nk.none, 2])
+		shortPartition = nk.Partition(data=[0, 0, 0])
+
+		# unweighted
+		G = nk.Graph(4)
+		G.addEdge(0, 1)
+		G.addEdge(0, 3)
+		G.addEdge(1, 2)
+		G.addEdge(2, 3)
+
+		# node 3 has neighbors 0 and 2 but only 0 is in partition subset 0, 2 is unassigned and is ignored
+		self.assertAlmostEqual(GCT.weightedDegreeWithCluster(G, holey, 3, 0), 1.0)
+		# node 2 has neighbors 1 (unassigned) and 3 (subset 1), so nothing counts for subset 0
+		self.assertAlmostEqual(GCT.weightedDegreeWithCluster(G, holey, 2, 0), 0.0)
+		self.assertAlmostEqual(GCT.weightedDegreeWithCluster(G, holey, 2, nk.none), 1.0)
+		G.removeNode(1)
+		self.assertAlmostEqual(GCT.weightedDegreeWithCluster(G, holey, 2, nk.none), 0.0)
+
+		# shortPartition has as many entries as G has live nodes, but node 3 is past its end
+		with self.assertRaises(ValueError):
+			GCT.weightedDegreeWithCluster(G, shortPartition, 2, 0)
+
+		# node 1 no longer in graph
+		with self.assertRaises(ValueError):
+			GCT.weightedDegreeWithCluster(G, holey, 1, 0)
+
+		G.restoreNode(1)
+		G.addEdge(0, 1)
+		G.addEdge(1, 2)
+
+		# node 42 not in graph
+		with self.assertRaises(ValueError):
+			GCT.weightedDegreeWithCluster(G, full, 42, 0)
+
+		# holeyPastGraph must give the same degrees as full for every node and cluster
+		for u in G.iterNodes():
+			for cid in [0, 1, nk.none]:
+				self.assertAlmostEqual(GCT.weightedDegreeWithCluster(G, holeyPastGraph, u, cid),
+					GCT.weightedDegreeWithCluster(G, full, u, cid))
+
+		# short partition does not cover all nodes
+		with self.assertRaises(ValueError):
+			GCT.weightedDegreeWithCluster(G, shortPartition, 2, 0)
+
+		G.removeNode(3)
+
+		# short partition is now long enough after node 3 has been removed
+		self.assertAlmostEqual(GCT.weightedDegreeWithCluster(G, shortPartition, 2, 0), 1.0)
+
+		# empty graph: node 0 does not exist
+		with self.assertRaises(ValueError):
+			GCT.weightedDegreeWithCluster(nk.Graph(0), nk.Partition(0), 0, 0)
+
+		# same for weighted
+		weighted = nk.Graph(4, weighted=True)
+		weighted.addEdge(0, 1, 0.5)
+		weighted.addEdge(0, 3, 2.5)
+		weighted.addEdge(1, 2, 3.0)
+		weighted.addEdge(2, 3, 1.5)
+		self.assertAlmostEqual(GCT.weightedDegreeWithCluster(weighted, holey, 3, 0), 2.5)
+		self.assertAlmostEqual(GCT.weightedDegreeWithCluster(weighted, holey, 2, 0), 0.0)
+		self.assertAlmostEqual(GCT.weightedDegreeWithCluster(weighted, holey, 2, nk.none), 3.0)
+		weighted.removeNode(1)
+		self.assertAlmostEqual(GCT.weightedDegreeWithCluster(weighted, holey, 2, nk.none), 0.0)
+		with self.assertRaises(ValueError):
+			GCT.weightedDegreeWithCluster(weighted, holey, 1, 0)
+		with self.assertRaises(ValueError):
+			GCT.weightedDegreeWithCluster(weighted, shortPartition, 2, 0)
+		weighted.restoreNode(1)
+		weighted.addEdge(0, 1, 0.5)
+		weighted.addEdge(1, 2, 3.0)
+		with self.assertRaises(ValueError):
+			GCT.weightedDegreeWithCluster(weighted, full, 42, 0)
+		for u in weighted.iterNodes():
+			for cid in [0, 1, nk.none]:
+				self.assertAlmostEqual(GCT.weightedDegreeWithCluster(weighted, holeyPastGraph, u, cid),
+					GCT.weightedDegreeWithCluster(weighted, full, u, cid))
+		with self.assertRaises(ValueError):
+			GCT.weightedDegreeWithCluster(weighted, shortPartition, 2, 0)
+		weighted.removeNode(3)
+		self.assertAlmostEqual(GCT.weightedDegreeWithCluster(weighted, shortPartition, 2, 0), 3.0)
+		with self.assertRaises(ValueError):
+			GCT.weightedDegreeWithCluster(nk.Graph(0, weighted=True), nk.Partition(0), 0, 0)
+
+		with self.assertRaises(TypeError):
+			GCT.weightedDegreeWithCluster(None, holey, 0, 0)
+		with self.assertRaises(TypeError):
+			GCT.weightedDegreeWithCluster(weighted, None, 0, 0)
+
+	def testGCTIsProperClustering(self):
+		GCT = nk.community.GraphClusteringTools
+		G = nk.Graph(3)
+
+		# sanity check
+		self.assertTrue(GCT.isProperClustering(G, nk.Partition(data=[0, 1, 2])))
+		self.assertFalse(GCT.isProperClustering(G, nk.Partition(data=[0, nk.none, 0])))
+
+		# ignore partition past G
+		self.assertTrue(GCT.isProperClustering(G, nk.Partition(data=[0, 1, 2, 7, 7])))
+		self.assertTrue(GCT.isProperClustering(G, nk.Partition(data=[0, 1, 2, nk.none, 7])))
+
+		# malformed partitions
+		self.assertFalse(GCT.isProperClustering(G, nk.Partition(data=[0, nk.none, 0])))
+		self.assertFalse(GCT.isProperClustering(G, nk.Partition(data=[0, 0])))
+
+		G.removeNode(1)
+		self.assertTrue(GCT.isProperClustering(G, nk.Partition(data=[0, nk.none, 0])))
+
+		G.restoreNode(1)
+		G.removeNode(2)
+		self.assertTrue(GCT.isProperClustering(G, nk.Partition(data=[0, 0])))
+
+		self.assertTrue(GCT.isProperClustering(nk.Graph(0), nk.Partition(0)))
+
+		with self.assertRaises(TypeError):
+			GCT.isProperClustering(None, nk.Partition(0))
+		with self.assertRaises(TypeError):
+			GCT.isProperClustering(G, None)
+
+	def testGCTIsOneClustering(self):
+		GCT = nk.community.GraphClusteringTools
+		G = nk.Graph(3)
+
+		# sanity check
+		self.assertTrue(GCT.isOneClustering(G, nk.Partition(data=[0, 0, 0])))
+		self.assertFalse(GCT.isOneClustering(G, nk.Partition(data=[0, 1, 0])))
+
+		# ignore partition past G
+		self.assertTrue(GCT.isOneClustering(G, nk.Partition(data=[0, 0, 0, 7, 7])))
+		self.assertTrue(GCT.isOneClustering(G, nk.Partition(data=[0, 0, 0, nk.none, 7])))
+
+		# malformed partitions
+		self.assertFalse(GCT.isOneClustering(G, nk.Partition(data=[0, nk.none, 0])))
+		self.assertFalse(GCT.isOneClustering(G, nk.Partition(data=[0, 0])))
+
+		G.removeNode(1)
+		self.assertTrue(GCT.isOneClustering(G, nk.Partition(data=[0, nk.none, 0])))
+
+		G.restoreNode(1)
+		G.removeNode(2)
+		self.assertTrue(GCT.isOneClustering(G, nk.Partition(data=[0, 0])))
+
+		self.assertTrue(GCT.isOneClustering(nk.Graph(0), nk.Partition(0)))
+
+		with self.assertRaises(TypeError):
+			GCT.isOneClustering(None, nk.Partition(0))
+		with self.assertRaises(TypeError):
+			GCT.isOneClustering(G, None)
+
+	def testGCTIsSingletonClustering(self):
+		GCT = nk.community.GraphClusteringTools
+		G = nk.Graph(3)
+
+		# sanity check
+		self.assertTrue(GCT.isSingletonClustering(G, nk.Partition(data=[0, 1, 2])))
+		self.assertFalse(GCT.isSingletonClustering(G, nk.Partition(data=[0, 0, 2])))
+
+		# ignore partition past G
+		self.assertTrue(GCT.isSingletonClustering(G, nk.Partition(data=[0, 1, 2, 2, 2])))
+		self.assertTrue(GCT.isSingletonClustering(G, nk.Partition(data=[0, 1, 2, nk.none, 3])))
+
+		# malformed partitions
+		self.assertFalse(GCT.isSingletonClustering(G, nk.Partition(data=[0, nk.none, 2])))
+		self.assertFalse(GCT.isSingletonClustering(G, nk.Partition(data=[0, 1])))
+
+		G.removeNode(1)
+		self.assertTrue(GCT.isSingletonClustering(G, nk.Partition(data=[0, nk.none, 2])))
+
+		G.restoreNode(1)
+		G.removeNode(2)
+		self.assertTrue(GCT.isSingletonClustering(G, nk.Partition(data=[0, 1])))
+
+		self.assertTrue(GCT.isSingletonClustering(nk.Graph(0), nk.Partition(0)))
+
+		with self.assertRaises(TypeError):
+			GCT.isSingletonClustering(None, nk.Partition(0))
+		with self.assertRaises(TypeError):
+			GCT.isSingletonClustering(G, None)
+
+	def testGCTEqualClustering(self):
+		GCT = nk.community.GraphClusteringTools
+		K3 = nk.Graph(3)
+		K3.addEdge(0, 1)
+		K3.addEdge(0, 2)
+		K3.addEdge(1, 2)
+
+		# sanity check
+		self.assertTrue(GCT.equalClustering(nk.Partition(data=[0, 0, 1]), nk.Partition(data=[5, 5, 7]), K3))
+		self.assertFalse(GCT.equalClustering(nk.Partition(data=[0, 0, 1]), nk.Partition(data=[0, 1, 1]), K3))
+
+		# short partitions
+		with self.assertRaises(ValueError):
+			GCT.equalClustering(nk.Partition(data=[0, 0]), nk.Partition(data=[0, 0, 1]), K3)
+		with self.assertRaises(ValueError):
+			GCT.equalClustering(nk.Partition(data=[0, 0, 1]), nk.Partition(data=[0, 0]), K3)
+
+		# short partition now covers all nodes after node 2 has been removed
+		K3.removeNode(2)
+		self.assertTrue(GCT.equalClustering(nk.Partition(data=[0, 0]), nk.Partition(data=[0, 0, 1]), K3))
+		self.assertTrue(GCT.equalClustering(nk.Partition(data=[0, 0, 1]), nk.Partition(data=[0, 0]), K3))
+		# the only remaining edge 0-1 disagrees
+		self.assertFalse(GCT.equalClustering(nk.Partition(data=[0, 0]), nk.Partition(data=[0, 1]), K3))
+
+		# isolated nodes are ignored: graph with only the edge 1-2, nodes 0 and 3 isolated
+		G = nk.Graph(4)
+		G.addEdge(1, 2)
+
+		# nodes 0 and 3 differ between zeta and eta, but the edge 1-2 agrees
+		self.assertTrue(GCT.equalClustering(nk.Partition(data=[0, 0, 0, 0]), nk.Partition(data=[0, 1, 1, 2]), G))
+
+		# the edge 1-2 disagrees, so the clusterings are not equal
+		self.assertFalse(GCT.equalClustering(nk.Partition(data=[0, 0, 0, 0]), nk.Partition(data=[0, 0, 1, 1]), G))
+
+		# none on isolated nodes is ignored as well
+		self.assertTrue(GCT.equalClustering(nk.Partition(data=[nk.none, 0, 0, nk.none]), nk.Partition(data=[0, 0, 0, 0]), G))
+
+		# node 0 removed: zeta has as many entries as G has live nodes, but node 3 is past its end
+		G.removeNode(0)
+		with self.assertRaises(ValueError):
+			GCT.equalClustering(nk.Partition(data=[0, 0, 0]), nk.Partition(data=[0, 0, 0, 0]), G)
+
+		with self.assertRaises(TypeError):
+			GCT.equalClustering(None, nk.Partition(0), G)
+		with self.assertRaises(TypeError):
+			GCT.equalClustering(nk.Partition(0), None, G)
+		with self.assertRaises(TypeError):
+			GCT.equalClustering(nk.Partition(0), nk.Partition(0), None)
+
+		# empty graph and empty partitions: nothing to compare, so they are equal
+		self.assertTrue(GCT.equalClustering(nk.Partition(0), nk.Partition(0), nk.Graph(0)))
+
 
 if __name__ == "__main__":
 	unittest.main()

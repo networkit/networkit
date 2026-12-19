@@ -45,7 +45,7 @@ float getImbalance(const Partition &zeta, const Graph &graph);
  * @param zeta Partition, which contains information about clusters in the graph
  * @return communication graph
  */
-Graph communicationGraph(const Graph &graph, Partition &zeta);
+Graph communicationGraph(const Graph &graph, const Partition &zeta);
 
 /**
  * Get weightedDegree of node u for a cluster (represented by a partition) of index cid.
@@ -86,14 +86,14 @@ bool isSingletonClustering(const Graph &G, const Partition &zeta);
 bool isOneClustering(const Graph &G, const Partition &zeta);
 
 /**
- * Check whether two paritions are equal for a given graph
+ * Check whether two partitions are equal for a given graph
  *
  * @param graph The input graph
  * @param zeta Partition, which contains information about clusters in the graph
  * @param eta Partition, which contains information about clusters in the graph
  * @return True if both partitions are the same, False if not
  */
-bool equalClusterings(const Partition &zeta, const Partition &eta, Graph &G);
+bool equalClusterings(const Partition &zeta, const Partition &eta, const Graph &G);
 
 } // namespace GraphClusteringTools
 
