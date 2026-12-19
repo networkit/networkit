@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import unittest
 import os
+import tempfile
 import networkit as nk
 
 
@@ -222,9 +223,6 @@ class TestGraphIO(unittest.TestCase):
             self.assertEqual(nkmagicbits, b"nkbg004")
 
     def testEdgeListPartitionReaderMalformedInput(self):
-        import os
-        import tempfile
-
         # Blank and comment lines used to index split[0] out of bounds; lines without
         # the cluster column indexed split[1] out of bounds; a node id below firstNode
         # wrapped the unsigned index and (essentially) looped forever.

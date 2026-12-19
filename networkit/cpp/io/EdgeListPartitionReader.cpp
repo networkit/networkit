@@ -6,6 +6,7 @@
  */
 
 #include <cstdint>
+#include <stdexcept>
 
 #include <networkit/io/EdgeListPartitionReader.hpp>
 

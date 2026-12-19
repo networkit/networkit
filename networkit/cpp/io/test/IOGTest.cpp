@@ -455,7 +455,9 @@ TEST_F(IOGTest, testEdgeListPartitionReaderMalformedInput) {
         file.close();
 
         EdgeListPartitionReader reader(1);
-        EXPECT_THROW(reader.read(path), std::runtime_error);
+        EXPECT_THAT(
+            [&]() -> void { reader.read(path); },
+            testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("malformed line")));
         std::filesystem::remove(path);
     }
 
@@ -467,7 +469,9 @@ TEST_F(IOGTest, testEdgeListPartitionReaderMalformedInput) {
         file.close();
 
         EdgeListPartitionReader reader(1);
-        EXPECT_THROW(reader.read(path), std::runtime_error);
+        EXPECT_THAT([&]() -> void { reader.read(path); },
+                    testing::ThrowsMessage<std::runtime_error>(
+                        testing::HasSubstr("node id below firstNode")));
         std::filesystem::remove(path);
     }
 }
