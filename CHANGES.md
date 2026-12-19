@@ -1,6 +1,13 @@
 
 # API Breaking Changes
 
+## Unreleased changes in behavior
+
+- `DenseMatrix` now throws `std::invalid_argument` for invalid dimensions, indices, and vector
+  orientations instead of relying on assertions or undefined behavior. `DenseMatrix::LUSolve`
+  throws `std::runtime_error` for a zero pivot instead of returning infinite or NaN values, and
+  empty LU decomposition and solve operations return empty results without unsigned underflow.
+
 API-breaking changes are extracted and filtered by using [ABI-compliance checker](https://lvc.github.io/abi-compliance-checker/) together with [ABI-dumper](https://github.com/lvc/abi-dumper) for C++ core-library and the Cython-interface. Native Python-code functions are covered by diffs.
 
 ## Changes in NetworKit 11.0

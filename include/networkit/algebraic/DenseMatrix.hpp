@@ -10,6 +10,7 @@
 
 #include <cassert>
 #include <span>
+#include <stdexcept>
 #include <vector>
 
 #include <networkit/Globals.hpp>
@@ -76,7 +77,7 @@ public:
      * @param nCols Number of columns.
      * @param entries Entries of the matrix.
      * @param zero The zero element (default is 0.0).
-     * @note The size of the @a entries vector should be equal to @a nRows * @a nCols.
+     * @throws std::invalid_argument if the size of @a entries is not @a nRows * @a nCols.
      */
     DenseMatrix(count nRows, count nCols, const std::vector<double> &entries, double zero = 0.0);
 
@@ -165,17 +166,27 @@ public:
     count nnz() const;
 
     /**
-     * @return Value at matrix position (i,j).
+     * @param i The row index.
+     * @param j The column index.
+     * @return Value at matrix position (@a i, @a j).
+     * @throws std::invalid_argument if @a i or @a j is out of range.
      */
     double operator()(index i, index j) const;
 
     /**
-     * Set the matrix at position (@a i, @a j) to @a value.
+     * @param i The row index.
+     * @param j The column index.
+     * @return Reference to the value at matrix position (@a i, @a j).
+     * @throws std::invalid_argument if @a i or @a j is out of range.
      */
     double &operator()(index i, index j);
 
     /**
      * Set the matrix at position (@a i, @a j) to @a value.
+     * @param i The row index.
+     * @param j The column index.
+     * @param value The new value.
+     * @throws std::invalid_argument if @a i or @a j is out of range.
      */
     void setValue(index i, index j, double value);
 
@@ -196,26 +207,33 @@ public:
 
     /**
      * Adds this matrix to @a other and returns the result.
+     * @param other The matrix to add.
      * @return The sum of this matrix and @a other.
+     * @throws std::invalid_argument if the dimensions of this matrix and @a other differ.
      */
     DenseMatrix operator+(const DenseMatrix &other) const;
 
     /**
      * Adds @a other to this matrix.
+     * @param other The matrix to add.
      * @return Reference to this matrix.
+     * @throws std::invalid_argument if the dimensions of this matrix and @a other differ.
      */
     DenseMatrix &operator+=(const DenseMatrix &other);
 
     /**
      * Subtracts @a other from this matrix and returns the result.
+     * @param other The matrix to subtract.
      * @return The difference of this matrix and @a other.
-     *
+     * @throws std::invalid_argument if the dimensions of this matrix and @a other differ.
      */
     DenseMatrix operator-(const DenseMatrix &other) const;
 
     /**
      * Subtracts @a other from this matrix.
+     * @param other The matrix to subtract.
      * @return Reference to this matrix.
+     * @throws std::invalid_argument if the dimensions of this matrix and @a other differ.
      */
     DenseMatrix &operator-=(const DenseMatrix &other);
 
@@ -233,13 +251,19 @@ public:
 
     /**
      * Multiplies this matrix with @a vector and returns the result.
+     * @param vector The column vector to multiply with.
      * @return The result of multiplying this matrix with @a vector.
+     * @throws std::invalid_argument if @a vector is transposed or its dimension does not match the
+     * number of columns of this matrix.
      */
     Vector operator*(const Vector &vector) const;
 
     /**
      * Multiplies this matrix with @a other and returns the result in a new matrix.
+     * @param other The matrix to multiply with.
      * @return The result of multiplying this matrix with @a other.
+     * @throws std::invalid_argument if the number of columns of this matrix does not match the
+     * number of rows of @a other.
      */
     DenseMatrix operator*(const DenseMatrix &other) const;
 
@@ -266,8 +290,9 @@ public:
      * this matrix. The order of rows and columns is equal to the order in @a rowIndices and @a
      * columnIndices. It is also possible to specify a row or column more than once to get
      * duplicates.
-     * @param rowIndices
-     * @param columnIndices
+     * @param rowIndices The row indices to extract.
+     * @param columnIndices The column indices to extract.
+     * @throws std::invalid_argument if any row or column index is out of range.
      */
     DenseMatrix extract(const std::vector<index> &rowIndices,
                         const std::vector<index> &columnIndices) const;
@@ -278,9 +303,11 @@ public:
      * @a columnIndices. That is, entry (i,j) of @a source is assigned to entry (rowIndices[i],
      * columnIndices[j]) of this matrix. Note that the dimensions of @rowIndices and @a
      * columnIndices must coincide with the number of rows and columns of @a source.
-     * @param rowIndices
-     * @param columnIndices
-     * @param source
+     * @param rowIndices The row indices to assign to.
+     * @param columnIndices The column indices to assign to.
+     * @param source The source matrix.
+     * @throws std::invalid_argument if the dimensions do not match or any row or column index is
+     * out of range.
      */
     void assign(const std::vector<index> &rowIndices, const std::vector<index> &columnIndices,
                 const DenseMatrix &source);
@@ -322,7 +349,8 @@ public:
 
     /**
      * Decomposes the given @a matrix into lower L and upper U matrix (in-place).
-     * @param matrix The matrix to decompose into LU.
+     * @param matrix Square matrix to decompose.
+     * @throws std::invalid_argument if @a matrix is not square.
      */
     [[deprecated("Use the pivoted overload")]] static void LUDecomposition(DenseMatrix &matrix);
 
@@ -330,6 +358,7 @@ public:
      * Decomposes @a matrix in-place using partial pivoting, so that P * A = L * U.
      * @param matrix Square matrix to decompose.
      * @param permutation Row permutation: row i of P * A is row permutation[i] of A.
+     * @throws std::invalid_argument if @a matrix is not square.
      * @throws std::runtime_error if a zero pivot is encountered.
      */
     static void LUDecomposition(DenseMatrix &matrix, std::vector<index> &permutation);
@@ -337,18 +366,23 @@ public:
     /**
      * Computes the solution vector x to the system @a LU * x = @a b where @a LU is a matrix
      * decomposed into L and U.
-     * @param LU Matrix decomposed into lower L and upper U matrix.
-     * @param b Right-hand side.
+     * @param LU Square matrix decomposed into lower L and upper U matrix.
+     * @param b Right-hand side with dimension equal to the number of rows of @a LU.
      * @return Solution vector x to the linear equation system LU * x = b.
+     * @throws std::invalid_argument if @a LU is not square or @a b has the wrong dimension.
+     * @throws std::runtime_error if a zero pivot is encountered.
      */
     static Vector LUSolve(const DenseMatrix &LU, const Vector &b);
 
     /**
      * Computes the solution to A * x = b using the pivoted decomposition P * A = L * U.
-     * @param LU Matrix decomposed into lower L and upper U matrix.
-     * @param permutation Row permutation returned by the pivoted LUDecomposition.
-     * @param b Right-hand side.
+     * @param LU Square matrix decomposed into lower L and upper U matrix.
+     * @param permutation Row permutation returned by the pivoted LUDecomposition, with one valid
+     * index per row of @a LU.
+     * @param b Right-hand side with dimension equal to the number of rows of @a LU.
      * @return Solution vector x to the linear equation system A * x = b.
+     * @throws std::invalid_argument if dimensions or permutation entries are invalid.
+     * @throws std::runtime_error if a zero pivot is encountered.
      */
     static Vector LUSolve(const DenseMatrix &LU, std::span<const index> permutation,
                           const Vector &b);
@@ -359,7 +393,7 @@ public:
      * @param B
      * @param binaryOp Function handling (double, double) -> double
      * @return @a A @a binaryOp @a B.
-     * @note @a A and @a B must have the same dimensions.
+     * @throws std::invalid_argument if @a A and @a B do not have the same dimensions.
      */
     template <typename L>
     static DenseMatrix binaryOperator(const DenseMatrix &A, const DenseMatrix &B, L binaryOp);
@@ -440,7 +474,9 @@ void DenseMatrix::apply(F unaryElementFunction) {
 template <typename L>
 inline DenseMatrix DenseMatrix::binaryOperator(const DenseMatrix &A, const DenseMatrix &B,
                                                L binaryOp) {
-    assert(A.nRows == B.nRows && A.nCols == B.nCols);
+    if (A.nRows != B.nRows || A.nCols != B.nCols) {
+        throw std::invalid_argument("DenseMatrix::binaryOperator: dimension mismatch");
+    }
 
     std::vector<double> resultEntries(A.numberOfRows() * A.numberOfColumns(), 0.0);
 

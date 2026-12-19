@@ -14,6 +14,35 @@
 
 namespace NetworKit {
 
+namespace {
+
+void validateIndex(const index i, const count upperBound) {
+    if (i >= upperBound) {
+        throw std::invalid_argument("DenseMatrix: index out of range");
+    }
+}
+
+void validateSquareMatrix(const DenseMatrix &matrix) {
+    if (matrix.numberOfRows() != matrix.numberOfColumns()) {
+        throw std::invalid_argument("DenseMatrix: matrix must be square");
+    }
+}
+
+void validateLUSolveDimensions(const DenseMatrix &LU, const Vector &b) {
+    validateSquareMatrix(LU);
+    if (b.getDimension() != LU.numberOfRows()) {
+        throw std::invalid_argument("DenseMatrix::LUSolve: right-hand side dimension mismatch");
+    }
+}
+
+void validatePivot(const double pivot) {
+    if (pivot == 0.0) {
+        throw std::runtime_error("Zero pivot encountered: matrix is singular");
+    }
+}
+
+} // namespace
+
 DenseMatrix::DenseMatrix() : nRows(0), nCols(0), entries(std::vector<double>(0)), zero(0.0) {}
 
 DenseMatrix::DenseMatrix(const count dimension, const double zero)
@@ -38,7 +67,9 @@ DenseMatrix::DenseMatrix(const count nRows, const count nCols, const std::vector
 DenseMatrix::DenseMatrix(const count nRows, const count nCols, const std::vector<double> &entries,
                          const double zero)
     : nRows(nRows), nCols(nCols), entries(entries), zero(zero) {
-    assert(entries.size() == nRows * nCols);
+    if (entries.size() != nRows * nCols) {
+        throw std::invalid_argument("DenseMatrix: entries size does not match dimensions");
+    }
 }
 
 count DenseMatrix::nnzInRow(const index i) const {
@@ -60,14 +91,20 @@ count DenseMatrix::nnz() const {
 }
 
 double DenseMatrix::operator()(const index i, const index j) const {
+    validateIndex(i, nRows);
+    validateIndex(j, nCols);
     return entries[i * numberOfColumns() + j];
 }
 
 void DenseMatrix::setValue(const index i, const index j, const double value) {
+    validateIndex(i, nRows);
+    validateIndex(j, nCols);
     entries[i * numberOfColumns() + j] = value;
 }
 
 double &DenseMatrix::operator()(const index i, const index j) {
+    validateIndex(i, nRows);
+    validateIndex(j, nCols);
     return entries[i * numberOfColumns() + j];
 }
 
@@ -103,26 +140,22 @@ Vector DenseMatrix::diagonal() const {
 }
 
 DenseMatrix DenseMatrix::operator+(const DenseMatrix &other) const {
-    assert(numberOfRows() == other.numberOfRows() && numberOfColumns() == other.numberOfColumns());
     return DenseMatrix::binaryOperator(*this, other,
                                        [](double val1, double val2) { return val1 + val2; });
 }
 
 DenseMatrix &DenseMatrix::operator+=(const DenseMatrix &other) {
-    assert(numberOfRows() == other.numberOfRows() && numberOfColumns() == other.numberOfColumns());
     *this = DenseMatrix::binaryOperator(*this, other,
                                         [](double val1, double val2) { return val1 + val2; });
     return *this;
 }
 
 DenseMatrix DenseMatrix::operator-(const DenseMatrix &other) const {
-    assert(numberOfRows() == other.numberOfRows() && numberOfColumns() == other.numberOfColumns());
     return DenseMatrix::binaryOperator(*this, other,
                                        [](double val1, double val2) { return val1 - val2; });
 }
 
 DenseMatrix &DenseMatrix::operator-=(const DenseMatrix &other) {
-    assert(numberOfRows() == other.numberOfRows() && numberOfColumns() == other.numberOfColumns());
     *this = DenseMatrix::binaryOperator(*this, other,
                                         [](double val1, double val2) { return val1 - val2; });
     return *this;
@@ -142,8 +175,13 @@ DenseMatrix &DenseMatrix::operator*=(double scalar) {
 }
 
 Vector DenseMatrix::operator*(const Vector &vector) const {
-    assert(!vector.isTransposed());
-    assert(numberOfColumns() == vector.getDimension());
+    if (vector.isTransposed()) {
+        throw std::invalid_argument(
+            "DenseMatrix::operator*(Vector): vector must not be transposed");
+    }
+    if (numberOfColumns() != vector.getDimension()) {
+        throw std::invalid_argument("DenseMatrix::operator*(Vector): dimension mismatch");
+    }
 
     Vector result(numberOfRows(), zero);
 #pragma omp parallel for
@@ -158,7 +196,9 @@ Vector DenseMatrix::operator*(const Vector &vector) const {
 }
 
 DenseMatrix DenseMatrix::operator*(const DenseMatrix &other) const {
-    assert(numberOfColumns() == other.numberOfRows());
+    if (numberOfColumns() != other.numberOfRows()) {
+        throw std::invalid_argument("DenseMatrix::operator*: dimension mismatch");
+    }
     std::vector<double> resultEntries(numberOfRows() * other.numberOfColumns());
 
 #pragma omp parallel for
@@ -195,6 +235,13 @@ DenseMatrix DenseMatrix::transpose() const {
 
 DenseMatrix DenseMatrix::extract(const std::vector<index> &rowIndices,
                                  const std::vector<index> &columnIndices) const {
+    for (index i = 0; i < rowIndices.size(); ++i) {
+        validateIndex(rowIndices[i], numberOfRows());
+    }
+    for (index j = 0; j < columnIndices.size(); ++j) {
+        validateIndex(columnIndices[j], numberOfColumns());
+    }
+
     DenseMatrix result(rowIndices.size(), columnIndices.size(),
                        std::vector<double>(rowIndices.size() * columnIndices.size(), getZero()));
     for (index i = 0; i < rowIndices.size(); ++i) {
@@ -211,8 +258,16 @@ DenseMatrix DenseMatrix::extract(const std::vector<index> &rowIndices,
 
 void DenseMatrix::assign(const std::vector<index> &rowIndices,
                          const std::vector<index> &columnIndices, const DenseMatrix &source) {
-    assert(rowIndices.size() == source.numberOfRows());
-    assert(columnIndices.size() == source.numberOfColumns());
+    if (rowIndices.size() != source.numberOfRows()
+        || columnIndices.size() != source.numberOfColumns()) {
+        throw std::invalid_argument("DenseMatrix::assign: dimension mismatch");
+    }
+    for (index i = 0; i < rowIndices.size(); ++i) {
+        validateIndex(rowIndices[i], numberOfRows());
+    }
+    for (index j = 0; j < columnIndices.size(); ++j) {
+        validateIndex(columnIndices[j], numberOfColumns());
+    }
 
     for (index i = 0; i < rowIndices.size(); ++i) {
         source.forElementsInRow(
@@ -291,7 +346,10 @@ DenseMatrix DenseMatrix::laplacianMatrix(const Graph &graph, double zero) {
 }
 
 void DenseMatrix::LUDecomposition(DenseMatrix &matrix) {
-    assert(matrix.numberOfRows() == matrix.numberOfColumns());
+    validateSquareMatrix(matrix);
+    if (matrix.numberOfRows() == 0) {
+        return;
+    }
     for (index k = 0; k < matrix.numberOfRows() - 1; ++k) {
         for (index i = k + 1; i < matrix.numberOfRows(); ++i) {
             matrix.setValue(i, k, matrix(i, k) / matrix(k, k));
@@ -303,7 +361,7 @@ void DenseMatrix::LUDecomposition(DenseMatrix &matrix) {
 }
 
 void DenseMatrix::LUDecomposition(DenseMatrix &matrix, std::vector<index> &permutation) {
-    assert(matrix.numberOfRows() == matrix.numberOfColumns());
+    validateSquareMatrix(matrix);
     const count n = matrix.numberOfRows();
     permutation.resize(n);
     std::iota(permutation.begin(), permutation.end(), 0);
@@ -314,9 +372,7 @@ void DenseMatrix::LUDecomposition(DenseMatrix &matrix, std::vector<index> &permu
                 pivot = i;
             }
         }
-        if (matrix(pivot, k) == 0.0) {
-            throw std::runtime_error("Zero pivot encountered: matrix is singular");
-        }
+        validatePivot(matrix(pivot, k));
         if (pivot != k) {
             for (index j = 0; j < n; ++j) {
                 std::swap(matrix(k, j), matrix(pivot, j));
@@ -334,12 +390,23 @@ void DenseMatrix::LUDecomposition(DenseMatrix &matrix, std::vector<index> &permu
 
 Vector DenseMatrix::LUSolve(const DenseMatrix &LU, std::span<const index> permutation,
                             const Vector &b) {
-    assert(LU.numberOfRows() == LU.numberOfColumns());
-    assert(permutation.size() == LU.numberOfRows());
-    assert(b.getDimension() == LU.numberOfRows());
+    if (LU.numberOfRows() != LU.numberOfColumns()) {
+        throw std::invalid_argument("DenseMatrix::LUSolve: matrix must be square");
+    }
+    if (permutation.size() != LU.numberOfRows()) {
+        throw std::invalid_argument("DenseMatrix::LUSolve: permutation size mismatch");
+    }
+    if (b.getDimension() != LU.numberOfRows()) {
+        throw std::invalid_argument("DenseMatrix::LUSolve: right-hand side dimension mismatch");
+    }
+    for (index i = 0; i < permutation.size(); ++i) {
+        if (permutation[i] >= b.getDimension()) {
+            throw std::invalid_argument("DenseMatrix::LUSolve: permutation index out of range");
+        }
+    }
+
     Vector permutedRhs = b;
     for (index i = 0; i < permutation.size(); ++i) {
-        assert(permutation[i] < b.getDimension());
         permutedRhs[i] = b[permutation[i]];
     }
     if (permutation.empty()) {
@@ -349,7 +416,12 @@ Vector DenseMatrix::LUSolve(const DenseMatrix &LU, std::span<const index> permut
 }
 
 Vector DenseMatrix::LUSolve(const DenseMatrix &LU, const Vector &b) {
+    validateLUSolveDimensions(LU, b);
+
     Vector x = b;
+    if (LU.numberOfRows() == 0) {
+        return x;
+    }
 
     for (index i = 0; i < LU.numberOfRows() - 1; ++i) { // forward substitution
         for (index j = i + 1; j < LU.numberOfRows(); ++j) {
@@ -358,6 +430,7 @@ Vector DenseMatrix::LUSolve(const DenseMatrix &LU, const Vector &b) {
     }
 
     for (index i = LU.numberOfRows(); i-- > 0;) { // backward substitution
+        validatePivot(LU(i, i));
         x[i] /= LU(i, i);
         for (index j = 0; j < i; ++j) {
             x[j] -= x[i] * LU(j, i);
