@@ -5,7 +5,9 @@
  *      Author: Michael Wegner (michael.wegner@student.kit.edu)
  */
 
+#include <stdexcept>
 #include <type_traits>
+#include <vector>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -15,6 +17,7 @@
 #include <networkit/algebraic/DenseMatrix.hpp>
 #include <networkit/algebraic/DynamicMatrix.hpp>
 #include <networkit/algebraic/MatrixTools.hpp>
+#include <networkit/algebraic/SparseAccumulator.hpp>
 #include <networkit/algebraic/Vector.hpp>
 #include <networkit/auxiliary/Random.hpp>
 #include <networkit/graph/Graph.hpp>
@@ -23,6 +26,11 @@
 namespace NetworKit {
 
 namespace {
+
+using ::testing::ElementsAre;
+using ::testing::HasSubstr;
+using ::testing::IsEmpty;
+using ::testing::ThrowsMessage;
 
 template <class Type>
 class MatricesGTest : public testing::Test {
@@ -60,7 +68,7 @@ TEST_F(DenseMatricesGTest, testEmptyLU) {
     DenseMatrix matrix;
     std::vector<index> permutation{0};
     DenseMatrix::LUDecomposition(matrix, permutation);
-    EXPECT_THAT(permutation, testing::IsEmpty());
+    EXPECT_THAT(permutation, IsEmpty());
     const Vector x = DenseMatrix::LUSolve(matrix, permutation, Vector(0));
     EXPECT_EQ(x.getDimension(), 0);
 }
@@ -69,7 +77,7 @@ TEST_F(DenseMatricesGTest, testSingularLU) {
     DenseMatrix matrix(2, 2, std::vector<double>{1, 2, 2, 4});
     std::vector<index> permutation;
     EXPECT_THAT([&] { DenseMatrix::LUDecomposition(matrix, permutation); },
-                testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("singular")));
+                ThrowsMessage<std::runtime_error>(HasSubstr("singular")));
 }
 
 TYPED_TEST(MatricesGTest, testDimension) {
@@ -1539,6 +1547,49 @@ TEST_F(CSRMatrixGTest, testCSRMatrixSort) {
 
     CSRGeneralMatrix<double> csr(4, 4, triplets);
     csr.sort();
+}
+
+class SparseAccumulatorGTest : public testing::Test {};
+
+TEST_F(SparseAccumulatorGTest, testScatterRejectsInvalidPosition) {
+    SparseAccumulator accumulator(2);
+    SparseAccumulator empty(0);
+    auto handle = [](double lhs, double rhs) { return lhs + rhs; };
+
+    EXPECT_THAT([&] { accumulator.scatter(1.0, 2, handle); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("SparseAccumulator::scatter: position out of range")));
+    EXPECT_THAT([&] { accumulator.scatter(1.0, 2); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("SparseAccumulator::scatter: position out of range")));
+    EXPECT_THAT([&] { empty.scatter(1.0, 0); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("SparseAccumulator::scatter: position out of range")));
+    EXPECT_THAT([&] { empty.scatter(1.0, 0, handle); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("SparseAccumulator::scatter: position out of range")));
+}
+
+TEST_F(SparseAccumulatorGTest, testScatterAccumulatesValidPositions) {
+    SparseAccumulator accumulator(2);
+    auto handle = [](double lhs, double rhs) { return lhs + rhs; };
+    accumulator.scatter(1.0, 0);
+    accumulator.scatter(2.0, 0, handle);
+    accumulator.scatter(3.0, 1);
+
+    std::vector<double> gathered;
+    count nonZeros = accumulator.gather([&](index row, index column, double value) {
+        EXPECT_EQ(row, 0);
+        EXPECT_LT(column, 2);
+        gathered.push_back(value);
+    });
+
+    EXPECT_EQ(nonZeros, 2);
+    EXPECT_THAT(gathered, ElementsAre(3.0, 3.0));
+
+    accumulator.increaseRow();
+    nonZeros = accumulator.gather([&](index, index, double) {});
+    EXPECT_EQ(nonZeros, 0);
 }
 
 } // namespace
