@@ -113,7 +113,7 @@ std::pair<typename GraphT::NodeT, typename GraphT::NodeT> randomEdge(const Graph
     }
 
     if (uniformDistribution) {
-        const auto degree = [&G](const NodeT u) { return G.hasNode(u) ? G.degree(u) : 0; };
+        const auto degree = [&G](NodeT u) -> count { return G.hasNode(u) ? G.degree(u) : 0; };
 
         /*
          * The simple idea here is to interpret all neighborhoods next to each other, resulting

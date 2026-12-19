@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdint>
 #include <limits>
+#include <set>
 #include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
@@ -361,7 +362,7 @@ TEST_P(GraphToolsGTest, testRandomEdgeWithDeletedBoundaryNodes) {
 
     for (const bool withSelfLoop : {false, true}) {
         Graph G(6, weighted(), directed());
-        std::vector<std::pair<node, node>> edges{{1, 2}, {2, 3}, {3, 4}, {4, 1}};
+        std::vector<std::pair<node, node>> edges{{1, 2}, {2, 3}, {3, 4}, {1, 4}};
         for (const auto &[u, v] : edges) {
             G.addEdge(u, v);
         }
@@ -372,24 +373,15 @@ TEST_P(GraphToolsGTest, testRandomEdgeWithDeletedBoundaryNodes) {
         G.removeNode(0);
         G.removeNode(5);
 
-        std::vector<bool> sampled(edges.size(), false);
+        std::set<std::pair<node, node>> sampled;
         for (count i = 0; i < samples; ++i) {
-            const auto [u, v] = GraphTools::randomEdge(G, true);
-            ASSERT_TRUE(G.hasNode(u));
-            ASSERT_TRUE(G.hasNode(v));
-            ASSERT_TRUE(G.hasEdge(u, v));
-
-            for (index j = 0; j < edges.size(); ++j) {
-                if (edges[j] == std::make_pair(u, v)
-                    || (!directed() && edges[j] == std::make_pair(v, u))) {
-                    sampled[j] = true;
-                }
+            auto [u, v] = GraphTools::randomEdge(G, true);
+            if (!directed() && u > v) {
+                std::swap(u, v);
             }
+            sampled.emplace(u, v);
         }
-
-        for (const bool edgeSampled : sampled) {
-            EXPECT_TRUE(edgeSampled);
-        }
+        EXPECT_THAT(sampled, testing::UnorderedElementsAreArray(edges));
     }
 }
 
