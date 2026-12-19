@@ -586,5 +586,53 @@ void randomizeWeights(GraphT &G, Distribution distr) {
     }
 }
 
+template <typename GraphT>
+std::vector<index> greedyEdgeColoring(const GraphT &graph) {
+    using NodeT = typename GraphT::NodeT;
+    using EdgeWeightT = typename GraphT::EdgeWeightT;
+
+    if (graph.isDirected()) {
+        throw std::runtime_error("The graph is not an undirected graph!");
+    }
+
+    if (graph.numberOfSelfLoops() != 0) {
+        throw std::runtime_error("The graph contains self loops!");
+    }
+
+    if (!graph.hasEdgeIds()) {
+        throw std::runtime_error("The graph has no edge IDs!");
+    }
+
+    std::vector<index> colors(graph.upperNodeIdBound(), none);
+    // For each color, stores the edge ID for which it was last marked as forbidden.
+    std::vector<edgeid> colorForbiddenForEdge;
+
+    graph.forEdges([&](NodeT u, NodeT v, EdgeWeightT, edgeid eid) {
+        auto markForbidden = [&](NodeT, NodeT, EdgeWeightT, edgeid adjacentId) {
+            if (const index color = colors[adjacentId]; color != none) {
+                colorForbiddenForEdge[color] = eid;
+            }
+        };
+        // Mark colors already used by edge endpoints
+        graph.forEdgesOf(u, markForbidden);
+        graph.forEdgesOf(v, markForbidden);
+
+        // Find the smallest available color
+        index color = 0;
+        while (color < colorForbiddenForEdge.size() && colorForbiddenForEdge[color] == eid) {
+            ++color;
+        }
+
+        // We need more colors
+        if (color == colorForbiddenForEdge.size()) {
+            colorForbiddenForEdge.push_back(nullEdgeId);
+        }
+
+        colors[eid] = color;
+    });
+
+    return colors;
+}
+
 } // namespace NetworKit::GraphTools
 #endif // NETWORKIT_GRAPH_GRAPH_TOOLS_IMPL_HPP_
