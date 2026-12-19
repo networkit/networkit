@@ -6,8 +6,9 @@ We encourage contributions to the NetworKit source code.
 If you encounter any questions regarding NetworKit development open an issue on GitHub or contact the [mailing list][list].
 
 This document gives the guidelines and policies in short form. The [developer guide](docs/DevGuide.rst) holds the
-detailed rules: for code in "Style guide", for input handling in "Input and results" and for tests in
-"Unit Tests and Testing". These rules apply to every pull request.
+detailed rules: for pull requests in "Contribution Workflow", for code in "Style guide", for input handling in
+"Input and results" and for tests in "Unit Tests and Testing". Each rule has an identifier, such as `S12` or `T6`,
+that a review can cite. These rules apply to every pull request.
 
 ### General Guidelines
 
