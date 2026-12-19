@@ -873,7 +873,7 @@ AdjListGraph<NodeT, EdgeWeightT>::computeWeightedDegree(NodeT u, bool inDegree,
                                                         bool countSelfLoopsTwice) const {
     if (weighted) {
         EdgeWeightT sum{0};
-        auto sumWeights = [&](NodeT v, EdgeWeightT w) {
+        auto sumWeights = [&](NodeT, NodeT v, EdgeWeightT w, edgeid) {
             sum += (countSelfLoopsTwice && u == v) ? EdgeWeightT{2} * w : w;
         };
         if (inDegree) {
@@ -1470,7 +1470,7 @@ void AdjListGraph<NodeT, EdgeWeightT>::setWeightAtIthInNeighbor(Unsafe, NodeT u,
 template <GraphNode NodeT, GraphEdgeWeight EdgeWeightT>
 EdgeWeightT AdjListGraph<NodeT, EdgeWeightT>::totalEdgeWeight() const noexcept {
     if (weighted)
-        return parallelSumForEdges([](NodeT, NodeT, EdgeWeightT ew) { return ew; });
+        return parallelSumForEdges([](NodeT, NodeT, EdgeWeightT ew, edgeid) { return ew; });
     return numberOfEdges() * defaultEdgeWeightT;
 }
 
