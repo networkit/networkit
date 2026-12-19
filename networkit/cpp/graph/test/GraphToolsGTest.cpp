@@ -355,6 +355,44 @@ TEST_P(GraphToolsGTest, testRandomEdge) {
     }
 }
 
+TEST_P(GraphToolsGTest, testRandomEdgeWithDeletedBoundaryNodes) {
+    Aux::Random::setSeed(42, false);
+    constexpr count samples = 1000;
+
+    for (const bool withSelfLoop : {false, true}) {
+        Graph G(6, weighted(), directed());
+        std::vector<std::pair<node, node>> edges{{1, 2}, {2, 3}, {3, 4}, {4, 1}};
+        for (const auto &[u, v] : edges) {
+            G.addEdge(u, v);
+        }
+        if (withSelfLoop) {
+            G.addEdge(2, 2);
+            edges.emplace_back(2, 2);
+        }
+        G.removeNode(0);
+        G.removeNode(5);
+
+        std::vector<bool> sampled(edges.size(), false);
+        for (count i = 0; i < samples; ++i) {
+            const auto [u, v] = GraphTools::randomEdge(G, true);
+            ASSERT_TRUE(G.hasNode(u));
+            ASSERT_TRUE(G.hasNode(v));
+            ASSERT_TRUE(G.hasEdge(u, v));
+
+            for (index j = 0; j < edges.size(); ++j) {
+                if (edges[j] == std::make_pair(u, v)
+                    || (!directed() && edges[j] == std::make_pair(v, u))) {
+                    sampled[j] = true;
+                }
+            }
+        }
+
+        for (const bool edgeSampled : sampled) {
+            EXPECT_TRUE(edgeSampled);
+        }
+    }
+}
+
 template <class NodeT_, class EdgeWeightT_>
 struct GraphToolsTestConfig {
     using NodeT = NodeT_;
