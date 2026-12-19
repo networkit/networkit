@@ -9,6 +9,7 @@
 #define NETWORKIT_NUMERICS_LAMG_SOLVER_LAMG_HPP_
 
 #include <cmath>
+#include <optional>
 #include <vector>
 
 #include <networkit/algebraic/DenseMatrix.hpp>
@@ -58,7 +59,8 @@ private:
     // bStages for Elimination Levels
     std::vector<std::vector<Vector>> bStages;
 
-    void solveCycle(Vector &x, const Vector &b, int finest, LAMGSolverStatus &status);
+    void solveCycle(Vector &x, const Vector &b, int finest, LAMGSolverStatus &status,
+                    std::optional<double> fineTarget = std::nullopt);
     void cycle(Vector &x, const Vector &b, int finest, int coarsest, std::vector<count> &numVisits,
                std::vector<Vector> &X, std::vector<Vector> &B, const LAMGSolverStatus &status);
     void saveIterate(index level, const Vector &x, const Vector &r);
@@ -102,20 +104,20 @@ template <class Matrix>
 void SolverLamg<Matrix>::solve(Vector &x, const Vector &b, LAMGSolverStatus &status) {
     bStages = std::vector<std::vector<Vector>>(hierarchy.size(), std::vector<Vector>());
     bool reducedToOneNode = false;
-    double initialResidual = 0.0;
+    std::optional<double> fineTarget;
     if (hierarchy.size() >= 2) {
         Vector bc = b;
         Vector xc = x;
         int finest = 0;
 
         if (hierarchy.getType(1) == ELIMINATION) {
+            // Restriction can change the residual norm in either direction.
+            fineTarget =
+                (b - hierarchy.at(0).getLaplacian() * x).length() * status.desiredResidualReduction;
             hierarchy.at(1).restrict(b, bc, bStages[1]);
             if (hierarchy.at(1).getLaplacian().numberOfRows() == 1) {
                 // The remaining unknown is the constant null-space mode. Gauge it at 0
                 // and interpolate; the singular 1x1 row does not determine eliminated nodes.
-                // Match solveCycle: desiredResidualReduction is relative to this initial
-                // residual, which Lamg::solveThread sets from tol*||b||/||L*x0-b||.
-                initialResidual = (b - hierarchy.at(0).getLaplacian() * x).length();
                 xc = Vector(1, 0.0);
                 hierarchy.at(1).interpolate(xc, x, bStages[1]);
                 reducedToOneNode = true;
@@ -125,7 +127,7 @@ void SolverLamg<Matrix>::solve(Vector &x, const Vector &b, LAMGSolverStatus &sta
             }
         }
         if (!reducedToOneNode) {
-            solveCycle(xc, bc, finest, status);
+            solveCycle(xc, bc, finest, status, fineTarget);
 
             // interpolate from finest == ELIMINATION level back to actual finest level
             if (finest == 1) {
@@ -140,15 +142,15 @@ void SolverLamg<Matrix>::solve(Vector &x, const Vector &b, LAMGSolverStatus &sta
 
     double residual = (b - hierarchy.at(0).getLaplacian() * x).length();
     status.residual = residual;
-    if (reducedToOneNode) {
+    if (reducedToOneNode)
         status.numIters = 0;
-        status.converged = residual <= initialResidual * status.desiredResidualReduction;
-    }
+    if (fineTarget)
+        status.converged = residual <= *fineTarget;
 }
 
 template <class Matrix>
 void SolverLamg<Matrix>::solveCycle(Vector &x, const Vector &b, const int finest,
-                                    LAMGSolverStatus &status) {
+                                    LAMGSolverStatus &status, std::optional<double> fineTarget) {
     Aux::Timer timer;
     timer.start();
 
@@ -171,7 +173,7 @@ void SolverLamg<Matrix>::solveCycle(Vector &x, const Vector &b, const int finest
 
     Vector r = b - hierarchy.at(finest).getLaplacian() * x;
     double residual = r.length();
-    double finalResidual = residual * status.desiredResidualReduction;
+    const double finalResidual = fineTarget.value_or(residual * status.desiredResidualReduction);
     double bestResidual = std::numeric_limits<double>::infinity();
 
     count iterations = 0;
