@@ -7,6 +7,7 @@
 
 #include <stdexcept>
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/centrality/SpanningEdgeCentrality.hpp>
@@ -15,6 +16,11 @@
 #include <networkit/io/METISGraphReader.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::IsEmpty;
+using ::testing::SizeIs;
+using ::testing::ThrowsMessage;
 
 class SpanningEdgeCentralityGTest : public testing::Test {};
 
@@ -62,7 +68,7 @@ TEST_F(SpanningEdgeCentralityGTest, testDisconnectedPaths) {
         for (auto run : {&SpanningEdgeCentrality::run, &SpanningEdgeCentrality::runApproximation,
                          &SpanningEdgeCentrality::runParallelApproximation}) {
             (sp.*run)();
-            ASSERT_EQ(sp.scores().size(), G.upperEdgeIdBound());
+            ASSERT_THAT(sp.scores(), SizeIs(G.upperEdgeIdBound()));
             // Every remaining edge is a bridge, so every projection gives the same score.
             G.forEdges([&](node, node, edgeid e) { EXPECT_NEAR(sp.score(e), 1.0, 1e-5); });
         }
@@ -75,11 +81,11 @@ TEST_F(SpanningEdgeCentralityGTest, testEdgelessGraphs) {
         G.indexEdges();
         SpanningEdgeCentrality sp(G);
         sp.run();
-        EXPECT_TRUE(sp.scores().empty());
+        EXPECT_THAT(sp.scores(), IsEmpty());
         sp.runApproximation();
-        EXPECT_TRUE(sp.scores().empty());
+        EXPECT_THAT(sp.scores(), IsEmpty());
         sp.runParallelApproximation();
-        EXPECT_TRUE(sp.scores().empty());
+        EXPECT_THAT(sp.scores(), IsEmpty());
     }
 }
 
@@ -87,13 +93,15 @@ TEST_F(SpanningEdgeCentralityGTest, testRejectsUnsupportedGraphs) {
     Graph directed(2, false, true);
     directed.addEdge(0, 1);
     directed.indexEdges();
-    EXPECT_THROW(SpanningEdgeCentrality{directed}, std::invalid_argument);
+    EXPECT_THAT([&]() -> void { SpanningEdgeCentrality sp(directed); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("undirected")));
 
     Graph withHole(3);
     withHole.addEdge(0, 2);
     withHole.removeNode(1);
     withHole.indexEdges();
-    EXPECT_THROW(SpanningEdgeCentrality{withHole}, std::invalid_argument);
+    EXPECT_THAT([&]() -> void { SpanningEdgeCentrality sp(withHole); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("compact node IDs")));
 }
 
 } /* namespace NetworKit */
