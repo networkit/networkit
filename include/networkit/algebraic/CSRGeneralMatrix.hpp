@@ -974,7 +974,7 @@ public:
 
         graph.forNodes([&](const node i) {
             graph.forNeighborsOf(i, [&](const node j, double weight) {
-                if (i != j)
+                if (i != j && weightedDegrees[i] != 0.0 && weightedDegrees[j] != 0.0)
                     triples.push_back(
                         {i, j, -weight / std::sqrt(weightedDegrees[i] * weightedDegrees[j])});
             });

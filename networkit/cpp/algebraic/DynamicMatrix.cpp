@@ -7,6 +7,8 @@
 
 #include <networkit/algebraic/DynamicMatrix.hpp>
 
+#include <cmath>
+
 namespace NetworKit {
 
 DynamicMatrix::DynamicMatrix() : graph(0, true, true), nRows(0), nCols(0), zero(0.0) {}
@@ -338,7 +340,7 @@ DynamicMatrix DynamicMatrix::normalizedLaplacianMatrix(const Graph &graph, doubl
 
     graph.forNodes([&](const node i) {
         graph.forNeighborsOf(i, [&](const node j, double weight) {
-            if (i != j) {
+            if (i != j && weightedDegrees[i] != 0.0 && weightedDegrees[j] != 0.0) {
                 nL.setValue(i, j, -weight / std::sqrt(weightedDegrees[i] * weightedDegrees[j]));
             }
         });
