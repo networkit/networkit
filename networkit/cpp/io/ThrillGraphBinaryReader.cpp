@@ -69,7 +69,7 @@ Graph ThrillGraphBinaryReader::read(const std::vector<std::string> &paths) {
         node max_id = 0;
         bool readEdge = false;
 
-        for (node u = 0; is.good() && is.is_open();) {
+        for (node u = 0; is.is_open();) {
             // An input may end here, e.g. an empty graph was written. Move on to the
             // next input instead of decoding a row that is not there.
             if (is.peek() == std::char_traits<char>::eof()) {
@@ -94,10 +94,6 @@ Graph ThrillGraphBinaryReader::read(const std::vector<std::string> &paths) {
             } catch (const std::ios_base::failure &) {
                 // An input that ends in the middle of a row does not encode a graph.
                 throw std::runtime_error("Unexpected end of Thrill binary input.");
-            }
-
-            if (is.is_open() && (is.peek() == std::char_traits<char>::eof() || !is.good())) {
-                next_input();
             }
 
             ++u;
