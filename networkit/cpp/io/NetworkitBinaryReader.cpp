@@ -16,7 +16,11 @@
 #include <networkit/io/NetworkitBinaryGraph.hpp>
 #include <networkit/io/NetworkitBinaryReader.hpp>
 
-const char *accessData(const NetworKit::MemoryMappedFile &source) {
+namespace NetworKit {
+
+namespace {
+
+const char *accessData(const MemoryMappedFile &source) {
     return source.cbegin();
 }
 
@@ -24,7 +28,64 @@ const char *accessData(const std::vector<uint8_t> &source) {
     return reinterpret_cast<const char *>(source.data());
 }
 
-namespace NetworKit {
+uint64_t checkedAdd(uint64_t a, uint64_t b, const char *description) {
+    if (b > std::numeric_limits<uint64_t>::max() - a)
+        throw std::runtime_error(std::string("Networkit binary graph has an overflowing ")
+                                 + description);
+    return a + b;
+}
+
+uint64_t checkedMultiply(uint64_t a, uint64_t b, const char *description) {
+    if (a != 0 && b > std::numeric_limits<uint64_t>::max() / a)
+        throw std::runtime_error(std::string("Networkit binary graph has an overflowing ")
+                                 + description);
+    return a * b;
+}
+
+uint64_t readUint64(const char *data, uint64_t dataSize, uint64_t offset) {
+    if (offset > dataSize || dataSize - offset < sizeof(uint64_t))
+        throw std::runtime_error("Networkit binary graph is incomplete: truncated integer");
+    uint64_t value;
+    memcpy(&value, data + offset, sizeof(value));
+    return value;
+}
+
+struct Section {
+    uint64_t start{};
+    uint64_t end{};
+    uint64_t payloadStart{};
+    std::vector<uint64_t> chunkStarts;
+};
+
+Section makeSection(const char *data, uint64_t dataSize, uint64_t headerSize, uint64_t chunks,
+                    uint64_t start, uint64_t end, uint64_t tableHeaderBytes,
+                    const char *description) {
+    if (start < headerSize || start > end || end > dataSize || tableHeaderBytes > end - start)
+        throw std::runtime_error(std::string("Networkit binary graph has an invalid ") + description
+                                 + " section");
+
+    Section section;
+    section.start = start;
+    section.end = end;
+    section.payloadStart = start + tableHeaderBytes;
+    section.chunkStarts.reserve(chunks + 1);
+    section.chunkStarts.push_back(section.payloadStart);
+
+    uint64_t previousOffset = 0;
+    const uint64_t payloadSize = end - section.payloadStart;
+    for (uint64_t c = 1; c < chunks; ++c) {
+        const uint64_t offset = readUint64(data, dataSize, start + (c - 1) * sizeof(uint64_t));
+        if (offset < previousOffset || offset > payloadSize)
+            throw std::runtime_error(std::string("Networkit binary graph has invalid ")
+                                     + description + " chunk offsets");
+        section.chunkStarts.push_back(section.payloadStart + offset);
+        previousOffset = offset;
+    }
+    section.chunkStarts.push_back(end);
+    return section;
+}
+
+} // namespace
 
 Graph NetworkitBinaryReader::read(std::string_view path) {
     MemoryMappedFile mmfile(path);
@@ -78,7 +139,7 @@ Graph NetworkitBinaryReader::readData(const T &source) {
 
     if (nodes == 0) {
         const uint64_t emptyGraphSize = headerSize + sizeof(uint64_t);
-        if (bufferSize != emptyGraphSize)
+        if (bufferSize < emptyGraphSize)
             throw std::runtime_error(
                 "Networkit binary graph has an invalid empty-graph representation");
 
@@ -97,35 +158,8 @@ Graph NetworkitBinaryReader::readData(const T &source) {
     if (chunks == 0 || chunks > nodes)
         throw std::runtime_error("Networkit binary graph has an invalid number of chunks");
 
-    auto checkedAdd = [](uint64_t a, uint64_t b, const char *description) {
-        if (b > std::numeric_limits<uint64_t>::max() - a)
-            throw std::runtime_error(std::string("Networkit binary graph has an overflowing ")
-                                     + description);
-        return a + b;
-    };
-    auto checkedMultiply = [](uint64_t a, uint64_t b, const char *description) {
-        if (a != 0 && b > std::numeric_limits<uint64_t>::max() / a)
-            throw std::runtime_error(std::string("Networkit binary graph has an overflowing ")
-                                     + description);
-        return a * b;
-    };
-    auto checkedSubtract = [](uint64_t a, uint64_t b, const char *description) {
-        if (b > a)
-            throw std::runtime_error(std::string("Networkit binary graph has an invalid ")
-                                     + description);
-        return a - b;
-    };
-    auto readUint64 = [&](uint64_t offset) {
-        if (offset > bufferSize || bufferSize - offset < sizeof(uint64_t))
-            throw std::runtime_error("Networkit binary graph is incomplete: truncated integer");
-        uint64_t value;
-        memcpy(&value, startIt + offset, sizeof(value));
-        return value;
-    };
-
     const uint64_t offsetTableBytes =
         checkedMultiply(chunks - 1, sizeof(uint64_t), "chunk offset table");
-    const uint64_t twoOffsetTables = checkedMultiply(offsetTableBytes, 2, "inactive offset tables");
     const uint64_t baseDataBytes = checkedAdd(nodes, offsetTableBytes, "base-data section size");
     const uint64_t baseDataEnd =
         checkedAdd(header.offsetBaseData, baseDataBytes, "base-data section end");
@@ -144,88 +178,43 @@ Graph NetworkitBinaryReader::readData(const T &source) {
             throw std::runtime_error("Networkit binary graph is missing its edge-id sections");
     }
 
-    uint64_t transposeEnd;
-    if (weighted) {
-        transposeEnd = header.offsetWeightLists;
-    } else if (indexed) {
-        transposeEnd = checkedSubtract(header.offsetAdjIdLists, twoOffsetTables,
-                                       "padding before the edge-id sections");
-    } else {
-        const uint64_t inactiveTables = checkedAdd(
-            twoOffsetTables, version > 2 ? twoOffsetTables : 0, "inactive offset-table padding");
-        transposeEnd = checkedSubtract(bufferSize, inactiveTables, "trailing offset-table padding");
-    }
-
-    uint64_t weightTransposeEnd = 0;
-    if (weighted) {
-        weightTransposeEnd = indexed
-                                 ? header.offsetAdjIdLists
-                                 : checkedSubtract(bufferSize, version > 2 ? twoOffsetTables : 0,
-                                                   "trailing edge-id offset-table padding");
-    }
-
-    struct Section {
-        uint64_t start{};
-        uint64_t end{};
-        uint64_t payloadStart{};
-        std::vector<uint64_t> chunkStarts;
-    };
-
-    auto makeSection = [&](uint64_t start, uint64_t end, uint64_t tableHeaderBytes,
-                           const char *description) {
-        if (start < headerSize || start > end || end > bufferSize || tableHeaderBytes > end - start)
-            throw std::runtime_error(std::string("Networkit binary graph has an invalid ")
-                                     + description + " section");
-
-        Section section;
-        section.start = start;
-        section.end = end;
-        section.payloadStart = start + tableHeaderBytes;
-        section.chunkStarts.reserve(chunks + 1);
-        section.chunkStarts.push_back(section.payloadStart);
-
-        uint64_t previousOffset = 0;
-        const uint64_t payloadSize = end - section.payloadStart;
-        for (uint64_t c = 1; c < chunks; ++c) {
-            const uint64_t offset = readUint64(start + (c - 1) * sizeof(uint64_t));
-            if (offset < previousOffset || offset > payloadSize)
-                throw std::runtime_error(std::string("Networkit binary graph has invalid ")
-                                         + description + " chunk offsets");
-            section.chunkStarts.push_back(section.payloadStart + offset);
-            previousOffset = offset;
-        }
-        section.chunkStarts.push_back(end);
-        if (section.chunkStarts[chunks - 1] > end)
-            throw std::runtime_error(std::string("Networkit binary graph has an invalid last ")
-                                     + description + " chunk");
-        return section;
-    };
+    const uint64_t transposeEnd = weighted  ? header.offsetWeightLists
+                                  : indexed ? header.offsetAdjIdLists
+                                            : bufferSize;
+    const uint64_t weightTransposeEnd = indexed ? header.offsetAdjIdLists : bufferSize;
 
     const uint64_t adjacencyTableBytes =
         checkedAdd(offsetTableBytes, sizeof(uint64_t), "adjacency table");
-    Section adjacency = makeSection(header.offsetAdjLists, header.offsetAdjTranspose,
-                                    adjacencyTableBytes, "adjacency");
+    Section adjacency = makeSection(startIt, bufferSize, headerSize, chunks, header.offsetAdjLists,
+                                    header.offsetAdjTranspose, adjacencyTableBytes, "adjacency");
     Section transpose =
-        makeSection(header.offsetAdjTranspose, transposeEnd, adjacencyTableBytes, "transpose");
+        makeSection(startIt, bufferSize, headerSize, chunks, header.offsetAdjTranspose,
+                    transposeEnd, adjacencyTableBytes, "transpose");
     Section adjacencyWeights;
     Section transposeWeights;
     Section adjacencyIds;
     Section transposeIds;
     if (weighted) {
-        adjacencyWeights = makeSection(header.offsetWeightLists, header.offsetWeightTranspose,
-                                       offsetTableBytes, "adjacency-weight");
-        transposeWeights = makeSection(header.offsetWeightTranspose, weightTransposeEnd,
-                                       offsetTableBytes, "transpose-weight");
+        adjacencyWeights =
+            makeSection(startIt, bufferSize, headerSize, chunks, header.offsetWeightLists,
+                        header.offsetWeightTranspose, offsetTableBytes, "adjacency-weight");
+        transposeWeights =
+            makeSection(startIt, bufferSize, headerSize, chunks, header.offsetWeightTranspose,
+                        weightTransposeEnd, offsetTableBytes, "transpose-weight");
     }
     if (indexed) {
-        adjacencyIds = makeSection(header.offsetAdjIdLists, header.offsetAdjIdTranspose,
-                                   offsetTableBytes, "adjacency-edge-id");
-        transposeIds = makeSection(header.offsetAdjIdTranspose, bufferSize, offsetTableBytes,
-                                   "transpose-edge-id");
+        adjacencyIds =
+            makeSection(startIt, bufferSize, headerSize, chunks, header.offsetAdjIdLists,
+                        header.offsetAdjIdTranspose, offsetTableBytes, "adjacency-edge-id");
+        transposeIds =
+            makeSection(startIt, bufferSize, headerSize, chunks, header.offsetAdjIdTranspose,
+                        bufferSize, offsetTableBytes, "transpose-edge-id");
     }
 
-    const uint64_t adjListSize = readUint64(header.offsetAdjLists + offsetTableBytes);
-    const uint64_t transposeListSize = readUint64(header.offsetAdjTranspose + offsetTableBytes);
+    const uint64_t adjListSize =
+        readUint64(startIt, bufferSize, header.offsetAdjLists + offsetTableBytes);
+    const uint64_t transposeListSize =
+        readUint64(startIt, bufferSize, header.offsetAdjTranspose + offsetTableBytes);
     if (adjListSize != transposeListSize)
         throw std::runtime_error(
             "Networkit binary graph has different adjacency and transpose edge counts");
@@ -236,7 +225,8 @@ Graph NetworkitBinaryReader::readData(const T &source) {
     uint64_t previousVertex = 0;
     const uint64_t firstVertexOffset = header.offsetBaseData + nodes;
     for (uint64_t c = 1; c < chunks; ++c) {
-        const uint64_t first = readUint64(firstVertexOffset + (c - 1) * sizeof(uint64_t));
+        const uint64_t first =
+            readUint64(startIt, bufferSize, firstVertexOffset + (c - 1) * sizeof(uint64_t));
         if (first < previousVertex || first > nodes)
             throw std::runtime_error("Networkit binary graph has invalid chunk vertex bounds");
         firstVert.push_back(first);
@@ -251,8 +241,7 @@ Graph NetworkitBinaryReader::readData(const T &source) {
     for (uint64_t i = 0; i < nodes; ++i) {
         uint8_t flag;
         memcpy(&flag, startIt + header.offsetBaseData + i, sizeof(flag));
-        const bool deleted = version < 4 ? !(flag & nkbg::DELETED_BIT) : flag & nkbg::DELETED_BIT;
-        if (deleted)
+        if (flag & nkbg::DELETED_BIT)
             G.removeNode(i);
     }
 
@@ -361,6 +350,10 @@ Graph NetworkitBinaryReader::readData(const T &source) {
             uint64_t inNbrs;
             decode(transpOff, transpEnd, inNbrs);
 
+            if (version >= 4 && !G.hasNode(curr) && (outNbrs != 0 || inNbrs != 0))
+                throw std::runtime_error(
+                    "Networkit binary graph has a deleted node with nonzero neighbors");
+
             validateEntryCount(outNbrs, off, adjEnd, wghtOff, wghtEnd, indexOff, indexEnd);
             validateEntryCount(inNbrs, transpOff, transpEnd, transWghtOff, transWghtEnd,
                                transIndexOff, transIndexEnd);
@@ -374,7 +367,10 @@ Graph NetworkitBinaryReader::readData(const T &source) {
                 for (uint64_t j = 0; j < outNbrs; ++j) {
                     uint64_t add;
                     decode(off, adjEnd, add);
-                    if (add >= nodes || !G.hasNode(add))
+                    if (add >= nodes)
+                        throw std::runtime_error(
+                            "Networkit binary graph contains a neighbor outside the node range");
+                    if (version >= 4 && !G.hasNode(add))
                         throw std::runtime_error(
                             "Networkit binary graph contains a neighbor that is not a node");
                     readWeight(wghtOff, wghtEnd);
@@ -383,7 +379,10 @@ Graph NetworkitBinaryReader::readData(const T &source) {
                 for (uint64_t j = 0; j < inNbrs; ++j) {
                     uint64_t add;
                     decode(transpOff, transpEnd, add);
-                    if (add >= nodes || !G.hasNode(add))
+                    if (add >= nodes)
+                        throw std::runtime_error(
+                            "Networkit binary graph contains a neighbor outside the node range");
+                    if (version >= 4 && !G.hasNode(add))
                         throw std::runtime_error(
                             "Networkit binary graph contains a neighbor that is not a node");
                     readWeight(transWghtOff, transWghtEnd);
@@ -402,7 +401,10 @@ Graph NetworkitBinaryReader::readData(const T &source) {
             for (uint64_t j = 0; j < outNbrs; ++j) {
                 uint64_t add;
                 decode(off, adjEnd, add);
-                if (add >= nodes || !G.hasNode(add))
+                if (add >= nodes)
+                    throw std::runtime_error(
+                        "Networkit binary graph contains a neighbor outside the node range");
+                if (version >= 4 && !G.hasNode(add))
                     throw std::runtime_error(
                         "Networkit binary graph contains a neighbor that is not a node");
                 const double weight = readWeight(wghtOff, wghtEnd);
@@ -422,7 +424,10 @@ Graph NetworkitBinaryReader::readData(const T &source) {
             for (uint64_t j = 0; j < inNbrs; ++j) {
                 uint64_t add;
                 decode(transpOff, transpEnd, add);
-                if (add >= nodes || !G.hasNode(add))
+                if (add >= nodes)
+                    throw std::runtime_error(
+                        "Networkit binary graph contains a neighbor outside the node range");
+                if (version >= 4 && !G.hasNode(add))
                     throw std::runtime_error(
                         "Networkit binary graph contains a neighbor that is not a node");
                 const double weight = readWeight(transWghtOff, transWghtEnd);
@@ -438,9 +443,10 @@ Graph NetworkitBinaryReader::readData(const T &source) {
             }
         }
 
-        if (off != adjEnd || transpOff != transpEnd || (weighted && wghtOff != wghtEnd)
-            || (weighted && transWghtOff != transWghtEnd) || (indexed && indexOff != indexEnd)
-            || (indexed && transIndexOff != transIndexEnd))
+        if (c + 1 < chunks
+            && (off != adjEnd || transpOff != transpEnd || (weighted && wghtOff != wghtEnd)
+                || (weighted && transWghtOff != transWghtEnd) || (indexed && indexOff != indexEnd)
+                || (indexed && transIndexOff != transIndexEnd)))
             throw std::runtime_error(
                 "Networkit binary graph chunk data does not match its declared range");
 
