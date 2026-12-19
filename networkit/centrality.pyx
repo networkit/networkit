@@ -215,6 +215,40 @@ cdef class Betweenness(Centrality):
 		"""
 		return (<_Betweenness*>(self._this)).compactEdgeScores()
 
+cdef extern from "<networkit/centrality/PercolationCentrality.hpp>":
+
+	cdef cppclass _PercolationCentrality "NetworKit::PercolationCentrality" (_Centrality):
+		_PercolationCentrality(const _Graph&, vector[double]) except +
+
+cdef class PercolationCentrality(Centrality):
+	"""
+	PercolationCentrality(G, states)
+
+	Computes source-weighted percolation centrality as defined by Piraveenan,
+	Prokopenko and Hossain (2013), https://doi.org/10.1371/journal.pone.0053095.
+	A source node weights its contribution to an intermediate node's score by
+	its state divided by the sum of the states of all other nodes excluding the
+	intermediate node. For equal positive states, the result equals normalized
+	betweenness. Scores are zero for graphs with fewer than three nodes and
+	for nodes for which all other states are zero. On weighted graphs, the
+	length of a path is the sum of its edge weights, as in Betweenness, and
+	edge weights must be positive.
+
+	Parameters
+	----------
+	G : networkit.Graph
+		A graph, directed or undirected. If it is weighted, all edge weights
+		must be positive.
+	states : list(float)
+		Finite percolation states in [0, 1], indexed by node ID. Supply
+		G.upperNodeIdBound() entries. Entries for deleted nodes are ignored
+		when computing scores.
+	"""
+
+	def __cinit__(self, Graph G, states):
+		self._G = G
+		self._this = new _PercolationCentrality(G._this, states)
+
 cdef extern from "<networkit/centrality/ApproxBetweenness.hpp>":
 
 	cdef cppclass _ApproxBetweenness "NetworKit::ApproxBetweenness" (_Centrality):

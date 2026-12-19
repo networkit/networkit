@@ -28,6 +28,30 @@ class TestMatching(unittest.TestCase):
 		runAlgo(self.g)
 		runAlgo(self.gw)
 
+	def testPathGrowingMatcherNonPositiveWeights(self):
+		# With a 0-sentinel bestNeighbor and a weight > 0 filter, non-positive edges
+		# made the matcher pick node 0 (dead or non-adjacent); on an all-negative star
+		# it matched node 0 with itself and never terminated.
+		G = nk.Graph(4, weighted=True)
+		G.addEdge(0, 1, 10.0)
+		G.addEdge(2, 3, -1.0)
+		pgm = nk.matching.PathGrowingMatcher(G)
+		pgm.run()
+		m = pgm.getMatching()
+		self.assertTrue(m.isProper(G))
+		self.assertEqual(m.size(G), 1)
+		self.assertAlmostEqual(m.weight(G), 10.0)
+
+		S = nk.Graph(4, weighted=True)
+		S.addEdge(0, 1, -1.0)
+		S.addEdge(0, 2, -2.0)
+		S.addEdge(0, 3, -3.0)
+		pgsm = nk.matching.PathGrowingMatcher(S)
+		pgsm.run()
+		ms = pgsm.getMatching()
+		self.assertTrue(ms.isProper(S))
+		self.assertEqual(ms.size(S), 0)
+
 	def testPathGrowingMatcherEdgeScores(self):
 		G = nk.Graph(5)
 		G.addEdge(0,1)

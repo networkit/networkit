@@ -960,6 +960,21 @@ TEST_F(DistanceGTest, testNeighborhoodFunctionApproximation) {
     EXPECT_EQ(exact.size(), approximated.size());
 }
 
+TEST_F(DistanceGTest, testNeighborhoodFunctionApproximationSingleton) {
+    // Node 3 is the only node: ids 0..2 are deleted.
+    Graph G(4);
+    for (node u = 0; u < 3; ++u) {
+        G.removeNode(u);
+    }
+
+    NeighborhoodFunctionApproximation anf(G);
+    anf.run();
+
+    ASSERT_TRUE(anf.hasFinished());
+    // With its own mask initialized, the singleton converges in one round.
+    EXPECT_THAT(anf.getNeighborhoodFunction(), testing::SizeIs(1));
+}
+
 TEST_F(DistanceGTest, testNeighborhoodFunctionHeuristic) {
     METISGraphReader reader;
     Graph G = GraphTools::toUnweighted(reader.read("input/lesmis.graph"));
@@ -970,6 +985,23 @@ TEST_F(DistanceGTest, testNeighborhoodFunctionHeuristic) {
     anf.run();
     auto heuristic = anf.getNeighborhoodFunction();
     EXPECT_EQ(exact.size(), heuristic.size());
+}
+
+TEST_F(DistanceGTest, testNeighborhoodFunctionHeuristicSingleNode) {
+    // A diameter of 0 made end = dia - 1 wrap around, so run() never terminated for
+    // Graph(1) (and result[0]/result.back() were written on an empty vector).
+    Graph G(1);
+    NeighborhoodFunctionHeuristic nfh(G);
+    nfh.run();
+    EXPECT_THAT(nfh.getNeighborhoodFunction(), testing::IsEmpty());
+}
+
+TEST_F(DistanceGTest, testNeighborhoodFunctionHeuristicEmptyGraph) {
+    // An empty graph has zero samples, so split() divided by zero.
+    Graph G(0);
+    NeighborhoodFunctionHeuristic nfh(G);
+    nfh.run();
+    EXPECT_THAT(nfh.getNeighborhoodFunction(), testing::IsEmpty());
 }
 
 TEST_P(DistanceGTest, testAPSPWithRemovedNodeZero) {
@@ -1153,6 +1185,37 @@ TEST_P(DistanceGTest, testMultiTargetDijkstra) {
         for (node target : targets)
             EXPECT_DOUBLE_EQ(distances[target], tgtDists[tgtIdx.at(target)]);
     }
+}
+
+TEST_F(DistanceGTest, testMultiTargetGetDistance) {
+    // getDistance() returned an uninitialized value for multi-target searches:
+    // always 0.0, even when no target was reachable.
+    Graph H(4);
+    H.addEdge(0, 1);
+    H.addEdge(1, 2);
+
+    std::vector<node> targets{2, 3}; // 2 reachable with distance 2, 3 unreachable
+    MultiTargetBFS mtBFS(H, 0, targets.begin(), targets.end());
+    mtBFS.run();
+    EXPECT_DOUBLE_EQ(2.0, mtBFS.getDistance());
+
+    std::vector<node> unreachable{3};
+    MultiTargetBFS mtBFS2(H, 0, unreachable.begin(), unreachable.end());
+    mtBFS2.run();
+    EXPECT_EQ(std::numeric_limits<edgeweight>::max(), mtBFS2.getDistance());
+
+    std::vector<node> empty;
+    MultiTargetBFS mtBFS3(H, 0, empty.begin(), empty.end());
+    mtBFS3.run();
+    EXPECT_EQ(std::numeric_limits<edgeweight>::max(), mtBFS3.getDistance());
+
+    MultiTargetDijkstra mtDij(H, 0, unreachable.begin(), unreachable.end());
+    mtDij.run();
+    EXPECT_EQ(std::numeric_limits<edgeweight>::max(), mtDij.getDistance());
+
+    MultiTargetDijkstra mtDij2(H, 0, targets.begin(), targets.end());
+    mtDij2.run();
+    EXPECT_DOUBLE_EQ(2.0, mtDij2.getDistance());
 }
 
 TEST_P(DistanceGTest, testPrunedLandmarkLabeling) {

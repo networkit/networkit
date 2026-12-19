@@ -244,6 +244,13 @@ class TestGraphTools(unittest.TestCase):
 					G.removeNode(i)
 				self.assertEqual(nk.graphtools.randomNode(G), nk.none)
 
+	def testRandomNodesTooMany(self):
+		# n > numberOfNodes() was guarded only by an assert (hang/OOB in release).
+		G = nk.Graph(2)
+		G.addEdge(0, 1)
+		self.assertRaises(ValueError, nk.graphtools.randomNodes, G, 3)
+		self.assertRaises(ValueError, nk.graphtools.randomNodes, nk.Graph(0), 1)
+
 	def testRandomNeighbor(self):
 		for directed in [True, False]:
 			for weighted in [True, False]:
@@ -429,11 +436,8 @@ class TestGraphTools(unittest.TestCase):
 		def testGraphs(G, G1):
 			self.assertEqual(G.numberOfNodes(), G1.numberOfNodes())
 			self.assertEqual(G.upperNodeIdBound(), G1.upperNodeIdBound())
-			edgesLost = 0;
-			for e in G.iterEdges():
-				if G.hasEdge(e[1], e[0]) and e[1] != e[0]:
-					edgesLost += 1
-			self.assertEqual(G.numberOfEdges() - edgesLost, G1.numberOfEdges())
+			edges = {(min(u, v), max(u, v)) for u, v in G.iterEdges()}
+			self.assertEqual(len(edges), G1.numberOfEdges())
 			self.assertEqual(G.upperEdgeIdBound(), G1.upperEdgeIdBound())
 			self.assertEqual(G.isWeighted(), G1.isWeighted())
 			self.assertNotEqual(G.isDirected(), G1.isDirected())
@@ -441,14 +445,16 @@ class TestGraphTools(unittest.TestCase):
 
 			def testEdges(u, v, w, eid):
 				self.assertTrue(G1.hasEdge(u, v))
-				self.assertEqual(G1.weight(u, v), w if not G.hasEdge(v, u) else w + G.weight(v, u))
+				if G.isWeighted() and u != v and G.hasEdge(v, u):
+					w += G.weight(v, u)
+				self.assertEqual(G1.weight(u, v), w)
 			G.forEdges(testEdges)
 
 		for seed in range(1, 4):
 			nk.setSeed(seed, False)
 			random.seed(seed)
 			G = nk.generators.ErdosRenyiGenerator(n, p, True).generate()
-			for weighted in [True, False]:
+			for weighted in [False, True]:
 				if weighted:
 					nk.graphtools.randomizeWeights(G)
 				G1 = nk.graphtools.toUndirected(G)
@@ -680,6 +686,16 @@ class TestGraphTools(unittest.TestCase):
 		G.removeNode(2)
 		self.assertTrue(nk.graphtools.isBipartite(G))
 
+	def testMaxDegreeFunctionsDeletedNodes(self):
+		G = nk.Graph(10, weighted=True)
+		for u in range(9):
+			G.addEdge(u, u + 1, 1.0)
+		G.removeNode(5)
+		self.assertEqual(nk.graphtools.maxDegree(G), 2)
+		self.assertEqual(nk.graphtools.maxInDegree(G), 2)
+		self.assertAlmostEqual(nk.graphtools.maxWeightedDegree(G), 2.0)
+		self.assertAlmostEqual(nk.graphtools.maxWeightedInDegree(G), 2.0)
+
 	def testIsBipartiteGrid5x5DistArchGraph(self):
 		G = nk.readGraph("input/grid-5x5-dist-arch.graph", nk.Format.METIS)
 		self.assertTrue(nk.graphtools.isBipartite(G))
@@ -691,6 +707,20 @@ class TestGraphTools(unittest.TestCase):
 	def testIsBipartiteHepThGraph(self):
 		G = nk.readGraph("input/hep-th.graph", nk.Format.METIS)
 		self.assertFalse(nk.graphtools.isBipartite(G))
+
+	def testRandomNodesDeletedNodes(self):
+		# alreadySelected used to be sized after the number of nodes while being indexed
+		# by node id, which accessed memory out of bounds on graphs with deleted nodes.
+		G = nk.Graph(300)
+		for u in range(149):
+			G.removeNode(u)
+		for u, v in [(200, 201), (250, 251), (260, 261), (290, 291), (150, 151), (151, 152)]:
+			G.addEdge(u, v)
+		for _ in range(200):
+			nodes = nk.graphtools.randomNodes(G, 5)
+			self.assertEqual(len(nodes), 5)
+			self.assertEqual(len(set(nodes)), 5)
+			self.assertTrue(all(G.hasNode(u) for u in nodes))
 
 if __name__ == "__main__":
 	unittest.main()

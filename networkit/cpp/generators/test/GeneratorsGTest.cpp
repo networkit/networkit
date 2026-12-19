@@ -41,6 +41,7 @@
 
 #include <networkit/auxiliary/MissingMath.hpp>
 #include <networkit/auxiliary/Parallel.hpp>
+#include <networkit/auxiliary/Parallelism.hpp>
 #include <networkit/auxiliary/Random.hpp>
 #include <networkit/community/ClusteringGenerator.hpp>
 #include <networkit/community/Modularity.hpp>
@@ -684,6 +685,26 @@ TEST_F(GeneratorsGTest, testErdosRenyiGenerator) {
     EXPECT_TRUE(G.checkConsistency());
 }
 
+TEST_F(GeneratorsGTest, testErdosRenyiGeneratorIndependentOfThreadCount) {
+    constexpr count n = 200;
+    constexpr double p = 0.08;
+    constexpr uint64_t seed = 4815162342;
+    const int previousNumThreads = Aux::getMaxNumberOfThreads();
+
+    Aux::setNumberOfThreads(1);
+    Aux::Random::setSeed(seed, false);
+    const Graph serial = ErdosRenyiGenerator(n, p).generate();
+
+    Aux::setNumberOfThreads(4);
+    Aux::Random::setSeed(seed, false);
+    const Graph parallel = ErdosRenyiGenerator(n, p).generate();
+
+    Aux::setNumberOfThreads(previousNumThreads);
+
+    ASSERT_EQ(serial.numberOfEdges(), parallel.numberOfEdges());
+    serial.forEdges([&](node u, node v) { EXPECT_TRUE(parallel.hasEdge(u, v)) << u << " " << v; });
+}
+
 TEST_F(GeneratorsGTest, testRmatGeneratorException) {
     count scale = 9;
     count edgeFactor = 12;
@@ -974,6 +995,14 @@ TEST_F(GeneratorsGTest, testHavelHakimiGeneratorOnUnrealizableSequence) {
     G.forNodes([&](node u) { EXPECT_EQ(std::min<count>(seq[u], 10), G.degree(u)); });
 }
 
+TEST_F(GeneratorsGTest, testHavelHakimiGeneratorEmptySequenceRealizable) {
+    // isRealizable() computed n - 1 for an empty sequence (unsigned) and read out of
+    // bounds while building the suffix sums.
+    HavelHakimiGenerator hhgen(std::vector<count>{});
+    EXPECT_TRUE(hhgen.isRealizable());
+    EXPECT_TRUE(hhgen.getRealizable());
+}
+
 TEST_F(GeneratorsGTest, testDynamicForestFireGenerator) {
     Graph G1(0);
     GraphUpdater gu1(G1);
@@ -1032,6 +1061,23 @@ TEST_F(GeneratorsGTest, testRegularRingLatticeGenerator) {
 
     RegularRingLatticeGenerator rrlg = RegularRingLatticeGenerator(n0, neighbors);
     testRingLattice(rrlg.generate());
+}
+
+TEST_F(GeneratorsGTest, testRegularRingLatticeGeneratorSmallGraphs) {
+    // nNodes / 2 - 1 underflowed for nNodes < 2, so a 1-node graph got a self-loop.
+    Graph one = RegularRingLatticeGenerator(1, 1).generate();
+    EXPECT_EQ(one.numberOfNodes(), 1);
+    EXPECT_EQ(one.numberOfEdges(), 0);
+
+    Graph two = RegularRingLatticeGenerator(2, 1).generate();
+    EXPECT_EQ(two.numberOfEdges(), 0);
+
+    Graph three = RegularRingLatticeGenerator(3, 1).generate();
+    EXPECT_EQ(three.numberOfEdges(), 0); // the generator caps neighbors at n/2 - 1
+
+    Graph six = RegularRingLatticeGenerator(6, 2).generate();
+    EXPECT_EQ(six.numberOfEdges(), 12); // n * nNeighbors edges, none of them self-loops
+    six.forEdges([&](node u, node v) { EXPECT_NE(u, v); });
 }
 
 TEST_F(GeneratorsGTest, testWattsStrogatzGenerator) {

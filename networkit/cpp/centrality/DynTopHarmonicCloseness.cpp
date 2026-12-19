@@ -22,9 +22,9 @@ namespace NetworKit {
 
 DynTopHarmonicCloseness::DynTopHarmonicCloseness(const Graph &G, count k, bool useBFSbound)
     : G(G), k(k), useBFSbound(useBFSbound),
-      allScores(G.upperNodeIdBound(), std::numeric_limits<edgeweight>::max()),
+      allScores(G.upperNodeIdBound(), std::numeric_limits<edgeweight>::infinity()),
       isExact(G.upperNodeIdBound(), false), isValid(G.upperNodeIdBound(), false),
-      cutOff(G.upperNodeIdBound(), std::numeric_limits<edgeweight>::max()),
+      cutOff(G.upperNodeIdBound(), std::numeric_limits<edgeweight>::infinity()),
       exactCutOff(G.upperNodeIdBound(), 0), hasComps(false), component(G.upperNodeIdBound()),
       rOld(G.upperNodeIdBound()) {}
 
@@ -131,7 +131,7 @@ std::pair<edgeweight, bool> DynTopHarmonicCloseness::BFScut(node v, edgeweight x
 
     cleanup();
     exactCutOff[v] = false;
-    cutOff[v] = std::numeric_limits<edgeweight>::max();
+    cutOff[v] = std::numeric_limits<edgeweight>::infinity();
 
     return std::make_pair(c, true);
 }
@@ -235,7 +235,7 @@ void DynTopHarmonicCloseness::init() {
     topkScores.resize(k);
 
     nMinCloseness = 0;
-    minCloseness = std::numeric_limits<double>::max();
+    minCloseness = std::numeric_limits<double>::infinity();
     trail = 0;
 }
 
@@ -266,7 +266,7 @@ void DynTopHarmonicCloseness::run() {
         std::vector<count> distances(n);
         std::vector<node> pred(n, 0);
 
-        std::vector<edgeweight> S(n, std::numeric_limits<edgeweight>::max());
+        std::vector<edgeweight> S(n, std::numeric_limits<edgeweight>::infinity());
 
         while (!Q1.empty()) {
 
@@ -461,14 +461,14 @@ void DynTopHarmonicCloseness::addEdge(const GraphEvent &event) {
     isExact[eventU] = true;
     isValid[eventU] = true;
     exactCutOff[eventU] = false;
-    cutOff[eventU] = std::numeric_limits<edgeweight>::max();
+    cutOff[eventU] = std::numeric_limits<edgeweight>::infinity();
 
     if (!G.isDirected()) {
         isValid[eventV] = true;
         isExact[eventV] = true;
         allScores[eventV] = affectedNodes.closenessV;
         exactCutOff[eventV] = false;
-        cutOff[eventV] = std::numeric_limits<edgeweight>::max();
+        cutOff[eventV] = std::numeric_limits<edgeweight>::infinity();
     }
 
     Aux::PrioQueue<edgeweight, node> top(n);
@@ -476,7 +476,7 @@ void DynTopHarmonicCloseness::addEdge(const GraphEvent &event) {
     count validNodes = 0;
     trail = 0;
     nMinCloseness = 1;
-    minCloseness = std::numeric_limits<double>::max();
+    minCloseness = std::numeric_limits<double>::infinity();
     // insert all top k nodes with valid closeness into the queue
     for (node topNode : topk) {
         if (isValid[topNode] && isExact[topNode]) {
@@ -520,7 +520,7 @@ void DynTopHarmonicCloseness::addEdge(const GraphEvent &event) {
         count visitedEdges = 0;
         std::vector<node> pred(n, 0);
 
-        std::vector<edgeweight> S(n, std::numeric_limits<edgeweight>::max());
+        std::vector<edgeweight> S(n, std::numeric_limits<edgeweight>::infinity());
 
         while (!Q1.empty()) {
 
@@ -719,7 +719,7 @@ void DynTopHarmonicCloseness::removeEdge(const GraphEvent &event) {
     }
 
     edgeweight kth = 0;
-    minCloseness = std::numeric_limits<double>::max();
+    minCloseness = std::numeric_limits<double>::infinity();
     nMinCloseness = 1;
     trail = 0;
 
@@ -744,7 +744,7 @@ void DynTopHarmonicCloseness::removeEdge(const GraphEvent &event) {
         count visitedEdges = 0;
         std::vector<node> pred(n, 0);
 
-        std::vector<edgeweight> S(n, std::numeric_limits<edgeweight>::max());
+        std::vector<edgeweight> S(n, std::numeric_limits<edgeweight>::infinity());
         while (!Q.empty()) {
 
             omp_set_lock(&lock);
@@ -862,7 +862,7 @@ void DynTopHarmonicCloseness::updateBatch(std::span<const GraphEvent> batch) {
 void DynTopHarmonicCloseness::reset() {
     std::fill(isValid.begin(), isValid.end(), false);
     std::fill(isExact.begin(), isExact.end(), false);
-    std::fill(cutOff.begin(), cutOff.end(), std::numeric_limits<edgeweight>::max());
+    std::fill(cutOff.begin(), cutOff.end(), std::numeric_limits<edgeweight>::infinity());
 }
 
 std::vector<std::pair<node, edgeweight>> DynTopHarmonicCloseness::ranking(bool includeTrail) {

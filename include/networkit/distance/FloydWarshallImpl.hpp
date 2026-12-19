@@ -46,11 +46,13 @@ void GenericFloydWarshall<GraphT>::tagNegativeCycles() {
 
 template <typename GraphT>
 void GenericFloydWarshall<GraphT>::run() {
-    const index numberOfNodes = graph->numberOfNodes();
-    distances.resize(numberOfNodes, std::vector<DistanceT>(numberOfNodes, infiniteDistance));
-    nodesInNegativeCycle.resize(numberOfNodes);
-    pathMatrix.resize(numberOfNodes, std::vector(numberOfNodes, NullNodeId<NodeT>));
-    hops.resize(numberOfNodes, std::vector(numberOfNodes, none));
+    // The matrices are indexed by node id, not by position, hence they must be sized by
+    // upperNodeIdBound() to avoid out-of-bounds accesses on graphs with deleted nodes.
+    const index upperNodeIdBound = graph->upperNodeIdBound();
+    distances.resize(upperNodeIdBound, std::vector<DistanceT>(upperNodeIdBound, infiniteDistance));
+    nodesInNegativeCycle.resize(upperNodeIdBound);
+    pathMatrix.resize(upperNodeIdBound, std::vector(upperNodeIdBound, NullNodeId<NodeT>));
+    hops.resize(upperNodeIdBound, std::vector(upperNodeIdBound, none));
 
     graph->forNodes([&](NodeT u) {
         distances[u][u] = 0.0;

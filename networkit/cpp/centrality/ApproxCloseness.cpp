@@ -60,8 +60,11 @@ void ApproxCloseness::run() {
     } else {
         estimateClosenessForUndirectedGraph();
         G.parallelForNodes([&](node u) {
-            scoreData[u] = normalized ? (static_cast<double>(G.numberOfNodes() - 1)) / scoreData[u]
-                                      : 1 / scoreData[u];
+            if (std::fabs(scoreData[u]) > 1e-9) {
+                scoreData[u] = normalized
+                                   ? (static_cast<double>(G.numberOfNodes() - 1)) / scoreData[u]
+                                   : 1 / scoreData[u];
+            }
         });
     }
 
@@ -90,15 +93,17 @@ void ApproxCloseness::estimateClosenessForUndirectedGraph() {
     }
 
     G.parallelForNodes([&](node u) {
-        if (sampledNodes[pivot[u]] != u) { // exclude sampled nodes
-            const double LNum =
-                static_cast<double>(G.numberOfNodes() - 1 - HNum[u] - nSamples + LCNum[u]);
+        if (delta[u] == infDist) {
+            scoreData[u] = 0.0;
+            SQErrEst[u] = 0.0;
+        } else if (sampledNodes[pivot[u]] != u) { // exclude sampled nodes
             count HCNum = nSamples - LCNum[u];
+            bool includeHCTerm = HCNum > 0 && HNum[u] > 0;
 
-            bool includeHCTerm = true;
-            if (HCNum == 0)
-                includeHCTerm = false;
+            assert(LCNum[u] > 0);
 
+            const double LNum =
+                static_cast<double>(G.numberOfNodes() - 1 + LCNum[u] - HNum[u] - nSamples);
             double p = static_cast<double>(LCNum[u]) / LNum;
             scoreData[u] = HSum[u] + HCSum[u] + LCSum[u] / p;
             double LCSqAvg = (LCSum[u] / static_cast<double>(LCNum[u]))
@@ -385,15 +390,15 @@ void ApproxCloseness::orderNodesByIncreasingDistance(node c, std::vector<node> &
                                                      std::vector<edgeweight> &pivotDist) {
     pivotDist = std::vector<edgeweight>(G.upperNodeIdBound(), infDist);
     pivotDist[c] = 0.0;
-    order = std::vector<node>(G.numberOfNodes());
+    order.clear();
+    order.reserve(G.numberOfNodes());
 
     if (G.isWeighted()) { // use Dijkstra
         Aux::PrioQueue<edgeweight, node> pq(pivotDist.size());
         pq.insert(0.0, c);
-        index idx = 0;
         while (!pq.empty()) {
             node u = pq.extractMin().second;
-            order[idx++] = u;
+            order.push_back(u);
             G.forNeighborsOf(u, [&](node v, edgeweight w) {
                 if (pivotDist[u] + w < pivotDist[v]) {
                     pivotDist[v] = pivotDist[u] + w;
@@ -401,19 +406,16 @@ void ApproxCloseness::orderNodesByIncreasingDistance(node c, std::vector<node> &
                 }
             });
         }
-
-        assert(idx == G.numberOfNodes());
     } else { // use BFS to compute distance from pivot and the respective order
         std::queue<node> q;
         q.push(c);
         pivotDist[c] = 0;
         std::vector<bool> visited(G.upperNodeIdBound(), false);
         visited[c] = true;
-        index idx = 0;
         while (!q.empty()) {
             node u = q.front();
             q.pop();
-            order[idx++] = u; // TODO: Is this correct?
+            order.push_back(u);
             G.forNeighborsOf(u, [&](node v) {
                 if (!visited[v]) {
                     pivotDist[v] = pivotDist[u] + 1;
@@ -426,7 +428,7 @@ void ApproxCloseness::orderNodesByIncreasingDistance(node c, std::vector<node> &
 }
 
 double ApproxCloseness::maximum() {
-    return 1. / static_cast<double>(G.numberOfNodes() - 1);
+    return G.numberOfNodes() > 1 ? 1. / static_cast<double>(G.numberOfNodes() - 1) : 0.0;
 }
 
 std::vector<double> ApproxCloseness::getSquareErrorEstimates() {
