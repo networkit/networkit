@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import unittest
 import os
+import tempfile
 import networkit as nk
 
 
@@ -222,9 +223,6 @@ class TestGraphIO(unittest.TestCase):
             self.assertEqual(nkmagicbits, b"nkbg004")
 
     def testNetworkitBinaryIndexedEdgeIdBound(self):
-        import os
-        import tempfile
-
         # The reader used to set upperEdgeIdBound to the largest edge id instead of
         # one past it, so read graphs had an edge id bound that was too small by one.
         fd, path = tempfile.mkstemp(suffix=".nkbg")

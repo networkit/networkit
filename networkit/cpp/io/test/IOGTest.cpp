@@ -875,10 +875,9 @@ TEST_F(IOGTest, testNetworkitBinaryTiny01) {
     G.forNodes([&](node u) { G.forEdgesOf(u, [&](node v) { ASSERT_TRUE(G2.hasEdge(u, v)); }); });
 }
 
-TEST_F(IOGTest, testNetworkitBinaryUndirectedRoundTrip) {
-    // Undirected graphs store every edge in the adjacency list of both endpoints and
-    // additionally in the transpose lists. The reader must insert each edge once
-    // (issue #1192: it used to (try to) add every edge twice).
+TEST_F(IOGTest, testNetworkitBinaryEdgeIdBoundRoundTrip) {
+    // Reading an indexed graph must restore its edges, edge ids, and edge id bound
+    // (one past the largest edge id), for both undirected and directed graphs.
     Graph G(6, true, false);
     G.addEdge(0, 1, 1.5);
     G.addEdge(1, 2, 2.0);
