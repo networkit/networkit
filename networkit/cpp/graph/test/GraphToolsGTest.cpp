@@ -590,6 +590,25 @@ TYPED_TEST(GraphToolsTypedGTest, testRestoreGraph) {
     }
 }
 
+TYPED_TEST(GraphToolsTypedGTest, testRestoreWeightedUndirectedGraph) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    GraphT compact(3, true, false);
+    compact.addEdge(0, 1, 7);
+    compact.addEdge(1, 1, 11);
+    const std::vector<NodeT> inverted{1, 5, 3, 7};
+    const auto restored = GraphTools::restoreGraph(inverted, compact);
+
+    EXPECT_FALSE(restored.isDirected());
+    EXPECT_TRUE(restored.isWeighted());
+    EXPECT_EQ(restored.upperNodeIdBound(), 7);
+    EXPECT_EQ(restored.numberOfNodes(), 3);
+    EXPECT_TRUE(restored.hasNode(3));
+    EXPECT_EQ(restored.numberOfEdges(), 2);
+    EXPECT_EQ(restored.weight(1, 5), 7);
+    EXPECT_EQ(restored.weight(5, 5), 11);
+}
+
 TYPED_TEST(GraphToolsTypedGTest, testAugmentGraph) {
     using GraphT = typename TestFixture::GraphT;
     using NodeT = typename TestFixture::NodeT;
