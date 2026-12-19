@@ -8,6 +8,8 @@
 #ifndef NETWORKIT_NUMERICS_LAMG_LAMG_HPP_
 #define NETWORKIT_NUMERICS_LAMG_LAMG_HPP_
 
+#include <cmath>
+#include <limits>
 #include <omp.h>
 #include <utility>
 #include <vector>
@@ -442,8 +444,24 @@ SolverStatus Lamg<Matrix>::solveThread(const Vector &rhs, Vector &result, count 
             maxIters = std::max(maxIters, stat.numIters);
         }
 
-        status.residual = (rhs - laplacianMatrix * result).length();
-        status.converged = status.residual <= this->tolerance;
+        // Keep the reported residual absolute, but test the global relative tolerance.
+        const auto norm = [](const Vector &v) {
+            const double length = v.length();
+            if (std::isfinite(length) && length >= std::sqrt(std::numeric_limits<double>::min()))
+                return length;
+
+            // Squaring extreme entries can underflow or overflow in Vector::length().
+            double scaled = 0.0;
+            for (index i = 0; i < v.getDimension(); ++i)
+                if (v[i] != 0.0)
+                    scaled = std::hypot(scaled, v[i]);
+            return scaled;
+        };
+        status.residual = norm(rhs - laplacianMatrix * result);
+        const double rhsNorm = norm(rhs);
+        status.converged = status.residual == 0.0
+                           || (this->tolerance > 0.0 && rhsNorm > 0.0 && std::isfinite(rhsNorm)
+                               && status.residual / rhsNorm <= this->tolerance);
         status.numIters = maxIters;
     }
 
