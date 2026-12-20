@@ -8,6 +8,8 @@
 #include <cmath>
 #include <exception>
 #include <fstream>
+#include <stdexcept>
+#include <string>
 #include <tuple>
 #include <unordered_map>
 #include <vector>
@@ -20,6 +22,30 @@
 #include <networkit/io/GMLGraphReader.hpp>
 
 namespace NetworKit {
+
+namespace {
+
+// Parses the value of an edge weight. Throws if the value is not a number, is out of range, or is
+// not finite (DevGuide I2).
+edgeweight parseEdgeWeight(const std::string &value) {
+    edgeweight w = 0;
+    std::size_t pos = 0;
+    try {
+        w = std::stod(value, &pos);
+    } catch (const std::logic_error &) {
+        pos = 0;
+    }
+    // pos is 0 if no number was parsed; it differs from the size if trailing characters remain
+    if (pos == 0 || pos != value.size()) {
+        throw std::runtime_error("GML edge weight is not a number or out of range: " + value);
+    }
+    if (!std::isfinite(w)) {
+        throw std::runtime_error("GML edge weight must be finite, got: " + value);
+    }
+    return w;
+}
+
+} // namespace
 
 Graph GMLGraphReader::read(std::string_view path) {
     std::ifstream graphFile(path.data());
@@ -98,7 +124,9 @@ Graph GMLGraphReader::read(std::string_view path) {
             std::getline(graphFile, line);
             node u = 0;
             node v = 0;
-            edgeweight w = defaultEdgeWeight;
+            // the weight is parsed after the loop, outside the try, so an invalid weight throws
+            bool hasWeight = false;
+            std::string weightValue;
             while (!(line.find("]") < line.size())) {
                 try {
                     auto pair = getPair(line);
@@ -109,16 +137,19 @@ Graph GMLGraphReader::read(std::string_view path) {
                     } else if (pair.first == "target") {
                         v = nodeMap[pair.second];
                     } else if (pair.first == "weight") {
-                        w = std::stod(pair.second);
-                        weighted = true;
+                        weightValue = pair.second;
+                        hasWeight = true;
                     }
                 } catch (const std::exception &e) {
                     return false;
                 }
                 std::getline(graphFile, line);
             }
-            if (!std::isfinite(w))
-                throw std::runtime_error("GML edge weight must be finite");
+            edgeweight w = defaultEdgeWeight;
+            if (hasWeight) {
+                w = parseEdgeWeight(weightValue);
+                weighted = true;
+            }
             edges.emplace_back(u, v, w);
         } else {
             return false;
@@ -189,10 +220,11 @@ Graph GMLGraphReader::read(std::string_view path) {
         }
         Graph result(G.numberOfNodes(), weighted, G.isDirected());
         for (const auto &[u, v, w] : edges) {
-            if (!result.addEdge(u, v, w, true))
+            if (!result.addEdge(u, v, w, true)) {
                 WARN("Not adding edge ", u, "-", v, " since it is already present.");
-            else
+            } else {
                 DEBUG("added edge ", u, ", ", v);
+            }
         }
         return result;
     };
