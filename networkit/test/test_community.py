@@ -305,7 +305,7 @@ class TestCommunity(unittest.TestCase):
 				reconstructedSet.append(j)
 		self.assertEqual(set(self.LL.iterNodes()), set(reconstructedSet))
 
-	def testPLM(self):
+	def testPLMDetectCommunities(self):
 		G = nk.readGraph("input/PGPgiantcompo.graph",nk.Format.METIS)
 		comms = nk.community.detectCommunities(G, nk.community.PLM(G))
 
@@ -401,7 +401,7 @@ class TestCommunity(unittest.TestCase):
 		spec.run()
 		self.assertEqual(spec.getPartition().numberOfSubsets(), n)
 
-	def testCutClustering(self):
+	def testCutClusteringHierarchy(self):
 		jazz = nk.readGraph("input/jazz.graph",nk.Format.METIS)
 
 		cc = nk.community.CutClustering(jazz,0.5076142131979697)
