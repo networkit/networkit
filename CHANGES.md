@@ -1,6 +1,11 @@
 
 # API Breaking Changes
 
+## Unreleased changes in behavior
+
+- `SNAPGraphReader::read` now throws `std::runtime_error` for negative, malformed,
+  or out-of-range node IDs instead of allowing invalid graph indexing.
+
 API-breaking changes are extracted and filtered by using [ABI-compliance checker](https://lvc.github.io/abi-compliance-checker/) together with [ABI-dumper](https://github.com/lvc/abi-dumper) for C++ core-library and the Cython-interface. Native Python-code functions are covered by diffs.
 
 ## Unreleased

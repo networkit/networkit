@@ -5,6 +5,10 @@
  *      Author: Alexander van der Grinten
  */
 
+#include <charconv>
+#include <cstdint>
+#include <stdexcept>
+
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/auxiliary/StringTools.hpp>
 #include <networkit/io/MemoryMappedFile.hpp>
@@ -61,12 +65,16 @@ Graph SNAPGraphReader::read(std::string_view path) {
     };
 
     auto scanId = [&]() -> node {
-        char *past;
-        auto value = strtol(it, &past, 10);
-        if (past <= it)
+        if (it != end && *it == '+')
+            ++it;
+        int64_t value = 0;
+        auto result = std::from_chars(it, end, value);
+        if (result.ec == std::errc::result_out_of_range || value < 0)
+            throw std::runtime_error("Error in parsing file - invalid node id");
+        if (result.ptr == it || result.ec == std::errc::invalid_argument)
             throw std::runtime_error("Error in parsing file - looking for nodeId failed");
-        it = past;
-        return value;
+        it = result.ptr;
+        return static_cast<node>(value);
     };
 
     // This loop does the actual parsing.
