@@ -219,6 +219,14 @@ private:
     index indexInOutEdgeArray(NodeT u, NodeT v) const;
 
     /**
+     * Returns the index at which the other endpoint v stores the i-th outgoing edge of node u
+     * (in inEdges for directed graphs, in outEdges for undirected graphs). The two lists can hold
+     * parallel edges in different orders, so these are told apart by edge id or, without edge ids,
+     * by weight. If none matches (e.g. NaN weights), the first edge between u and v is returned.
+     */
+    index indexAtOtherEndpoint(NodeT u, index i) const;
+
+    /**
      * Computes the weighted in/out degree of node @a u.
      *
      * @param u Node.

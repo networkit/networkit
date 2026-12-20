@@ -649,6 +649,33 @@ index AdjListGraph<NodeT, EdgeWeightT>::indexInOutEdgeArray(NodeT u, NodeT v) co
     return none;
 }
 
+template <GraphNode NodeT, GraphEdgeWeight EdgeWeightT>
+index AdjListGraph<NodeT, EdgeWeightT>::indexAtOtherEndpoint(NodeT u, index i) const {
+    const NodeT v = outEdges[u][i];
+    const std::vector<NodeT> &neighbors = directed ? inEdges[v] : outEdges[v];
+    const auto isSameEdge = [&](index j) -> bool {
+        if (edgesIndexed) {
+            return (directed ? inEdgeIds : outEdgeIds)[v][j] == outEdgeIds[u][i];
+        }
+        return !weighted
+               || (directed ? inEdgeWeights : outEdgeWeights)[v][j] == outEdgeWeights[u][i];
+    };
+
+    index firstParallelEdge = none;
+    for (index j = 0; j < neighbors.size(); ++j) {
+        if (neighbors[j] != u) {
+            continue;
+        }
+        if (isSameEdge(j)) {
+            return j;
+        }
+        if (firstParallelEdge == none) {
+            firstParallelEdge = j;
+        }
+    }
+    return firstParallelEdge;
+}
+
 /** EDGE IDS **/
 
 template <GraphNode NodeT, GraphEdgeWeight EdgeWeightT>
@@ -1157,7 +1184,6 @@ void AdjListGraph<NodeT, EdgeWeightT>::removeEdge(NodeT u, NodeT v) {
     }
 
     index vi = indexInOutEdgeArray(u, v); // index in outEdges array
-    index ui = indexInInEdgeArray(v, u);  // index in inEdges array
 
     if (edgesIndexed) {
         deletedID = edgeId(u, v);
@@ -1168,6 +1194,7 @@ void AdjListGraph<NodeT, EdgeWeightT>::removeEdge(NodeT u, NodeT v) {
         strm << "edge (" << u << "," << v << ") does not exist";
         throw std::runtime_error(strm.str());
     }
+    const index ui = indexAtOtherEndpoint(u, vi);
 
     const auto isLoop = (u == v);
     --m; // decrease number of edges
@@ -1274,11 +1301,9 @@ void AdjListGraph<NodeT, EdgeWeightT>::removeEdge(NodeT u, NodeT v) {
         if (maintainCompactEdges) {
             // re-index edge ids from target node
             balancedParallelForNodes([&](NodeT w) {
-                for (index i = 0; i < inEdges[w].size(); ++i) {
-                    NodeT vv = inEdges[w][i];
-                    if (vv != NullNodeId<NodeT>) {
-                        index j = indexInOutEdgeArray(vv, w);
-                        inEdgeIds[w][i] = outEdgeIds[vv][j];
+                for (edgeid &id : inEdgeIds[w]) {
+                    if (id > deletedID) {
+                        --id;
                     }
                 }
             });
@@ -1348,12 +1373,12 @@ void AdjListGraph<NodeT, EdgeWeightT>::swapEdge(NodeT s1, NodeT t1, NodeT s2, No
     index s1t1 = indexInOutEdgeArray(s1, t1);
     if (s1t1 == none)
         throw std::runtime_error("The first edge does not exist");
-    index t1s1 = indexInInEdgeArray(t1, s1);
+    const index t1s1 = indexAtOtherEndpoint(s1, s1t1);
 
     index s2t2 = indexInOutEdgeArray(s2, t2);
     if (s2t2 == none)
         throw std::runtime_error("The second edge does not exist");
-    index t2s2 = indexInInEdgeArray(t2, s2);
+    const index t2s2 = indexAtOtherEndpoint(s2, s2t2);
 
     std::swap(outEdges[s1][s1t1], outEdges[s2][s2t2]);
 
@@ -1420,12 +1445,12 @@ void AdjListGraph<NodeT, EdgeWeightT>::setWeight(NodeT u, NodeT v, EdgeWeightT e
         return;
     }
 
+    // Find the other entry first, since it can depend on the old weight.
+    const index ui = indexAtOtherEndpoint(u, vi);
     outEdgeWeights[u][vi] = ew;
     if (directed) {
-        index ui = indexInInEdgeArray(v, u);
         inEdgeWeights[v][ui] = ew;
     } else if (u != v) {
-        index ui = indexInInEdgeArray(v, u);
         outEdgeWeights[v][ui] = ew;
     }
 }
@@ -1443,12 +1468,12 @@ void AdjListGraph<NodeT, EdgeWeightT>::increaseWeight(NodeT u, NodeT v, EdgeWeig
         return;
     }
 
+    // Find the other entry first, since it can depend on the old weight.
+    const index ui = indexAtOtherEndpoint(u, vi);
     outEdgeWeights[u][vi] += ew;
     if (directed) {
-        index ui = indexInInEdgeArray(v, u);
         inEdgeWeights[v][ui] += ew;
     } else if (u != v) {
-        index ui = indexInInEdgeArray(v, u);
         outEdgeWeights[v][ui] += ew;
     }
 }
