@@ -1596,20 +1596,32 @@ TEST_F(CentralityGTest, testKPathCentralityWithWeights) {
 }
 
 TEST_F(CentralityGTest, testKPathCentralityWithMixedWeightSigns) {
-    Graph G(3, true);
-    G.addEdge(0, 1, -1.0);
-    G.addEdge(1, 2, 0.25);
+    Graph weighted(4, true, true);
+    Graph unweighted(4, false, true);
+    const auto addEdge = [&](node u, node v, double weight) {
+        weighted.addEdge(u, v, weight);
+        unweighted.addEdge(u, v);
+    };
+    addEdge(0, 1, 0.25);
+    addEdge(0, 2, -1.0);
+    addEdge(1, 0, 0.25);
+    addEdge(1, 3, -1.0);
+    addEdge(2, 0, 0.25);
+    addEdge(2, 3, -1.0);
+    addEdge(3, 1, 0.25);
+    addEdge(3, 2, -1.0);
 
     Aux::Random::setSeed(3, true);
-    KPathCentrality centrality(G, 0.2, 1);
-    centrality.run();
+    KPathCentrality weightedCentrality(weighted, -0.5, 1);
+    weightedCentrality.run();
+    const auto weightedScores = weightedCentrality.scores();
 
-    for (double score : centrality.scores()) {
-        EXPECT_TRUE(std::isfinite(score));
-        EXPECT_GE(score, 0.0);
-    }
-    EXPECT_GT(centrality.score(0), 0.0);
-    EXPECT_GT(centrality.score(2), 0.0);
+    Aux::Random::setSeed(3, true);
+    KPathCentrality unweightedCentrality(unweighted, -0.5, 1);
+    unweightedCentrality.run();
+    const auto unweightedScores = unweightedCentrality.scores();
+
+    EXPECT_EQ(weightedScores, unweightedScores);
 }
 
 TEST_F(CentralityGTest, testKPathCentralityWithInfiniteEdgeWeight) {
