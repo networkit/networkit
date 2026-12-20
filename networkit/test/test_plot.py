@@ -64,6 +64,29 @@ class TestPlot(unittest.TestCase):
 			nk.plot.connectedComponentsSizes(G)
 		self.assertIn("no components", str(ctx.exception))
 
+	def testDegreeDistributionSkipsDeletedNodes(self):
+		# Path 1-2-3; node 0 is deleted.
+		G = nk.Graph(4)
+		G.addEdge(1, 2)
+		G.addEdge(2, 3)
+		G.removeNode(0)
+		with self.mockPlotting() as mocks:
+			nk.plot.degreeDistribution(G)
+		args, _ = mocks["plt"].bar.call_args
+		self.assertEqual(args, ([0, 1, 2], [0, 2, 1]))
+
+	def testCoreDecompositionSequenceUsesCoreNumbers(self):
+		# Triangle 1-2-3 (core 2), isolated node 4 (core 0), deleted node 0.
+		G = nk.Graph(5)
+		G.addEdge(1, 2)
+		G.addEdge(2, 3)
+		G.addEdge(1, 3)
+		G.removeNode(0)
+		with self.mockPlotting() as mocks:
+			nk.plot.coreDecompositionSequence(G)
+		args, _ = mocks["plt"].bar.call_args
+		self.assertEqual(args, ([0, 2], [1, 3]))
+
 
 if __name__ == "__main__":
 	unittest.main()

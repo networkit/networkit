@@ -103,13 +103,11 @@ def degreeDistribution(G, *args, **kwargs):
 	if not have_plt:
 		raise MissingDependencyError("matplotlib")
 	dd = [0] * (graphtools.maxDegree(G) + 1)
-	nodes = []
-	for i in range(G.numberOfNodes()):
-		dd[G.degree(i)] += 1
-	for i in range(len(dd)):
-		nodes.append(i)
+	for u in G.iterNodes():
+		dd[G.degree(u)] += 1
+	degrees = list(range(len(dd)))
 
-	plt.bar(nodes, dd, *args, **kwargs)
+	plt.bar(degrees, dd, *args, **kwargs)
 	plt.title("Degree Distribution")
 	plt.xlabel("Degree")
 	plt.ylabel("Number of Nodes")
@@ -172,10 +170,13 @@ def coreDecompositionSequence(G, *args, **kwargs):
 	"""
 	if not have_plt:
 		raise MissingDependencyError("matplotlib")
-	shells = centrality.CoreDecomposition(G).run().getPartition().subsetSizes()
-	k=[]
-	for i in range(len(shells)):
-		k.append(i+1)
+	coreNumbers = centrality.CoreDecomposition(G).run().scores()
+	shellSizes = {}
+	for u in G.iterNodes():
+		core = int(coreNumbers[u])
+		shellSizes[core] = shellSizes.get(core, 0) + 1
+	k = sorted(shellSizes)
+	shells = [shellSizes[core] for core in k]
 
 	plt.bar(k, shells, *args, **kwargs)
 	plt.title("Size of Core Decomposition K-Shells")
