@@ -9,6 +9,8 @@
 #define NETWORKIT_IO_PARTITION_READER_HPP_
 
 #include <fstream>
+#include <stdexcept>
+#include <string_view>
 
 #include <networkit/graph/Graph.hpp>
 #include <networkit/structures/Partition.hpp>
@@ -26,6 +28,8 @@ public:
      *     line n contains cluster id of node (n - 1)
      *
      * @param[in]  path  Path to file.
+     * @throws std::runtime_error if the file cannot be read or contains an invalid
+     * cluster ID.
      */
     Partition read(std::string_view path);
 };

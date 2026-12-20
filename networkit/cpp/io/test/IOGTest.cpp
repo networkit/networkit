@@ -17,6 +17,7 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <stdexcept>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -388,6 +389,40 @@ TEST_F(IOGTest, testPartitionWriterAndReader) {
         << "read clustering should be identical to created clustering";
 }
 
+TEST_F(IOGTest, testPartitionReaderRejectsMalformedClusterIds) {
+    const std::string path = "output/PartitionReaderMalformedIds.txt";
+    PartitionReader reader;
+
+    for (const auto *text : {"garbage\n", "-1\n", "-2\n", "2x\n", "18446744073709551616\n", "\n"}) {
+        {
+            std::ofstream file(path);
+            file << text;
+        }
+        EXPECT_THAT([&] { reader.read(path); },
+                    ThrowsMessage<std::runtime_error>(HasSubstr("invalid cluster id")));
+    }
+    std::filesystem::remove(path);
+}
+
+TEST_F(IOGTest, testPartitionReaderValidClusterIds) {
+    const std::string path = "output/PartitionReaderValidIds.txt";
+    PartitionReader reader;
+
+    {
+        std::ofstream file(path);
+        file << "# comment\n0\n 2 \n+1\n18446744073709551615\n2\t5\n";
+    }
+    Partition P = reader.read(path);
+    EXPECT_EQ(P.numberOfElements(), 5u);
+    EXPECT_EQ(P[0], 0u);
+    EXPECT_EQ(P[1], 2u);
+    EXPECT_EQ(P[2], 1u);
+    EXPECT_EQ(P[3], none);
+    EXPECT_EQ(P[4], 2u);
+    EXPECT_EQ(P.upperBound(), 3u);
+    std::filesystem::remove(path);
+}
+
 TEST_F(IOGTest, testDotGraphWriter) {
     ErdosRenyiGenerator graphGen(100, 0.1);
     Graph G = graphGen.generate();
@@ -523,9 +558,8 @@ TEST_F(IOGTest, testEdgeListPartitionReaderMalformedInput) {
         file.close();
 
         EdgeListPartitionReader reader(1);
-        EXPECT_THAT(
-            [&]() -> void { reader.read(path); },
-            testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("malformed line")));
+        EXPECT_THAT([&]() -> void { reader.read(path); },
+                    ThrowsMessage<std::runtime_error>(HasSubstr("malformed line")));
         std::filesystem::remove(path);
     }
 
@@ -538,8 +572,7 @@ TEST_F(IOGTest, testEdgeListPartitionReaderMalformedInput) {
 
         EdgeListPartitionReader reader(1);
         EXPECT_THAT([&]() -> void { reader.read(path); },
-                    testing::ThrowsMessage<std::runtime_error>(
-                        testing::HasSubstr("node id below firstNode")));
+                    ThrowsMessage<std::runtime_error>(HasSubstr("node id below firstNode")));
         std::filesystem::remove(path);
     }
 }

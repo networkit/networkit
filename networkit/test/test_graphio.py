@@ -318,6 +318,45 @@ class TestGraphIO(unittest.TestCase):
         self.assertEqual(Q.upperBound(), 8)
 
 
+class TestPartitionReader(unittest.TestCase):
+    def read_text(self, text):
+        with tempfile.NamedTemporaryFile(mode="w", delete=False) as stream:
+            stream.write(text)
+            path = stream.name
+        try:
+            return nk.graphio.PartitionReader().read(path)
+        finally:
+            os.remove(path)
+
+    def test_malformed_cluster_ids_raise(self):
+        for text in ("garbage\n", "-1\n", "-2\n", "2x\n", "18446744073709551616\n", "\n"):
+            with self.subTest(text=text):
+                with self.assertRaisesRegex(RuntimeError, "cluster id"):
+                    self.read_text(text)
+
+    def test_valid_cluster_ids_and_none(self):
+        partition = self.read_text("# comment\n0\n 2 \n+1\n18446744073709551615\n2\t5\n")
+        self.assertEqual(partition.numberOfElements(), 5)
+        self.assertEqual(partition[0], 0)
+        self.assertEqual(partition[1], 2)
+        self.assertEqual(partition[2], 1)
+        self.assertEqual(partition[3], 2**64 - 1)
+        self.assertEqual(partition[4], 2)
+        self.assertEqual(partition.upperBound(), 3)
+
+    def test_none_roundtrip(self):
+        partition = nk.Partition(2)
+        partition.setUpperBound(3)
+        partition.addToSubset(1, 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "partition.clust")
+            nk.graphio.PartitionWriter().write(partition, path)
+            read = nk.graphio.PartitionReader().read(path)
+        self.assertEqual(read[0], 2**64 - 1)
+        self.assertEqual(read[1], 1)
+        self.assertEqual(read.upperBound(), 2)
+
+
 class TestMatIO(unittest.TestCase):
     def testWeightedRoundtrip(self):
         G = nk.Graph(4, weighted=True)
