@@ -238,36 +238,36 @@ void NetworkitBinaryWriter::writeData(T &outStream, const Graph &G) {
                 continue;
             }
             if (!G.isDirected()) {
-                G.forNeighborsOf(n, [&](node v, edgeweight w) {
+                G.forNeighborsOf(n, [&](node, node v, edgeweight w, edgeid eid) {
                     if (v <= n) {
                         outNbrs++;
                         adjSize += nkbg::varIntEncode(v, tmp);
                         adjWeightSize += computeWeightsOffsets(w);
                         if (preserveEdgeIndex)
-                            adjIndexSize += computeIndexOffsets(G.edgeId(n, v));
+                            adjIndexSize += computeIndexOffsets(eid);
                     }
                     if (v >= n) {
                         inNbrs++;
                         transpSize += nkbg::varIntEncode(v, tmp);
                         transpWeightSize += computeWeightsOffsets(w);
                         if (preserveEdgeIndex)
-                            transpIndexSize += computeIndexOffsets(G.edgeId(n, v));
+                            transpIndexSize += computeIndexOffsets(eid);
                     }
                 });
             } else {
-                G.forNeighborsOf(n, [&](node v, edgeweight w) {
+                G.forNeighborsOf(n, [&](node, node v, edgeweight w, edgeid eid) {
                     outNbrs++;
                     adjSize += nkbg::varIntEncode(v, tmp);
                     adjWeightSize += computeWeightsOffsets(w);
                     if (preserveEdgeIndex)
-                        adjIndexSize += computeIndexOffsets(G.edgeId(n, v));
+                        adjIndexSize += computeIndexOffsets(eid);
                 });
-                G.forInNeighborsOf(n, [&](node v, edgeweight w) {
+                G.forInNeighborsOf(n, [&](node, node v, edgeweight w, edgeid eid) {
                     inNbrs++;
                     transpSize += nkbg::varIntEncode(v, tmp);
                     transpWeightSize += computeWeightsOffsets(w);
                     if (preserveEdgeIndex)
-                        transpIndexSize += computeIndexOffsets(G.edgeId(v, n));
+                        transpIndexSize += computeIndexOffsets(eid);
                 });
             }
             adjListSize += outNbrs;
@@ -438,16 +438,16 @@ void NetworkitBinaryWriter::writeData(T &outStream, const Graph &G) {
         for (node u = 0; u < nodes; ++u) {
             if (!G.hasNode(u))
                 continue;
-            G.forNeighborsOf(u, [&](node v) {
+            G.forNeighborsOf(u, [&](node, node v, edgeid eid) {
                 if (!G.isDirected()) {
                     if (v <= u) {
                         uint8_t tmp[10];
-                        uint64_t edgeidSize = nkbg::varIntEncode(G.edgeId(u, v), tmp);
+                        uint64_t edgeidSize = nkbg::varIntEncode(eid, tmp);
                         outStream.write(reinterpret_cast<char *>(tmp), edgeidSize);
                     }
                 } else {
                     uint8_t tmp[10];
-                    uint64_t edgeidSize = nkbg::varIntEncode(G.edgeId(u, v), tmp);
+                    uint64_t edgeidSize = nkbg::varIntEncode(eid, tmp);
                     outStream.write(reinterpret_cast<char *>(tmp), edgeidSize);
                 }
             });
@@ -462,17 +462,17 @@ void NetworkitBinaryWriter::writeData(T &outStream, const Graph &G) {
             if (!G.hasNode(u))
                 continue;
             if (!G.isDirected()) {
-                G.forNeighborsOf(u, [&](node v) {
+                G.forNeighborsOf(u, [&](node, node v, edgeid eid) {
                     if (v >= u) {
                         uint8_t tmp[10];
-                        uint64_t edgeidSize = nkbg::varIntEncode(G.edgeId(u, v), tmp);
+                        uint64_t edgeidSize = nkbg::varIntEncode(eid, tmp);
                         outStream.write(reinterpret_cast<char *>(tmp), edgeidSize);
                     }
                 });
             } else {
-                G.forInNeighborsOf(u, [&](node v) {
+                G.forInNeighborsOf(u, [&](node, node v, edgeid eid) {
                     uint8_t tmp[10];
-                    uint64_t edgeidSize = nkbg::varIntEncode(G.edgeId(v, u), tmp);
+                    uint64_t edgeidSize = nkbg::varIntEncode(eid, tmp);
                     outStream.write(reinterpret_cast<char *>(tmp), edgeidSize);
                 });
             }
