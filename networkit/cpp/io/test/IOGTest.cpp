@@ -17,6 +17,7 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <stdexcept>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -523,9 +524,8 @@ TEST_F(IOGTest, testEdgeListPartitionReaderMalformedInput) {
         file.close();
 
         EdgeListPartitionReader reader(1);
-        EXPECT_THAT(
-            [&]() -> void { reader.read(path); },
-            testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("malformed line")));
+        EXPECT_THAT([&]() -> void { reader.read(path); },
+                    ThrowsMessage<std::runtime_error>(HasSubstr("malformed line")));
         std::filesystem::remove(path);
     }
 
@@ -538,8 +538,7 @@ TEST_F(IOGTest, testEdgeListPartitionReaderMalformedInput) {
 
         EdgeListPartitionReader reader(1);
         EXPECT_THAT([&]() -> void { reader.read(path); },
-                    testing::ThrowsMessage<std::runtime_error>(
-                        testing::HasSubstr("node id below firstNode")));
+                    ThrowsMessage<std::runtime_error>(HasSubstr("node id below firstNode")));
         std::filesystem::remove(path);
     }
 }
@@ -1845,6 +1844,44 @@ TEST_F(IOGTest, testRBMatrixReader) {
     auto csrRB = reader.read("input/tiny_05.rb");
     auto csrMM = MatrixMarketReader{}.read("input/tiny_05.matrixmarket");
     EXPECT_EQ(csrRB, csrMM);
+}
+
+TEST_F(IOGTest, testRBMatrixReaderRejectsShortFormatToken) {
+    const std::string path = "output/RBMatrixReaderShortFormat.rb";
+    {
+        std::ofstream file(path);
+        file << "metadata\n"
+             << "5 1 1 3 0\n"
+             << "r 5 5 11\n"
+             << "(3I6) (11I3) (5E15.8)\n"
+             << "1 4 6 8 10 12\n"
+             << "1 3 5 1 4 2 5 1 4 2 5\n"
+             << "1.0 2.0 3.0 -4.0 5.0\n"
+             << "-6.0 -7.0 -8.0 -9.0 10.0\n"
+             << "11.0\n";
+    }
+    EXPECT_THAT([&] { RBMatrixReader{}.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("three characters")));
+    std::filesystem::remove(path);
+}
+
+TEST_F(IOGTest, testRBMatrixReaderRejectsMissingHeaderCounts) {
+    const std::string path = "output/RBMatrixReaderMissingCounts.rb";
+    {
+        std::ofstream file(path);
+        file << "metadata\n"
+             << "5 1 1 3 0\n"
+             << "RUA\n"
+             << "(3I6) (11I3) (5E15.8)\n"
+             << "1 4 6 8 10 12\n"
+             << "1 3 5 1 4 2 5 1 4 2 5\n"
+             << "1.0 2.0 3.0 -4.0 5.0\n"
+             << "-6.0 -7.0 -8.0 -9.0 10.0\n"
+             << "11.0\n";
+    }
+    EXPECT_THAT([&] { RBMatrixReader{}.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("matrix dimensions")));
+    std::filesystem::remove(path);
 }
 
 TEST_F(IOGTest, testRBGraphReader) {
