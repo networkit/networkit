@@ -1139,10 +1139,25 @@ bool AdjListGraph<NodeT, EdgeWeightT>::addPartialInEdge(Unsafe, NodeT u, NodeT v
     return true;
 }
 
-template <class NodeT, typename T>
-void erase(NodeT u, index idx, std::vector<std::vector<T>> &vec) {
-    vec[u][idx] = vec[u].back();
-    vec[u].pop_back();
+template <GraphNode NodeT, GraphEdgeWeight EdgeWeightT>
+void AdjListGraph<NodeT, EdgeWeightT>::eraseAdjacencyEntry(
+    NodeT u, index idx, std::vector<std::vector<NodeT>> &neighbors,
+    std::vector<std::vector<EdgeWeightT>> &weights, std::vector<std::vector<edgeid>> &ids) {
+    const auto eraseAt = [&](auto &entries) -> void {
+        if (maintainSortedEdges) {
+            entries.erase(entries.begin() + idx);
+        } else {
+            entries[idx] = entries.back();
+            entries.pop_back();
+        }
+    };
+    eraseAt(neighbors[u]);
+    if (weighted) {
+        eraseAt(weights[u]);
+    }
+    if (edgesIndexed) {
+        eraseAt(ids[u]);
+    }
 }
 
 template <GraphNode NodeT, GraphEdgeWeight EdgeWeightT>
@@ -1175,12 +1190,8 @@ void AdjListGraph<NodeT, EdgeWeightT>::removeEdge(NodeT u, NodeT v) {
         --storedNumberOfSelfLoops;
 
     // remove edge for source node
-    erase(u, vi, outEdges);
-    if (weighted) {
-        erase(u, vi, outEdgeWeights);
-    }
+    eraseAdjacencyEntry(u, vi, outEdges, outEdgeWeights, outEdgeIds);
     if (edgesIndexed) {
-        erase(u, vi, outEdgeIds);
         // Make the attributes of this edge invalid
         auto &theMap = edgeAttributeMap.attrMap;
         for (auto it = theMap.begin(); it != theMap.end(); ++it) {
@@ -1190,45 +1201,7 @@ void AdjListGraph<NodeT, EdgeWeightT>::removeEdge(NodeT u, NodeT v) {
     }
     if (!directed && !isLoop) {
         // also remove edge for target node
-        erase(v, ui, outEdges);
-        if (weighted) {
-            erase(v, ui, outEdgeWeights);
-        }
-        if (edgesIndexed) {
-            erase(v, ui, outEdgeIds);
-        }
-    }
-    if (maintainSortedEdges) {
-        // initial index of deleted edge, also represents current index
-        index cur = vi;
-
-        // sort edges of source node from deleted index upwards
-        while (cur + 1 < outEdges[u].size() && outEdges[u][cur] > outEdges[u][cur + 1]) {
-            std::swap(outEdges[u][cur], outEdges[u][cur + 1]);
-            if (edgesIndexed) {
-                std::swap(outEdgeIds[u][cur], outEdgeIds[u][cur + 1]);
-                // swap attributes as well
-                auto &theMap = edgeAttributeMap.attrMap;
-                for (auto it = theMap.begin(); it != theMap.end(); ++it) {
-                    auto attributeStorageBase = it->second.get();
-                    attributeStorageBase->swapData(outEdgeIds[u][cur], outEdgeIds[u][cur + 1]);
-                }
-            }
-            ++cur;
-        }
-
-        if (!directed) {
-            cur = ui;
-
-            // sort edges of target node from deleted index upwards
-            while (cur + 1 < outEdges[v].size() && outEdges[v][cur] > outEdges[v][cur + 1]) {
-                std::swap(outEdges[v][cur], outEdges[v][cur + 1]);
-                if (edgesIndexed) {
-                    std::swap(outEdgeIds[v][cur], outEdgeIds[v][cur + 1]);
-                }
-                ++cur;
-            }
-        }
+        eraseAdjacencyEntry(v, ui, outEdges, outEdgeWeights, outEdgeIds);
     }
     if (maintainCompactEdges) {
         // re-index edge IDs from deleted edge upwards
@@ -1250,27 +1223,7 @@ void AdjListGraph<NodeT, EdgeWeightT>::removeEdge(NodeT u, NodeT v) {
     if (directed) {
         assert(ui != none);
 
-        erase(v, ui, inEdges);
-        if (weighted) {
-            erase(v, ui, inEdgeWeights);
-        }
-        if (edgesIndexed) {
-            erase(v, ui, inEdgeIds);
-        }
-        if (maintainSortedEdges) {
-            // initial index of deleted edge, also represents current index
-            index cur = ui;
-
-            // sort edges of target node from deleted index upwards
-            while (cur + 1 < inEdges[v].size() && inEdges[v][cur] > inEdges[v][cur + 1]) {
-                std::swap(inEdges[v][cur], inEdges[v][cur + 1]);
-                if (edgesIndexed) {
-                    std::swap(inEdgeIds[v][cur], inEdgeIds[v][cur + 1]);
-                }
-                ++cur;
-            }
-        }
-
+        eraseAdjacencyEntry(v, ui, inEdges, inEdgeWeights, inEdgeIds);
         if (maintainCompactEdges) {
             // re-index edge ids from target node
             balancedParallelForNodes([&](NodeT w) {
