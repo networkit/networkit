@@ -224,8 +224,9 @@ An algorithm must be correct for every input that its interface accepts:
    them a meaning, for example an unlimited capacity.
 -  _`I3` Do not let a sentinel value (``none``,
    ``std::numeric_limits<T>::max()``) reach an index or a sum.
--  _`I4` Return early for trivial input, before memory is allocated whose size
-   depends on the input.
+-  _`I4` Return early if the result is trivial but the general path would
+   allocate much memory or do much work, for example a cycle basis of a
+   forest.
 -  _`I5` Encode a result so that it identifies each element without
    ambiguity, for example edges by edge id if the graph can have
    parallel edges. Reject an input that allows no such encoding.
