@@ -693,6 +693,25 @@ void randomizeWeights(GraphT &G) {
 template <class GraphT>
 bool isBipartite(const GraphT &graph);
 
+/**
+ * Computes a greedy edge coloring of an undirected graph.
+ *
+ * No two edges incident to the same node are assigned the same color.
+ * For a non-empty simple graph with maximum degree Delta, the algorithm uses at most 2 * Delta - 1
+ * colors. Edge weights are ignored.
+ *
+ * The algorithm runs in O(m * Delta) time, where m is the number of edges, and requires
+ * O(upperEdgeIdBound + Delta) memory.
+ *
+ * @param graph An undirected graph with indexed edges and no self-loops.
+ * @return A vector mapping edge IDs to zero-based colors. Entries for edge IDs that do not belong
+ *         to an existing edge (e.g., deleted edges) are set to none.
+ * @throws std::runtime_error If the graph is directed, contains self-loops or does not have
+ *         indexed edges.
+ */
+template <class GraphT>
+std::vector<index> greedyEdgeColoring(const GraphT &graph);
+
 } // namespace GraphTools
 
 } // namespace NetworKit
