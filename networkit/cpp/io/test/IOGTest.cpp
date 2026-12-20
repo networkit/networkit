@@ -765,10 +765,9 @@ TEST_F(IOGTest, testGMLGraphReaderRejectsUnparsableWeight) {
     const TemporaryDirectory directory;
     for (const char *weight : {"abc", "1e400", "1.5x"}) {
         const std::string path = directory.writeFile(
-            "unparsable_weight.gml",
-            "graph [\n  node [\n    id 0\n  ]\n  node [\n    id 1\n  ]\n"
-            "  edge [\n    source 0\n    target 1\n    weight " + std::string(weight)
-                + "\n  ]\n]\n");
+            "unparsable_weight.gml", "graph [\n  node [\n    id 0\n  ]\n  node [\n    id 1\n  ]\n"
+                                     "  edge [\n    source 0\n    target 1\n    weight "
+                                         + std::string(weight) + "\n  ]\n]\n");
         GMLGraphReader reader;
         EXPECT_THAT([&]() -> void { reader.read(path); },
                     ThrowsMessage<std::runtime_error>(
@@ -780,10 +779,9 @@ TEST_F(IOGTest, testGMLGraphReaderRejectsNonFiniteWeight) {
     const TemporaryDirectory directory;
     for (const char *weight : {"nan", "inf"}) {
         const std::string path = directory.writeFile(
-            "nonfinite_weight.gml",
-            "graph [\n  node [\n    id 0\n  ]\n  node [\n    id 1\n  ]\n"
-            "  edge [\n    source 0\n    target 1\n    weight " + std::string(weight)
-                + "\n  ]\n]\n");
+            "nonfinite_weight.gml", "graph [\n  node [\n    id 0\n  ]\n  node [\n    id 1\n  ]\n"
+                                    "  edge [\n    source 0\n    target 1\n    weight "
+                                        + std::string(weight) + "\n  ]\n]\n");
         GMLGraphReader reader;
         EXPECT_THAT([&]() -> void { reader.read(path); },
                     ThrowsMessage<std::runtime_error>(HasSubstr("GML edge weight must be finite")));
