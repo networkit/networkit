@@ -687,8 +687,26 @@ void AdjListGraph<NodeT, EdgeWeightT>::indexEdges(bool force) {
             for (index i = 0; i < outEdges[u].size(); ++i) {
                 NodeT v = outEdges[u][i];
                 if (v != nullNodeId && outEdgeIds[u][i] == nullEdgeId) {
-                    index j = indexInOutEdgeArray(v, u);
-                    outEdgeIds[u][i] = outEdgeIds[v][j];
+                    // Parallel edges have to be paired in the order they appear at
+                    // both endpoints: the k-th copy of v in u's list takes the id of
+                    // the k-th copy of u in v's list. Looking up the first occurrence
+                    // of u at v (as indexInOutEdgeArray does) hands every parallel edge
+                    // the same id at u, which is issue #1742.
+                    index occurrence = 0;
+                    for (index p = 0; p < i; ++p) {
+                        if (outEdges[u][p] == v)
+                            ++occurrence;
+                    }
+                    index seen = 0;
+                    for (index j = 0; j < outEdges[v].size(); ++j) {
+                        if (outEdges[v][j] != u)
+                            continue;
+                        if (seen == occurrence) {
+                            outEdgeIds[u][i] = outEdgeIds[v][j];
+                            break;
+                        }
+                        ++seen;
+                    }
                 }
             }
         });
