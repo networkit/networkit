@@ -7,7 +7,9 @@
  */
 
 #include <algorithm>
+#include <initializer_list>
 #include <iterator>
+#include <limits>
 #include <ranges>
 #include <tuple>
 #include <unordered_map>
@@ -28,6 +30,7 @@
 namespace NetworKit {
 
 using ::testing::ElementsAreArray;
+using ::testing::UnorderedElementsAreArray;
 
 class GraphGTest : public testing::TestWithParam<std::tuple<bool, bool>> {
 public:
@@ -50,6 +53,13 @@ protected:
     Graph createGraph(count n = 0) const;
     Graph createGraph(count n, count m) const;
     count countSelfLoopsManually(const Graph &G);
+
+    // Three parallel edges 0-1 with weights 1, 5, 7 and an edge 2-3 with weight 4. The parallel
+    // edges are stored in the order 7, 1, 5 at node 0 and 1, 5, 7 at node 1.
+    Graph createParallelEdgesGraph() const;
+    // Checks that both u and v store exactly these weights for the edges from u to v.
+    static void expectWeightsAtBothEndpoints(const Graph &G, node u, node v,
+                                             std::initializer_list<edgeweight> weights);
 };
 
 INSTANTIATE_TEST_SUITE_P(InstantiationName, GraphGTest,
@@ -95,6 +105,35 @@ count GraphGTest::countSelfLoopsManually(const Graph &G) {
         }
     });
     return c;
+}
+
+Graph GraphGTest::createParallelEdgesGraph() const {
+    Graph G(4, true, isDirected());
+    G.addEdge(0, 2, 9);
+    G.addEdge(0, 1, 1);
+    G.addEdge(0, 1, 5);
+    G.addEdge(0, 1, 7);
+    G.addEdge(2, 3, 4);
+    // Moves the last edge of node 0 to the front, but does not change the order at node 1.
+    G.removeEdge(0, 2);
+    return G;
+}
+
+void GraphGTest::expectWeightsAtBothEndpoints(const Graph &G, node u, node v,
+                                              std::initializer_list<edgeweight> weights) {
+    std::vector<edgeweight> weightsAtU, weightsAtV;
+    G.forNeighborsOf(u, [&](node, node neighbor, edgeweight weight) -> void {
+        if (neighbor == v) {
+            weightsAtU.push_back(weight);
+        }
+    });
+    G.forInNeighborsOf(v, [&](node, node neighbor, edgeweight weight) -> void {
+        if (neighbor == u) {
+            weightsAtV.push_back(weight);
+        }
+    });
+    EXPECT_THAT(weightsAtU, UnorderedElementsAreArray(weights));
+    EXPECT_THAT(weightsAtV, UnorderedElementsAreArray(weights));
 }
 
 void GraphGTest::SetUp() {
@@ -993,6 +1032,68 @@ TEST_P(GraphGTest, testUpperNodeIdBound) {
     ASSERT_EQ(2u, G1.upperNodeIdBound());
     G1.addNode();
     ASSERT_EQ(3u, G1.upperNodeIdBound());
+}
+
+TEST_P(GraphGTest, testRemoveParallelEdge) {
+    Graph G = createParallelEdgesGraph();
+    G.removeEdge(0, 1);
+    expectWeightsAtBothEndpoints(G, 0, 1, {1, 5});
+}
+
+TEST_P(GraphGTest, testRemoveParallelEdgeWithEdgeIds) {
+    for (const bool compactEdges : {false, true}) {
+        Graph G(3, isWeighted(), isDirected(), true);
+        G.setMaintainCompactEdges(compactEdges);
+        G.addEdge(0, 2);
+        G.addEdge(0, 1);
+        G.addEdge(0, 1);
+        G.addEdge(0, 1);
+        G.removeEdge(0, 2);
+        G.removeEdge(0, 1);
+
+        std::vector<edgeid> idsAtSource, idsAtTarget;
+        G.forNeighborsOf(
+            0, [&](node, node, edgeweight, edgeid id) -> void { idsAtSource.push_back(id); });
+        G.forInNeighborsOf(
+            1, [&](node, node, edgeweight, edgeid id) -> void { idsAtTarget.push_back(id); });
+        // The edges get the ids 0 to 3 and the ones with ids 0 and 3 are removed.
+        const std::vector<edgeid> expected =
+            compactEdges ? std::vector<edgeid>{0, 1} : std::vector<edgeid>{1, 2};
+        EXPECT_THAT(idsAtSource, UnorderedElementsAreArray(expected));
+        EXPECT_THAT(idsAtTarget, UnorderedElementsAreArray(expected));
+    }
+}
+
+TEST_P(GraphGTest, testRemoveEdgeWithNaNWeight) {
+    Graph G(2, true, isDirected());
+    G.addEdge(0, 1, std::numeric_limits<edgeweight>::quiet_NaN());
+    G.removeEdge(0, 1);
+    expectWeightsAtBothEndpoints(G, 0, 1, {});
+}
+
+TEST_P(GraphGTest, testSetWeightOfParallelEdge) {
+    Graph G = createParallelEdgesGraph();
+    G.setWeight(0, 1, 20);
+    expectWeightsAtBothEndpoints(G, 0, 1, {1, 5, 20});
+}
+
+TEST_P(GraphGTest, testIncreaseWeightOfParallelEdge) {
+    Graph G = createParallelEdgesGraph();
+    G.increaseWeight(0, 1, 10);
+    expectWeightsAtBothEndpoints(G, 0, 1, {1, 5, 17});
+}
+
+TEST_P(GraphGTest, testSwapParallelEdge) {
+    Graph firstIsParallel = createParallelEdgesGraph();
+    firstIsParallel.swapEdge(0, 1, 2, 3);
+    Graph secondIsParallel = createParallelEdgesGraph();
+    secondIsParallel.swapEdge(2, 3, 0, 1);
+
+    for (const Graph &G : {firstIsParallel, secondIsParallel}) {
+        expectWeightsAtBothEndpoints(G, 0, 1, {1, 5});
+        expectWeightsAtBothEndpoints(G, 0, 3, {7});
+        expectWeightsAtBothEndpoints(G, 2, 1, {4});
+    }
 }
 
 TEST_P(GraphGTest, testCheckConsistency_MultiEdgeDetection) {
