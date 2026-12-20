@@ -148,6 +148,41 @@ TEST_F(CentralityGTest, testBetweennessCentralityNormalizationSmallN) {
     EXPECT_THAT(bcPairW.scores(), testing::ElementsAre(0.0, 0.0));
 }
 
+TEST_F(CentralityGTest, testBetweennessEmptyAndDeletedSourceGraphs) {
+    // The per-thread placeholder SSSPs used literal source 0, which the validated SSSP
+    // constructor rejects inside the OpenMP region -> std::terminate.
+    Graph empty(0);
+    Betweenness bcEmpty(empty);
+    bcEmpty.run();
+    EXPECT_THAT(bcEmpty.scores(), testing::IsEmpty());
+
+    ApproxBetweenness abcEmpty(empty, 0.1);
+    abcEmpty.run();
+    EXPECT_THAT(abcEmpty.scores(), testing::IsEmpty());
+
+    // Path 1-2-3-4 without node 0; its diameter of 3 makes ApproxBetweenness sample paths.
+    Graph unweighted(5);
+    unweighted.removeNode(0);
+    unweighted.addEdge(1, 2);
+    unweighted.addEdge(2, 3);
+    unweighted.addEdge(3, 4);
+    const Graph weighted(unweighted, true, false); // Dijkstra instead of BFS
+
+    const auto expectScores = [](const Graph &G) -> void {
+        Betweenness bc(G);
+        bc.run();
+        // Unnormalized scores count both (s, t) and (t, s) on undirected graphs.
+        EXPECT_THAT(bc.scores(), testing::ElementsAre(0.0, 0.0, 4.0, 4.0, 0.0));
+
+        ApproxBetweenness abc(G, 0.1);
+        abc.run();
+        EXPECT_THAT(abc.scores(),
+                    testing::ElementsAre(0.0, 0.0, testing::Ge(0.0), testing::Ge(0.0), 0.0));
+    };
+    expectScores(unweighted);
+    expectScores(weighted);
+}
+
 TEST_F(CentralityGTest, testBetweenness2Centrality) {
     /* Graph:
           0    3
