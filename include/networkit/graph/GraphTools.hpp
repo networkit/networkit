@@ -569,7 +569,8 @@ getRandomContinuousNodeIds(const GraphT &graph);
  * Inverts a given mapping of node ids from a graph with deleted nodes to continuous node ids.
  * @param 	nodeIdMap	The mapping from node ids with gaps to continuous node ids (i.e. from
  * @getContinuousNodeIds)
- * @param 	G 			The compacted graph (currently only needed for the upper node id bound)
+ * @param 	G 			The original graph with the deleted nodes (currently only needed for the
+ * upper node id bound)
  * @return 				A vector of nodes id where the index is the node id of the compacted graph
  * and the value is the node id of the noncontinuous graph.
  */
