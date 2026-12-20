@@ -684,6 +684,56 @@ TEST_F(IOGTest, testGMLGraphReaderDirected) {
     EXPECT_FALSE(G.hasEdge(1, 0));
 }
 
+TEST_F(IOGTest, testGMLGraphWeightedRoundTrip) {
+    std::string path = "output/gml_weighted_roundtrip.gml";
+    Graph G(3, true, false);
+    G.addEdge(0, 1, 2.5);
+    G.addEdge(1, 2, 0.1234567890123);
+
+    GMLGraphWriter writer;
+    writer.write(G, path);
+    GMLGraphReader reader;
+    Graph H = reader.read(path);
+
+    EXPECT_EQ(H.numberOfNodes(), 3u);
+    EXPECT_EQ(H.numberOfEdges(), 2u);
+    EXPECT_TRUE(H.isWeighted()) << "weights were dropped in the GML round trip";
+    EXPECT_DOUBLE_EQ(H.weight(0, 1), 2.5);
+    EXPECT_DOUBLE_EQ(H.weight(1, 2), 0.1234567890123);
+
+    // a directed weighted graph keeps its weights, an unweighted one stays unweighted
+    Graph D(3, true, true);
+    D.addEdge(2, 0, 7.25);
+    writer.write(D, path);
+    Graph DH = reader.read(path);
+    EXPECT_TRUE(DH.isDirected());
+    EXPECT_TRUE(DH.isWeighted()) << "weights were dropped in the GML round trip";
+    EXPECT_DOUBLE_EQ(DH.weight(2, 0), 7.25);
+
+    Graph U(3);
+    U.addEdge(0, 1);
+    writer.write(U, path);
+    Graph UH = reader.read(path);
+    EXPECT_FALSE(UH.isWeighted());
+    EXPECT_TRUE(UH.hasEdge(0, 1));
+}
+
+TEST_F(IOGTest, testGMLGraphReaderRejectsNonFiniteWeight) {
+    std::string path = "output/gml_nonfinite_weight.gml";
+    for (const char *weight : {"nan", "inf"}) {
+        {
+            std::ofstream file(path);
+            file << "graph [\n  node [\n    id 0\n  ]\n  node [\n    id 1\n  ]\n"
+                 << "  edge [\n    source 0\n    target 1\n    weight " << weight << "\n  ]\n]\n";
+        }
+        GMLGraphReader reader;
+        EXPECT_THAT([&]() -> void { reader.read(path); },
+                    testing::ThrowsMessage<std::runtime_error>(
+                        testing::HasSubstr("GML edge weight must be finite")));
+    }
+    std::filesystem::remove(path);
+}
+
 TEST_F(IOGTest, testGraphToolBinaryReader) {
     std::string path = "input/power.gt";
     GraphToolBinaryReader reader;
