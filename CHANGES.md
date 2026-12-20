@@ -1,6 +1,12 @@
 
 # API Breaking Changes
 
+## Unreleased changes in behavior
+
+- `LineFileReader::read()` and `networkit.graphio.LineFileReader.read()` now return an empty
+  vector/list for an empty file and do not append a trailing empty element after a final newline;
+  blank lines within the file are preserved. Unreadable files continue to return an empty result.
+
 API-breaking changes are extracted and filtered by using [ABI-compliance checker](https://lvc.github.io/abi-compliance-checker/) together with [ABI-dumper](https://github.com/lvc/abi-dumper) for C++ core-library and the Cython-interface. Native Python-code functions are covered by diffs.
 
 ## Unreleased

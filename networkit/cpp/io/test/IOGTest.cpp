@@ -42,6 +42,7 @@
 #include <networkit/io/GraphToolBinaryReader.hpp>
 #include <networkit/io/GraphToolBinaryWriter.hpp>
 #include <networkit/io/KONECTGraphReader.hpp>
+#include <networkit/io/LineFileReader.hpp>
 #include <networkit/io/METISGraphReader.hpp>
 #include <networkit/io/METISGraphWriter.hpp>
 #include <networkit/io/MTXGraphReader.hpp>
@@ -71,7 +72,9 @@
 
 namespace NetworKit {
 
+using ::testing::ElementsAre;
 using ::testing::HasSubstr;
+using ::testing::IsEmpty;
 using ::testing::ThrowsMessage;
 using TestUtils::TemporaryDirectory;
 
@@ -523,9 +526,8 @@ TEST_F(IOGTest, testEdgeListPartitionReaderMalformedInput) {
         file.close();
 
         EdgeListPartitionReader reader(1);
-        EXPECT_THAT(
-            [&]() -> void { reader.read(path); },
-            testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("malformed line")));
+        EXPECT_THAT([&]() -> void { reader.read(path); },
+                    ThrowsMessage<std::runtime_error>(HasSubstr("malformed line")));
         std::filesystem::remove(path);
     }
 
@@ -538,8 +540,7 @@ TEST_F(IOGTest, testEdgeListPartitionReaderMalformedInput) {
 
         EdgeListPartitionReader reader(1);
         EXPECT_THAT([&]() -> void { reader.read(path); },
-                    testing::ThrowsMessage<std::runtime_error>(
-                        testing::HasSubstr("node id below firstNode")));
+                    ThrowsMessage<std::runtime_error>(HasSubstr("node id below firstNode")));
         std::filesystem::remove(path);
     }
 }
@@ -1838,6 +1839,28 @@ TEST_F(IOGTest, testNetworkitWriterNonContinuousNodesIds) {
             EXPECT_DOUBLE_EQ(G.weight(u, v), GRead.weight(u, v));
         });
     });
+}
+
+TEST_F(IOGTest, testLineFileReaderEof) {
+    const std::string missingPath = "output/LineFileReaderMissing.txt";
+    std::filesystem::remove(missingPath);
+    EXPECT_THAT(LineFileReader{}.read(missingPath), IsEmpty());
+
+    const std::string emptyPath = "output/LineFileReaderEmpty.txt";
+    {
+        std::ofstream file(emptyPath);
+    }
+    EXPECT_THAT(LineFileReader{}.read(emptyPath), IsEmpty());
+    std::filesystem::remove(emptyPath);
+
+    const std::string path = "output/LineFileReaderLines.txt";
+    {
+        std::ofstream file(path);
+        file << "first\n\nthird\n";
+    }
+    const auto lines = LineFileReader{}.read(path);
+    EXPECT_THAT(lines, ElementsAre("first", "", "third"));
+    std::filesystem::remove(path);
 }
 
 TEST_F(IOGTest, testRBMatrixReader) {
