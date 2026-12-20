@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdint>
 #include <limits>
+#include <set>
 #include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
@@ -352,6 +353,35 @@ TEST_P(GraphToolsGTest, testRandomEdge) {
     for (node id = 0; id < m; id++) {
         double p = static_cast<double>(drawCounts[id]) / static_cast<double>(samples);
         ASSERT_NEAR(1.0 / m, p, maxAbsoluteError);
+    }
+}
+
+TEST_P(GraphToolsGTest, testRandomEdgeWithDeletedBoundaryNodes) {
+    Aux::Random::setSeed(42, false);
+    constexpr count samples = 1000;
+
+    for (const bool withSelfLoop : {false, true}) {
+        Graph G(6, weighted(), directed());
+        std::vector<std::pair<node, node>> edges{{1, 2}, {2, 3}, {3, 4}, {1, 4}};
+        for (const auto &[u, v] : edges) {
+            G.addEdge(u, v);
+        }
+        if (withSelfLoop) {
+            G.addEdge(2, 2);
+            edges.emplace_back(2, 2);
+        }
+        G.removeNode(0);
+        G.removeNode(5);
+
+        std::set<std::pair<node, node>> sampled;
+        for (count i = 0; i < samples; ++i) {
+            auto [u, v] = GraphTools::randomEdge(G, true);
+            if (!directed() && u > v) {
+                std::swap(u, v);
+            }
+            sampled.emplace(u, v);
+        }
+        EXPECT_THAT(sampled, testing::UnorderedElementsAreArray(edges));
     }
 }
 

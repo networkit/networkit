@@ -113,6 +113,8 @@ std::pair<typename GraphT::NodeT, typename GraphT::NodeT> randomEdge(const Graph
     }
 
     if (uniformDistribution) {
+        const auto degree = [&G](NodeT u) -> count { return G.hasNode(u) ? G.degree(u) : 0; };
+
         /*
          * The simple idea here is to interpret all neighborhoods next to each other, resulting
          * in a virtual vector of size m. Then we draw a random index and return the edge.
@@ -136,16 +138,16 @@ std::pair<typename GraphT::NodeT, typename GraphT::NodeT> randomEdge(const Graph
                 // larger nodes for large indices. In this case we have to mirror the index:
                 idx = (upper - 1) - idx;
 
-                for (u = static_cast<NodeT>(G.upperNodeIdBound() - 1); idx >= G.degree(u); --u) {
-                    idx -= G.degree(u);
+                for (u = static_cast<NodeT>(G.upperNodeIdBound() - 1); idx >= degree(u); --u) {
+                    idx -= degree(u);
                 }
 
-                v = G.getIthNeighbor(u, G.degree(u) - 1 - idx);
+                v = G.getIthNeighbor(u, degree(u) - 1 - idx);
 
             } else {
-                for (u = 0; idx >= G.degree(u); ++u) {
+                for (u = 0; idx >= degree(u); ++u) {
                     assert(u < G.upperNodeIdBound());
-                    idx -= G.degree(u);
+                    idx -= degree(u);
                 }
 
                 v = G.getIthNeighbor(u, idx);
