@@ -442,8 +442,9 @@ SolverStatus Lamg<Matrix>::solveThread(const Vector &rhs, Vector &result, count 
             maxIters = std::max(maxIters, stat.numIters);
         }
 
-        status.residual = (rhs - laplacianMatrix * result).length();
-        status.converged = status.residual <= this->tolerance;
+        const auto [residual, isZero] = measureResidual(rhs - laplacianMatrix * result);
+        status.residual = residual;
+        status.converged = isZero || (residual > 0.0 && residual <= this->tolerance * rhs.length());
         status.numIters = maxIters;
     }
 
