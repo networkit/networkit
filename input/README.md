@@ -29,6 +29,7 @@ This folder contains many smaller graphs. They are used in the testing suite and
 | foodweb-baydry.konect            | Format.KONECT           | KONECTGraphReader       | 42847              | 128             | 2137            | TRUE     | TRUE     | n/a     |
 | foodweb-baydry.nkbg002           | Format.NETWORKITBINARY  | NetworkitBinaryReader   | 42491              | 128             | 2137            | TRUE     | TRUE     | n/a     |
 | foodweb-baydry.nkbg003           | Format.NETWORKITBINARY  | NetworkitBinaryReader   | 40698              | 128             | 2137            | TRUE     | TRUE     | n/a     |
+| foodweb-baydry.nkbg004           | Format.NETWORKITBINARY  | NetworkitBinaryReader   | 40698              | 128             | 2137            | TRUE     | TRUE     | n/a     |
 | GD01_b.mtx                       | n/a                     | MatrixMarketReader      | 244                | 18              | 37              | TRUE     | FALSE    | n/a     |
 | grid-5x5-dist-arch.graph         | Format.METIS            | METISGraphReader        | 218                | 25              | 40              | FALSE    | FALSE    | n/a     |
 | hamming6-4.edgelist              | Format.EdgeListSpaceOne | EdgeListReader          | 4088               | 64              | 704             | FALSE    | FALSE    | n/a     |
