@@ -385,20 +385,8 @@ TEST_F(EdmondsKarpGTest, testUndirectedSmallerFrontierAtTheSink) {
 TEST_F(EdmondsKarpGTest, testUndirectedPathCancelsEarlierFlow) {
     // The shortest path 0-1-2-3 is found first. The second path, 0-4-5-6-2-1-7-8-9-3, has to use
     // the edge {1, 2} in the opposite direction.
-    Graph G(10);
-    for (auto [u, v] : {std::pair<node, node>{0, 1},
-                        {1, 2},
-                        {2, 3},
-                        {0, 4},
-                        {4, 5},
-                        {5, 6},
-                        {6, 2},
-                        {1, 7},
-                        {7, 8},
-                        {8, 9},
-                        {9, 3}}) {
-        G.addEdge(u, v);
-    }
+    Graph G{{0, 1, 1}, {1, 2, 1}, {2, 3, 1}, {0, 4, 1}, {4, 5, 1}, {5, 6, 1},
+            {6, 2, 1}, {1, 7, 1}, {7, 8, 1}, {8, 9, 1}, {9, 3, 1}};
     expectMaximumFlow(G, 0, 3);
 
     EdmondsKarp solver(G, 0, 3);
