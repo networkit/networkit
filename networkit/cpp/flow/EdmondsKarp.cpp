@@ -6,6 +6,7 @@
  *              Michael Hamann <michael.hamann@kit.edu>
  */
 
+#include <array>
 #include <limits>
 #include <queue>
 #include <stdexcept>
@@ -143,7 +144,13 @@ void EdmondsKarp::runUndirected() {
     // smaller frontier at a time, until they meet. In each round, the search from a side marks the
     // nodes it reaches with 2 * round + side.
     std::vector<count> reached(graph->upperNodeIdBound(), 0);
-    std::vector<std::pair<node, edgeid>> parent(graph->upperNodeIdBound());
+    // The edge a node was reached over, and its residual capacity on the path.
+    struct ParentEdge {
+        node parent;
+        edgeid id;
+        edgeweight residual;
+    };
+    std::vector<ParentEdge> parent(graph->upperNodeIdBound());
     std::array<std::vector<node>, 2> frontier;
     std::vector<node> nextFrontier;
 
@@ -158,6 +165,7 @@ void EdmondsKarp::runUndirected() {
         // The edge joining the two searches, directed from the source to the sink.
         node joinTail = none, joinHead = none;
         edgeid joinEdge = none;
+        edgeweight joinResidual = 0;
 
         while (joinEdge == none && !frontier[0].empty() && !frontier[1].empty()) {
             const count side = frontier[0].size() <= frontier[1].size() ? 0 : 1;
@@ -170,16 +178,18 @@ void EdmondsKarp::runUndirected() {
                     // A path uses the edge as u -> v on the source side, v -> u on the sink side.
                     const node tail = side == 0 ? u : v;
                     const node head = side == 0 ? v : u;
-                    if (flowAlong(tail, head, eid) >= capacity) {
+                    const edgeweight residual = capacity - flowAlong(tail, head, eid);
+                    if (residual <= 0) {
                         return;
                     }
                     if (reached[v] == 2 * round + 1 - side) {
                         joinTail = tail;
                         joinHead = head;
                         joinEdge = eid;
+                        joinResidual = residual;
                     } else {
                         reached[v] = 2 * round + side;
-                        parent[v] = {u, eid};
+                        parent[v] = {u, eid, residual};
                         nextFrontier.push_back(v);
                     }
                 });
@@ -194,19 +204,19 @@ void EdmondsKarp::runUndirected() {
         }
 
         auto forEdgesOfPath = [&](auto handle) {
-            handle(joinTail, joinHead, joinEdge);
-            for (node v = joinTail; v != source; v = parent[v].first) {
-                handle(parent[v].first, v, parent[v].second);
+            handle(joinTail, joinHead, joinEdge, joinResidual);
+            for (node v = joinTail; v != source; v = parent[v].parent) {
+                handle(parent[v].parent, v, parent[v].id, parent[v].residual);
             }
-            for (node v = joinHead; v != sink; v = parent[v].first) {
-                handle(v, parent[v].first, parent[v].second);
+            for (node v = joinHead; v != sink; v = parent[v].parent) {
+                handle(v, parent[v].parent, parent[v].id, parent[v].residual);
             }
         };
         edgeweight gain = std::numeric_limits<edgeweight>::infinity();
-        forEdgesOfPath([&](node u, node v, edgeid eid) {
-            gain = std::min(gain, graph->weight(u, v) - flowAlong(u, v, eid));
-        });
-        forEdgesOfPath([&](node u, node v, edgeid eid) { flow[eid] += u > v ? gain : -gain; });
+        forEdgesOfPath(
+            [&](node, node, edgeid, edgeweight residual) { gain = std::min(gain, residual); });
+        forEdgesOfPath(
+            [&](node u, node v, edgeid eid, edgeweight) { flow[eid] += u > v ? gain : -gain; });
         flowValue += gain;
     }
 }

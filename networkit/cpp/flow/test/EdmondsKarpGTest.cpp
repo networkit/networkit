@@ -318,31 +318,16 @@ TEST_F(EdmondsKarpGTest, testDirectedFlowWithAntiparallelArcs) {
 
 namespace {
 
-// Checks an undirected result: the flow value equals the cheapest cut found by trying all of them,
-// no edge exceeds its capacity, and flow is conserved at all other nodes.
-void expectMaximumFlow(Graph &G, node source, node sink) {
+// Checks an undirected result: the flow value is the expected one, no edge exceeds its capacity,
+// and flow is conserved at all other nodes.
+void expectMaximumFlow(Graph &G, node source, node sink, double expected) {
     G.indexEdges();
-    const count z = G.upperNodeIdBound();
-
-    double minimumCut = std::numeric_limits<double>::max();
-    for (count side = 0; side < (count{1} << z); ++side) {
-        if (!((side >> source) & 1) || ((side >> sink) & 1)) {
-            continue;
-        }
-        double cut = 0;
-        G.forEdges([&](node u, node v, edgeweight w) {
-            if (((side >> u) & 1) != ((side >> v) & 1)) {
-                cut += w;
-            }
-        });
-        minimumCut = std::min(minimumCut, cut);
-    }
 
     EdmondsKarp solver(G, source, sink);
     solver.run();
-    EXPECT_DOUBLE_EQ(minimumCut, solver.getMaxFlow());
+    EXPECT_DOUBLE_EQ(expected, solver.getMaxFlow());
 
-    std::vector<double> netOutflow(z, 0);
+    std::vector<double> netOutflow(G.upperNodeIdBound(), 0);
     G.forEdges([&](node u, node v, edgeweight w) {
         const double forward = solver.getFlow(u, v), backward = solver.getFlow(v, u);
         EXPECT_LE(forward + backward, w);
@@ -363,8 +348,8 @@ TEST_F(EdmondsKarpGTest, testUndirectedSearchesMeetOnTheFirstEdge) {
     Graph G(2, true);
     G.addEdge(0, 1, 2.5);
 
-    expectMaximumFlow(G, 0, 1);
-    expectMaximumFlow(G, 1, 0);
+    expectMaximumFlow(G, 0, 1, 2.5);
+    expectMaximumFlow(G, 1, 0, 2.5);
 }
 
 TEST_F(EdmondsKarpGTest, testUndirectedSmallerFrontierAtTheSink) {
@@ -378,8 +363,8 @@ TEST_F(EdmondsKarpGTest, testUndirectedSmallerFrontierAtTheSink) {
     G.addEdge(5, 6, 4);
     G.addEdge(6, 7, 6);
 
-    expectMaximumFlow(G, 0, 7);
-    expectMaximumFlow(G, 7, 0);
+    expectMaximumFlow(G, 0, 7, 4);
+    expectMaximumFlow(G, 7, 0, 4);
 }
 
 TEST_F(EdmondsKarpGTest, testUndirectedPathCancelsEarlierFlow) {
@@ -387,7 +372,7 @@ TEST_F(EdmondsKarpGTest, testUndirectedPathCancelsEarlierFlow) {
     // the edge {1, 2} in the opposite direction.
     Graph G{{0, 1, 1}, {1, 2, 1}, {2, 3, 1}, {0, 4, 1}, {4, 5, 1}, {5, 6, 1},
             {6, 2, 1}, {1, 7, 1}, {7, 8, 1}, {8, 9, 1}, {9, 3, 1}};
-    expectMaximumFlow(G, 0, 3);
+    expectMaximumFlow(G, 0, 3, 2);
 
     EdmondsKarp solver(G, 0, 3);
     solver.run();
@@ -406,9 +391,20 @@ TEST_F(EdmondsKarpGTest, testUndirectedWithDeletedNodes) {
     G.removeNode(1);
     G.removeNode(4);
 
-    expectMaximumFlow(G, 0, 6);
+    expectMaximumFlow(G, 0, 6, 1.5);
     // node 5 is isolated
-    expectMaximumFlow(G, 0, 5);
+    expectMaximumFlow(G, 0, 5, 0);
+}
+
+TEST_F(EdmondsKarpGTest, testUndirectedParallelEdges) {
+    Graph G(2, true, false, true);
+    G.addEdge(0, 1, 1);
+    G.addEdge(0, 1, 5);
+
+    EdmondsKarp solver(G, 0, 1);
+    solver.run();
+
+    EXPECT_DOUBLE_EQ(6, solver.getMaxFlow());
 }
 
 TEST_F(EdmondsKarpGTest, testUndirectedSourceEqualsSink) {
