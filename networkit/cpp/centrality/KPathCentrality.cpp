@@ -18,6 +18,11 @@ namespace NetworKit {
 
 KPathCentrality::KPathCentrality(const Graph &G, double alpha, count k)
     : Centrality(G, false, false) {
+    G.forEdges([](node, node, edgeweight weight) {
+        if (!(weight > 0)) {
+            throw std::invalid_argument("KPathCentrality: edge weights must be positive");
+        }
+    });
     if (alpha >= -0.5 && alpha <= 0.5) {
         this->alpha = alpha;
     } else {
@@ -57,7 +62,6 @@ void KPathCentrality::run() {
 
         while (j <= l) {
             edgeweight sum = 0;
-            bool validWeights = true;
             std::vector<node> neighbours;
             neighbours.clear();
             std::vector<edgeweight> weights;
@@ -68,14 +72,13 @@ void KPathCentrality::run() {
                     edgeweight inverseWeight = 1 / ew;
                     weights.push_back(inverseWeight);
                     sum += inverseWeight;
-                    validWeights = validWeights && inverseWeight >= 0;
                 }
             });
             if (neighbours.empty()) {
                 break;
             }
             v = none;
-            if (G.isWeighted() && validWeights && std::isfinite(sum) && sum > 0) {
+            if (G.isWeighted() && std::isfinite(sum) && sum > 0) {
                 double random = Aux::Random::real(0, sum);
                 for (index x = 0; x < weights.size(); x++) {
                     if (random < weights[x]) {

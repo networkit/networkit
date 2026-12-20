@@ -74,6 +74,8 @@
 #include <networkit/structures/Partition.hpp>
 
 namespace NetworKit {
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class CentralityGTest : public testing::TestWithParam<std::pair<bool, bool>> {
 protected:
@@ -1578,50 +1580,15 @@ TEST_F(CentralityGTest, runKPathCentrality) {
     centrality.run();
 }
 
-TEST_F(CentralityGTest, testKPathCentralityWithWeights) {
-    for (double weight : std::array{0.0, -1.0, 2.0}) {
-        Graph G(6, true);
-        for (node u = 0; u < 5; ++u) {
-            G.addEdge(u, u + 1, weight);
-        }
-
-        Aux::Random::setSeed(42, true);
-        KPathCentrality centrality(G);
-        centrality.run();
-        for (double score : centrality.scores()) {
-            EXPECT_TRUE(std::isfinite(score));
-            EXPECT_GE(score, 0.0);
-        }
+TEST_F(CentralityGTest, testKPathCentralityRejectsNonPositiveWeights) {
+    for (const double weight : {0.0, -1.0, std::nan("")}) {
+        Graph G(3, true);
+        G.addEdge(0, 1, 1.0);
+        G.addEdge(1, 2, weight);
+        EXPECT_THAT(
+            [&]() -> void { KPathCentrality centrality(G); },
+            ThrowsMessage<std::invalid_argument>(HasSubstr("edge weights must be positive")));
     }
-}
-
-TEST_F(CentralityGTest, testKPathCentralityWithMixedWeightSigns) {
-    Graph weighted(4, true, true);
-    Graph unweighted(4, false, true);
-    const auto addEdge = [&](node u, node v, double weight) {
-        weighted.addEdge(u, v, weight);
-        unweighted.addEdge(u, v);
-    };
-    addEdge(0, 1, 0.25);
-    addEdge(0, 2, -1.0);
-    addEdge(1, 0, 0.25);
-    addEdge(1, 3, -1.0);
-    addEdge(2, 0, 0.25);
-    addEdge(2, 3, -1.0);
-    addEdge(3, 1, 0.25);
-    addEdge(3, 2, -1.0);
-
-    Aux::Random::setSeed(3, true);
-    KPathCentrality weightedCentrality(weighted, -0.5, 1);
-    weightedCentrality.run();
-    const auto weightedScores = weightedCentrality.scores();
-
-    Aux::Random::setSeed(3, true);
-    KPathCentrality unweightedCentrality(unweighted, -0.5, 1);
-    unweightedCentrality.run();
-    const auto unweightedScores = unweightedCentrality.scores();
-
-    EXPECT_EQ(weightedScores, unweightedScores);
 }
 
 TEST_F(CentralityGTest, testKPathCentralityWithInfiniteEdgeWeight) {
