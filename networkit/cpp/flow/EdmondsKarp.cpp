@@ -150,8 +150,8 @@ void EdmondsKarp::runUndirected() {
     auto flowAlong = [&](node u, node v, edgeid eid) { return u > v ? flow[eid] : -flow[eid]; };
 
     for (count round = 1; source != sink; ++round) {
-        frontier[0] = {source};
-        frontier[1] = {sink};
+        frontier[0].assign(1, source);
+        frontier[1].assign(1, sink);
         reached[source] = 2 * round;
         reached[sink] = 2 * round + 1;
         // The edge joining the two searches, directed from the source to the sink.
