@@ -202,7 +202,7 @@ void EdmondsKarp::runUndirected() {
                 handle(v, parent[v].first, parent[v].second);
             }
         };
-        edgeweight gain = std::numeric_limits<edgeweight>::max();
+        edgeweight gain = std::numeric_limits<edgeweight>::infinity();
         forEdgesOfPath([&](node u, node v, edgeid eid) {
             gain = std::min(gain, graph->weight(u, v) - flowAlong(u, v, eid));
         });
