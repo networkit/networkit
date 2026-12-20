@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <map>
 #include <ranges>
 #include <tuple>
 #include <unordered_map>
@@ -28,6 +29,7 @@
 namespace NetworKit {
 
 using ::testing::ElementsAreArray;
+using ::testing::SizeIs;
 
 class GraphGTest : public testing::TestWithParam<std::tuple<bool, bool>> {
 public:
@@ -2015,33 +2017,23 @@ TEST_P(GraphGTest, testEdgeIndexGenerationUndirected) {
     });
 }
 
-TEST_P(GraphGTest, testEdgeIndexParallelEdgesUndirected) {
-    // Two parallel edges between the same pair of nodes must keep distinct ids
-    // at both endpoints (issue #1742). This test is undirected only.
-    Graph G(2, true, false);
-    G.addEdge(0, 1, 1.0);
-    G.addEdge(0, 1, 5.0);
+TEST_P(GraphGTest, testEdgeIndexParallelEdges) {
+    Graph G(3, true, isDirected());
+    G.addEdge(0, 2, 9);
+    G.addEdge(0, 1, 1);
+    G.addEdge(0, 1, 5);
+    G.addEdge(0, 1, 7);
+    // This changes the order of the parallel edges at node 0, but not at node 1.
+    G.removeEdge(0, 2);
     G.indexEdges();
 
-    std::vector<edgeid> idsAtZero;
-    std::vector<edgeid> idsAtOne;
-    G.forEdgesOf(0, [&](node, node, edgeweight, edgeid eid) { idsAtZero.push_back(eid); });
-    G.forEdgesOf(1, [&](node, node, edgeweight, edgeid eid) { idsAtOne.push_back(eid); });
-
-    ASSERT_EQ(2u, idsAtZero.size());
-    ASSERT_EQ(2u, idsAtOne.size());
-    EXPECT_NE(idsAtZero[0], idsAtZero[1]);
-    EXPECT_NE(idsAtOne[0], idsAtOne[1]);
-
-    // The edge of weight 5.0 must carry the same id at both endpoints, and it is
-    // the id that the endpoint 1 assigned to it.
-    std::map<edgeweight, edgeid> idAtZeroByWeight;
-    G.forEdgesOf(0, [&](node, node, edgeweight ew, edgeid eid) { idAtZeroByWeight[ew] = eid; });
-    std::map<edgeweight, edgeid> idAtOneByWeight;
-    G.forEdgesOf(1, [&](node, node, edgeweight ew, edgeid eid) { idAtOneByWeight[ew] = eid; });
-    EXPECT_EQ(idAtOneByWeight[1.0], idAtZeroByWeight[1.0]);
-    EXPECT_EQ(idAtOneByWeight[5.0], idAtZeroByWeight[5.0]);
-    EXPECT_NE(idAtZeroByWeight[1.0], idAtZeroByWeight[5.0]);
+    std::map<edgeid, edgeweight> weightsAtSource, weightsAtTarget;
+    G.forNeighborsOf(
+        0, [&](node, node, edgeweight weight, edgeid id) -> void { weightsAtSource[id] = weight; });
+    G.forInNeighborsOf(
+        1, [&](node, node, edgeweight weight, edgeid id) -> void { weightsAtTarget[id] = weight; });
+    EXPECT_THAT(weightsAtSource, SizeIs(3));
+    EXPECT_EQ(weightsAtTarget, weightsAtSource);
 }
 
 TEST_P(GraphGTest, testEdgeIndexResolver) {
