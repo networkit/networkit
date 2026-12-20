@@ -6,6 +6,7 @@
  */
 
 #include <cassert>
+#include <cmath>
 #include <stack>
 
 #include <networkit/auxiliary/Log.hpp>
@@ -17,6 +18,11 @@ namespace NetworKit {
 
 KPathCentrality::KPathCentrality(const Graph &G, double alpha, count k)
     : Centrality(G, false, false) {
+    G.forEdges([](node, node, edgeweight weight) -> void {
+        if (!(weight > 0)) {
+            throw std::invalid_argument("KPathCentrality: edge weights must be positive");
+        }
+    });
     if (alpha >= -0.5 && alpha <= 0.5) {
         this->alpha = alpha;
     } else {
@@ -63,14 +69,16 @@ void KPathCentrality::run() {
             G.forNeighborsOf(s, [&](node u, edgeweight ew) {
                 if (!explored[u]) {
                     neighbours.push_back(u);
-                    weights.push_back(1 / ew);
-                    sum += 1 / ew;
+                    edgeweight inverseWeight = 1 / ew;
+                    weights.push_back(inverseWeight);
+                    sum += inverseWeight;
                 }
             });
             if (neighbours.empty()) {
                 break;
             }
-            if (G.isWeighted()) {
+            v = none;
+            if (G.isWeighted() && std::isfinite(sum) && sum > 0) {
                 double random = Aux::Random::real(0, sum);
                 for (index x = 0; x < weights.size(); x++) {
                     if (random < weights[x]) {
@@ -79,7 +87,8 @@ void KPathCentrality::run() {
                     }
                     random -= weights[x];
                 }
-            } else {
+            }
+            if (v == none) {
                 v = neighbours[Aux::Random::integer(0, neighbours.size() - 1)];
             }
             assert(v != none);

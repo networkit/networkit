@@ -20,6 +20,7 @@
 #include <gtest/gtest.h>
 
 #include <networkit/auxiliary/Log.hpp>
+#include <networkit/auxiliary/Random.hpp>
 #include <networkit/auxiliary/Timer.hpp>
 #include <networkit/centrality/ApproxBetweenness.hpp>
 #include <networkit/centrality/ApproxCloseness.hpp>
@@ -73,6 +74,9 @@
 #include <networkit/structures/Partition.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class CentralityGTest : public testing::TestWithParam<std::pair<bool, bool>> {
 protected:
@@ -1575,6 +1579,31 @@ TEST_F(CentralityGTest, runKPathCentrality) {
 
     KPathCentrality centrality(G);
     centrality.run();
+}
+
+TEST_F(CentralityGTest, testKPathCentralityRejectsNonPositiveWeights) {
+    for (const double weight : {0.0, -1.0, std::nan("")}) {
+        Graph G(3, true);
+        G.addEdge(0, 1, 1.0);
+        G.addEdge(1, 2, weight);
+        EXPECT_THAT(
+            [&]() -> void { KPathCentrality centrality(G); },
+            ThrowsMessage<std::invalid_argument>(HasSubstr("edge weights must be positive")));
+    }
+}
+
+TEST_F(CentralityGTest, testKPathCentralityWithInfiniteEdgeWeight) {
+    Graph G(4, true);
+    G.addEdge(0, 1, std::numeric_limits<double>::infinity());
+    G.addEdge(0, 2, 1.0);
+    G.addEdge(0, 3, 1.0);
+
+    Aux::Random::setSeed(42, true);
+    KPathCentrality centrality(G, -0.5, 1);
+    centrality.run();
+
+    EXPECT_DOUBLE_EQ(centrality.score(1), 0.0);
+    EXPECT_GT(centrality.score(2) + centrality.score(3), 0.0);
 }
 
 TEST_F(CentralityGTest, testCoreDecompositionSimple) {
