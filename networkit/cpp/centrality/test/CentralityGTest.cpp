@@ -74,6 +74,7 @@
 #include <networkit/structures/Partition.hpp>
 
 namespace NetworKit {
+
 using ::testing::HasSubstr;
 using ::testing::ThrowsMessage;
 

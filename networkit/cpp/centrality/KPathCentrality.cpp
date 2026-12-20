@@ -18,7 +18,7 @@ namespace NetworKit {
 
 KPathCentrality::KPathCentrality(const Graph &G, double alpha, count k)
     : Centrality(G, false, false) {
-    G.forEdges([](node, node, edgeweight weight) {
+    G.forEdges([](node, node, edgeweight weight) -> void {
         if (!(weight > 0)) {
             throw std::invalid_argument("KPathCentrality: edge weights must be positive");
         }
