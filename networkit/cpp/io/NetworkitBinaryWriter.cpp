@@ -470,7 +470,7 @@ void NetworkitBinaryWriter::writeData(T &outStream, const Graph &G) {
                     }
                 });
             } else {
-                G.forInNeighborsOf(u, [&](node, node v, edgeid eid) {
+                G.forInNeighborsOf(u, [&](node, node, edgeid eid) {
                     uint8_t tmp[10];
                     uint64_t edgeidSize = nkbg::varIntEncode(eid, tmp);
                     outStream.write(reinterpret_cast<char *>(tmp), edgeidSize);
