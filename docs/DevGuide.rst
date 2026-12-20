@@ -220,8 +220,8 @@ An algorithm must be correct for every input that its interface accepts:
 -  _`I1` Enforce each precondition on the input with an exception whose
    message names it, or state it in the documentation of the C++ code
    and of the Python binding.
--  _`I2` Reject floating-point input that is not finite if the algorithm
-   computes with it.
+-  _`I2` Reject NaN, and reject infinite values unless the algorithm gives
+   them a meaning, for example an unlimited capacity.
 -  _`I3` Do not let a sentinel value (``none``,
    ``std::numeric_limits<T>::max()``) reach an index or a sum.
 -  _`I4` Return early for trivial input, before memory is allocated whose size
