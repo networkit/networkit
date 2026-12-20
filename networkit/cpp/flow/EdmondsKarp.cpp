@@ -144,7 +144,8 @@ void EdmondsKarp::runUndirected() {
     // nodes it reaches with 2 * round + side.
     std::vector<count> reached(graph->upperNodeIdBound(), 0);
     std::vector<std::pair<node, edgeid>> parent(graph->upperNodeIdBound());
-    std::vector<node> frontier[2], nextFrontier;
+    std::array<std::vector<node>, 2> frontier;
+    std::vector<node> nextFrontier;
 
     // Flow is positive from the node with the larger id to the node with the smaller id.
     auto flowAlong = [&](node u, node v, edgeid eid) { return u > v ? flow[eid] : -flow[eid]; };
