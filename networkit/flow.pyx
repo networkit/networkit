@@ -130,6 +130,13 @@ cdef class Dinic(Algorithm):
 		Source node identifier.
 	sink : int
 		Target node identifier.
+
+	Raises
+	------
+	ValueError
+		If the graph is not directed or not weighted, if source equals sink,
+		if source or sink is not a node of the graph, or (in run()) if a
+		capacity is negative, infinite or NaN.
 	"""
 	cdef Graph _graph
 

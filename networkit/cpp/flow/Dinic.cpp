@@ -4,137 +4,162 @@
  *  Authors: Andreas Scharf (andreas.b.scharf@gmail.com)
  *
  */
-#include <deque>
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <numeric>
 #include <queue>
+#include <stdexcept>
+
 #include <networkit/auxiliary/NumericTools.hpp>
 #include <networkit/flow/Dinic.hpp>
-#include <networkit/graph/GraphBuilder.hpp>
 
 namespace NetworKit {
 
 Dinic::Dinic(const Graph &G, node src, node dst) : graph(&G), source(src), target(dst) {
 
     if (!graph->isDirected()) {
-        throw std::runtime_error("Dinic algorithm requires directed graph!");
+        throw std::invalid_argument("Dinic algorithm requires directed graph!");
     }
     if (!graph->isWeighted()) {
-        throw std::runtime_error("Dinic algorithm requires weighted graph!");
+        throw std::invalid_argument("Dinic algorithm requires weighted graph!");
     }
     if (source == target) {
-        throw std::runtime_error(
+        throw std::invalid_argument(
             "Dinic algorithm requires `source` and `target` node to be different!");
     }
     if (!graph->hasNode(source)) {
-        throw std::runtime_error("Dinic: source node is not in the graph");
+        throw std::invalid_argument("Dinic: source node is not in the graph");
     }
     if (!graph->hasNode(target)) {
-        throw std::runtime_error("Dinic: target node is not in the graph");
+        throw std::invalid_argument("Dinic: target node is not in the graph");
     }
-    parents.resize(graph->upperNodeIdBound());
 }
 
-void Dinic::initializeResidualGraph() {
-    // Start from the original graph.
-    residualGraph = *graph;
+void Dinic::initializeResidualNetwork() {
+    const count n = graph->upperNodeIdBound();
     double capacityScale = 0.0;
-    // Add missing reverse arcs with 0 capacity (but don't overwrite real antiparallel edges).
+
+    // Count the arcs leaving each node: one per out-edge and one per in-edge (the reverse arc).
+    arcBegin.assign(n + 1, 0);
     graph->forEdges([&](node u, node v, edgeweight w) {
-        if (w < 0.0) {
-            throw std::runtime_error("Dinic requires non-negative capacities!");
+        if (!std::isfinite(w) || w < 0.0) {
+            throw std::invalid_argument("Dinic requires finite, non-negative capacities!");
         }
-        capacityScale = std::max(capacityScale, std::abs(w));
-        if (!residualGraph.hasEdge(v, u)) {
-            residualGraph.addEdge(v, u, 0.0);
-        }
+        capacityScale = std::max(capacityScale, w);
+        ++arcBegin[u + 1];
+        ++arcBegin[v + 1];
     });
     tolerance = std::max(ABSOLUTE_TOLERANCE, RELATIVE_TOLERANCE * capacityScale);
+    std::partial_sum(arcBegin.begin(), arcBegin.end(), arcBegin.begin());
 
-    // Rebuild edge indices after structural changes.
-    residualGraph.indexEdges(true);
+    const count numArcs = arcBegin[n];
+    arcHead.resize(numArcs);
+    reverseArc.resize(numArcs);
+    residualCapacity.resize(numArcs);
+
+    // Antiparallel and parallel edges each get their own pair of arcs, so no capacity is lost.
+    nextArc.assign(arcBegin.begin(), arcBegin.end() - 1);
+    graph->forEdges([&](node u, node v, edgeweight w) {
+        const index forward = nextArc[u]++;
+        const index backward = nextArc[v]++;
+        arcHead[forward] = v;
+        arcHead[backward] = u;
+        residualCapacity[forward] = w;
+        residualCapacity[backward] = 0.0;
+        reverseArc[forward] = backward;
+        reverseArc[backward] = forward;
+    });
+
+    level.resize(n);
 }
 
 bool Dinic::canReachTargetInLevelGraph() {
-    std::vector<int> level(residualGraph.upperNodeIdBound(), -1);
-    for (auto &parentList : parents) {
-        parentList.clear();
-    }
+    std::fill(level.begin(), level.end(), -1);
     std::queue<node> queue;
     level[source] = 0;
     queue.push(source);
     do {
-        const node parent = queue.front();
+        const node u = queue.front();
         queue.pop();
-        for (const node child : residualGraph.neighborRange(parent)) {
+        // Nodes at the level of the target or deeper cannot be on a shortest path to it.
+        if (level[target] != -1 && level[u] >= level[target]) {
+            break;
+        }
+        for (index a = arcBegin[u]; a < arcBegin[u + 1]; ++a) {
+            const node v = arcHead[a];
             // We only consider connections with positive remaining capacity
-            if (residualGraph.weight(parent, child) > tolerance) {
-                if (level[child] == -1) {
-                    level[child] = level[parent] + 1;
-                    parents[child].push_back(parent);
-                    queue.push(child);
-                } else if (level[child] == level[parent] + 1) {
-                    parents[child].push_back(parent);
-                }
+            if (level[v] == -1 && residualCapacity[a] > tolerance) {
+                level[v] = level[u] + 1;
+                queue.push(v);
             }
         }
     } while (!queue.empty());
 
-    return level[target] > -1;
+    return level[target] != -1;
 }
 
-edgeweight Dinic::computeBlockingPath() {
+edgeweight Dinic::computeBlockingFlow() {
     edgeweight totalFlow = 0.0;
-    std::vector<node> path;
-    path.push_back(target);
-    node u = target;
-    do {
-        node v = none;
-        // build path from target to source
-        if (!parents[u].empty()) {
-            v = parents[u].front();
-            path.push_back(v);
-        } else {
-            path.pop_back();
-            if (path.empty())
-                break;
-            v = path.back();
-        }
-        // path has been build from target to source, so the parent is on i+1 position of the ith
-        // child
-        if (v == source) {
-            edgeweight bottleNeckOnPath = std::numeric_limits<edgeweight>::infinity();
-            // determine minimal flow on path
-            for (size_t i = 0; i + 1 < path.size(); ++i) {
-                const node parent = path[i + 1];
-                const node child = path[i];
-                bottleNeckOnPath = std::min(bottleNeckOnPath, residualGraph.weight(parent, child));
+    nextArc.assign(arcBegin.begin(), arcBegin.end() - 1);
+
+    // The current path from the source, as the arcs on it. Searched iteratively, since a path can
+    // be as long as the number of nodes.
+    std::vector<index> path;
+    node u = source;
+    while (true) {
+        if (u == target) {
+            edgeweight bottleneck = std::numeric_limits<edgeweight>::infinity();
+            for (const index a : path) {
+                bottleneck = std::min(bottleneck, residualCapacity[a]);
             }
-            // apply augmentation: decrease forward, increase reverse
-            for (size_t i = 0; i + 1 < path.size(); ++i) {
-                const node parent = path[i + 1];
-                const node child = path[i];
-                const edgeweight forward = residualGraph.weight(parent, child);
-                const edgeweight reverse = residualGraph.weight(child, parent);
-                double newForward = forward - bottleNeckOnPath;
-                if (std::abs(newForward) < tolerance) {
-                    newForward = 0.0;
+            // Augment along the path, then retreat to the tail of its first saturated arc.
+            index firstSaturated = path.size();
+            for (index i = 0; i < path.size(); ++i) {
+                const index a = path[i];
+                residualCapacity[a] -= bottleneck;
+                if (residualCapacity[a] < tolerance) {
+                    residualCapacity[a] = 0.0;
+                    firstSaturated = std::min(firstSaturated, i);
                 }
-                residualGraph.setWeight(parent, child, newForward);
-                residualGraph.setWeight(child, parent, reverse + bottleNeckOnPath);
+                residualCapacity[reverseArc[a]] += bottleneck;
             }
-            totalFlow += bottleNeckOnPath;
-            path.assign(1, target);
+            totalFlow += bottleneck;
+            path.resize(firstSaturated);
+            u = path.empty() ? source : arcHead[path.back()];
+            continue;
         }
-        u = v;
-    } while (true);
+
+        // Advance along the next arc of the level graph that still has capacity.
+        index &a = nextArc[u];
+        while (a < arcBegin[u + 1]
+               && (residualCapacity[a] <= tolerance || level[arcHead[a]] != level[u] + 1)) {
+            ++a;
+        }
+
+        if (a < arcBegin[u + 1]) {
+            path.push_back(a);
+            u = arcHead[a];
+        } else {
+            // Dead end: no path to the target leads through u in this phase.
+            if (u == source) {
+                break;
+            }
+            const index last = path.back();
+            path.pop_back();
+            u = arcHead[reverseArc[last]];
+            ++nextArc[u];
+        }
+    }
 
     return totalFlow;
 }
 
 void Dinic::run() {
-    initializeResidualGraph();
+    initializeResidualNetwork();
     maxFlow = 0.0;
     while (canReachTargetInLevelGraph()) {
-        const double flow = computeBlockingPath();
+        const double flow = computeBlockingFlow();
         if (Aux::NumericTools::equal(flow, 0.0, tolerance))
             break;
         maxFlow += flow;
