@@ -178,7 +178,8 @@ We want to ensure that code across NetworKit is easy to understand for existing 
    ``64``), put repeated bit arithmetic into a helper, and use the
    utilities of ``tlx``, for example ``tlx::div_ceil``.
 -  _`S14` Use structured bindings for pairs and tuples:
-   ``const auto [u, v] = endpoints[id];``.
+   ``const auto [u, v] = endpoints[id];``. Do not capture them in a
+   lambda, clang-14 does not support it.
 -  _`S15` Split a long function such as ``run()`` along its phases, so that its
    main loop reads like the algorithm.
 -  _`S16` Put a comment on its own line above the code that it explains. A
