@@ -379,6 +379,13 @@ jobs:
         run:  ${{ github.workspace }}/.github/workflows/scripts/coverage.sh
         shell: bash
         timeout-minutes: 180
+      - name: Run Python tests with coverage
+        run: |
+          cd ${{ github.workspace }}
+          . pyenv/bin/activate
+          export LD_LIBRARY_PATH=${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$(pwd)/core_build
+          coverage run -m unittest discover -v networkit/test
+          coverage report
       - name: Create C++ coverage
         run: |
           cd ${{ github.workspace }}
@@ -386,12 +393,10 @@ jobs:
           cd core_build
           gcovr --gcov-executable gcov-14 -e '.*test/.*' -e '.*CMakeFiles.*' -e '.*/extlibs/.*' -e '.*/scripts/.*' -e '.*/pyenv/.*' -e '.*/include/tlx/.*' --gcov-ignore-parse-errors=negative_hits.warn --coveralls -r .. > networkit_cpp.json
           gcovr --gcov-executable gcov-14 -e '.*test/.*' -e '.*CMakeFiles.*' -e '.*/extlibs/.*' -e '.*/scripts/.*' -e '.*/pyenv/.*' -e '.*/include/tlx/.*' --gcov-ignore-parse-errors=negative_hits.warn -r ..
-      - name: Create Python coverage and merge files
+      - name: Merge C++ and Python coverage
         run: |
           cd ${{ github.workspace }}
           . pyenv/bin/activate
-          coverage run -m unittest discover -v networkit/test
-          coverage report
           coveralls --merge=core_build/networkit_cpp.json --output=$COVERALLS_DUMP_FILE
       - name: Upload coverage to coveralls.io
         uses: coverallsapp/github-action@v2
