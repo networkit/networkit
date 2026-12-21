@@ -101,7 +101,7 @@ private:
 
         auto operator<=>(const NodeWithCost &) const = default;
     };
-    std::vector<cost> computeNodePotentials(count numberOfNodes) const;
+    std::vector<cost> computeNodePotentials(count nodeIdBound) const;
     void updateNodePotentials(std::span<cost> nodePotential, std::span<const cost> distances,
                               node target) const;
     void dijkstraOnResidualGraph(node start, std::span<const cost> nodePotential,

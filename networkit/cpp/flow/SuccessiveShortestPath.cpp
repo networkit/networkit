@@ -69,10 +69,10 @@ SuccessiveShortestPathMinCostFlow::SuccessiveShortestPathMinCostFlow(const Graph
 }
 
 std::vector<SuccessiveShortestPathMinCostFlow::cost>
-SuccessiveShortestPathMinCostFlow::computeNodePotentials(count numberOfNodes) const {
+SuccessiveShortestPathMinCostFlow::computeNodePotentials(count nodeIdBound) const {
     // Apply Bellman-Ford to compute node potentials/distances (dealing with negative weights/costs)
-    std::vector<cost> nodePotential(numberOfNodes, 0.0);
-    for (count i = 1; i < numberOfNodes; ++i) {
+    std::vector<cost> nodePotential(nodeIdBound, 0.0);
+    for (count i = 1; i < residualGraph.numberOfNodes(); ++i) {
         bool updated = false;
         residualGraph.forEdges([&](node u, node v, cost cost, edgeid) {
             if (nodePotential[u] + cost < nodePotential[v]) {
@@ -164,19 +164,21 @@ void SuccessiveShortestPathMinCostFlow::updateNodePotentials(std::span<cost> nod
 }
 
 void SuccessiveShortestPathMinCostFlow::run() {
-    const count numberOfNodes = residualGraph.numberOfNodes();
+    // The vectors are indexed by node id, which can exceed the number of nodes if nodes were
+    // removed.
+    const count nodeIdBound = residualGraph.upperNodeIdBound();
 
     const auto capacities = residualGraph.getEdgeDoubleAttribute(capacityAttributeName);
     flows = residualGraph.getEdgeDoubleAttribute(FLOW);
     auto supply = residualGraph.getNodeDoubleAttribute(supplyAttributeName);
 
-    std::vector<cost> nodePotential = computeNodePotentials(numberOfNodes);
+    std::vector<cost> nodePotential = computeNodePotentials(nodeIdBound);
 
     // Prepare Dijkstra data structures
-    std::vector<cost> distances(numberOfNodes);
-    std::vector<node> parentNode(numberOfNodes);
-    std::vector<edgeid> parentEdge(numberOfNodes);
-    std::vector<int> parentDirection(numberOfNodes);
+    std::vector<cost> distances(nodeIdBound);
+    std::vector<node> parentNode(nodeIdBound);
+    std::vector<edgeid> parentEdge(nodeIdBound);
+    std::vector<int> parentDirection(nodeIdBound);
 
     // Main successive‐shortest‐path loop
     do {
