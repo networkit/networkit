@@ -704,7 +704,7 @@ void AdjListGraph<NodeT, EdgeWeightT>::indexEdges(bool force) {
             const auto last = std::find_if(first, entries.end(),
                                            [&](index i) -> bool { return neighbors[i] != v; });
             if (last - first == 1) {
-                // a single edge: the lookup is cheap and exact
+                // Single edge, no need to match by weight.
                 ids[*first] = outEdgeIds[v][indexInOutEdgeArray(v, u)];
             } else {
                 matches.clear();
