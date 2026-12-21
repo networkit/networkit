@@ -237,7 +237,7 @@ TEST_F(DinicGTest, testNumericalStabilityDecimalSplits) {
     G.addEdge(1, 5, 0.4);
     G.addEdge(5, 6, 0.4);
 
-    // Add a sub-epsilon direct edge that should be ignored by tolerance gating.
+    // A direct edge with a tiny capacity adds no measurable flow.
     G.addEdge(0, 6, 1e-18);
 
     Dinic algo(G, 0, 6);
@@ -259,7 +259,7 @@ TEST_F(DinicGTest, testNumericalStabilityTinyScale) {
     G.addEdge(1, 5, 0.4 * scale);
     G.addEdge(5, 6, 0.4 * scale);
 
-    // Add a sub-epsilon direct edge that should be ignored by tolerance gating.
+    // A direct edge with a tiny capacity adds no measurable flow.
     G.addEdge(0, 6, 1e-18);
 
     Dinic algo(G, 0, 6);
@@ -289,6 +289,26 @@ TEST_F(DinicGTest, testParallelEdgesAddUpCapacity) {
     algo.run();
 
     EXPECT_DOUBLE_EQ(algo.getMaxFlow(), 2.0);
+}
+
+TEST_F(DinicGTest, testMixedCapacityScales) {
+    Graph G(9, true, true);
+    G.addEdge(0, 1, 20.0);
+    G.addEdge(1, 2, 20.0);
+    G.addEdge(2, 3, 20.0);
+    G.addEdge(2, 1, 7.0);
+    G.addEdge(1, 4, 30.0);
+    G.addEdge(4, 3, 30.0);
+    G.addEdge(0, 5, 15.0);
+    G.addEdge(5, 2, 15.0);
+    G.addEdge(0, 6, 12.0);
+    G.addEdge(6, 2, 12.0);
+    G.addEdge(7, 8, 1e13);
+
+    Dinic algo(G, 0, 3);
+    algo.run();
+
+    EXPECT_DOUBLE_EQ(algo.getMaxFlow(), 47.0);
 }
 
 TEST_F(DinicGTest, testMatchesEdmondsKarpOnRandomGraphs) {

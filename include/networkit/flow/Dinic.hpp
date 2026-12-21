@@ -21,6 +21,9 @@ namespace NetworKit {
  *
  * This class implements the blocking flow approach of Dinic's algorithm to
  * compute the maximum flow from a given source to a target node.
+ *
+ * Runs in O(n^2 m) time and needs O(n + m) additional space, where n is
+ * G.upperNodeIdBound() and m is G.numberOfEdges().
  */
 class Dinic final : public Algorithm {
 
@@ -58,6 +61,9 @@ private:
     void initializeResidualNetwork();
     bool canReachTargetInLevelGraph();
     edgeweight computeBlockingFlow();
+    // Pushes the bottleneck capacity along path, truncates path before its first saturated arc and
+    // returns the bottleneck.
+    edgeweight augment(std::vector<index> &path);
     const Graph *graph;
     node source;
     node target;
@@ -74,9 +80,9 @@ private:
     std::vector<int64_t> level;
     // The next arc to try leaving each node, while computing a blocking flow.
     std::vector<index> nextArc;
+    // An arc whose residual capacity falls to this fraction of the capacity of its edge or below
+    // is saturated.
     static constexpr double RELATIVE_TOLERANCE = 1e-12;
-    static constexpr double ABSOLUTE_TOLERANCE = 1e-15;
-    edgeweight tolerance{};
 };
 } // namespace NetworKit
 #endif // NETWORKIT_FLOW_DINIC_HPP_
