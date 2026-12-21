@@ -1,3 +1,8 @@
+#include <algorithm>
+#include <limits>
+#include <stdexcept>
+#include <vector>
+
 #include <networkit/auxiliary/SignalHandling.hpp>
 #include <networkit/community/IntrapartitionDensity.hpp>
 
@@ -12,15 +17,19 @@ void NetworKit::IntrapartitionDensity::run() {
     weightedAverage = 0;
     values.clear();
 
+    G->forNodes([&](node u) -> void {
+        if (!P->contains(u)) {
+            throw std::invalid_argument(
+                "IntrapartitionDensity: the partition must assign all nodes");
+        }
+    });
+
     std::vector<count> clusterSizes(P->upperBound(), 0);
     std::vector<count> intraEdges(P->upperBound(), 0);
 
     handler.assureRunning();
 
     G->forEdges([&](node u, node v) {
-        if ((*P)[u] == none) {
-            return; // unassigned nodes would index with none
-        }
         if ((*P)[u] == (*P)[v]) {
             ++intraEdges[(*P)[u]];
         }
@@ -28,11 +37,7 @@ void NetworKit::IntrapartitionDensity::run() {
 
     handler.assureRunning();
 
-    G->forNodes([&](node u) {
-        if ((*P)[u] != none) {
-            ++clusterSizes[(*P)[u]];
-        }
-    });
+    G->forNodes([&](node u) { ++clusterSizes[(*P)[u]]; });
 
     handler.assureRunning();
 

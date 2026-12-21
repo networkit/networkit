@@ -1371,6 +1371,8 @@ cdef class IntrapartitionDensity(LocalPartitionEvaluation):
 	The intra-cluster density of a partition is defined as the number of existing edges divided by the number of possible edges.
 	The global value is the sum of all existing intra-cluster edges divided by the sum of all possible intra-cluster edges.
 
+	run() raises a ValueError if `P` does not assign every node of `G`.
+
 	Parameters
 	----------
 	G : networkit.Graph
