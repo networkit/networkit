@@ -10,6 +10,7 @@
 
 #include <limits>
 #include <stack>
+#include <utility>
 #include <vector>
 
 #include <networkit/base/Algorithm.hpp>
@@ -31,8 +32,11 @@ public:
      * without any edges crossing. For an overview of planar graphs, refer to:
      * https://en.wikipedia.org/wiki/Planar_graph
      *
-     * The algorithm achieves (almost) linear runtime complexity. The only non-linear component
-     * arises from sorting the nodes of the depth-first search tree.
+     * For a connected graph, the algorithm takes O(n + m log d) time and O(n + m) auxiliary
+     * memory, where n is the upper node id bound, m the number of edges and d the maximum
+     * degree. The only non-linear part is sorting the edges leaving each node of the DFS by
+     * nesting depth. Each further connected component adds O(n + m) time for initializing the
+     * working storage of its DFS.
      *
      * @param G The input graph to test for planarity. The graph should be undirected.
      * @throws std::runtime_error if graph is not an undirected graph
@@ -88,6 +92,7 @@ private:
 
     bool applyConstraints(edgeid edgeId, edgeid parentEdgeId);
     void removeBackEdges(edgeid edgeId, NodeT parentNode);
+    void buildDfsGraph();
     void sortAdjacencyListByNestingDepth();
     bool conflicting(const Interval &interval, edgeid edgeId);
     count getLowestLowPoint(const ConflictPair &conflictPair);
@@ -115,10 +120,14 @@ private:
 
     // Conflict stack
     std::stack<ConflictPair> stack;
-    // DFS graph with tree/back orientation
-    GraphT dfsGraph;
-    // dfsGraphEdgeIds[e] = id in the input graph of the edge with id e in dfsGraph
-    std::vector<edgeid> dfsGraphEdgeIds;
+    // Edges in the order dfsOrientation orients them, as (tail, edge id)
+    std::vector<std::pair<NodeT, edgeid>> orientedEdges;
+
+    // DFS graph with tree/back orientation in CSR format: the arcs leaving node u are
+    // [arcBegin[u], arcBegin[u + 1]); arc a leads to arcHead[a] along input edge arcEdgeId[a].
+    std::vector<index> arcBegin;
+    std::vector<NodeT> arcHead;
+    std::vector<edgeid> arcEdgeId;
 };
 
 using LeftRightPlanarityCheck = GenericLeftRightPlanarityCheck<Graph>;
