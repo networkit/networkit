@@ -961,7 +961,7 @@ NodeT AdjListGraph<NodeT, EdgeWeightT>::addNodes(count numberOfNewNodes) {
 
 template <GraphNode NodeT, GraphEdgeWeight EdgeWeightT>
 void AdjListGraph<NodeT, EdgeWeightT>::removeNode(NodeT v) {
-    if (v >= z) {
+    if (std::cmp_less(v, 0) || v >= z) {
         throw std::invalid_argument("Cannot remove node " + std::to_string(v)
                                     + ": the node id is out of range");
     }
@@ -992,7 +992,7 @@ void AdjListGraph<NodeT, EdgeWeightT>::removeNode(NodeT v) {
 
 template <GraphNode NodeT, GraphEdgeWeight EdgeWeightT>
 void AdjListGraph<NodeT, EdgeWeightT>::restoreNode(NodeT v) {
-    if (v >= z) {
+    if (std::cmp_less(v, 0) || v >= z) {
         throw std::invalid_argument("Cannot restore node " + std::to_string(v)
                                     + ": the node id is out of range");
     }
