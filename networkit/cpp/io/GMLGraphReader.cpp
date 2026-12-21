@@ -26,7 +26,7 @@ namespace NetworKit {
 namespace {
 
 // Parses the value of an edge weight. Throws if the value is not a number, is out of range, or is
-// not finite (DevGuide I2).
+// not finite.
 edgeweight parseEdgeWeight(const std::string &value) {
     edgeweight w = 0;
     std::size_t pos = 0;

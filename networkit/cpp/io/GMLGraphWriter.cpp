@@ -35,8 +35,9 @@ void GMLGraphWriter::write(const Graph &G, std::string_view path) {
         file << "  edge [\n";
         file << "    source " << u << "\n";
         file << "    target " << v << "\n";
-        if (G.isWeighted())
+        if (G.isWeighted()) {
             file << "    weight " << w << "\n";
+        }
         file << "  ]\n";
     });
     file << "]\n";
