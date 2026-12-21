@@ -56,7 +56,8 @@ void EffectiveDiameter::run() {
             while (true) {
                 ++h;
                 const index levelEnd = queue.size();
-                for (index i = levelBegin; i < levelEnd; ++i) {
+                // Once the threshold is reached, the rest of the level cannot change h.
+                for (index i = levelBegin; i < levelEnd && queue.size() < threshold; ++i) {
                     G->forNeighborsOf(queue[i], [&](node v) {
                         if (visited[v] != search) {
                             visited[v] = search;

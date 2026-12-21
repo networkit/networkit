@@ -963,6 +963,25 @@ TEST_F(DistanceGTest, testEffectiveDiameterMatchesDefinition) {
                 << "probability " << probability << ", ratio " << ratio;
         }
     }
+
+    // Deleted nodes below the largest node id: the ids of the remaining nodes exceed their number.
+    Graph G = ErdosRenyiGenerator(220, 0.02).generate();
+    for (node u = 20; u + 1 < G.upperNodeIdBound(); ++u) {
+        if (!G.hasEdge(u, u + 1))
+            G.addEdge(u, u + 1);
+    }
+    for (node u = 0; u < 20; ++u) {
+        if (!G.hasEdge(u, 20))
+            G.addEdge(u, 20);
+    }
+    for (node u = 0; u < 10; ++u)
+        G.removeNode(u);
+    for (const double ratio : {0.25, 0.9, 1.}) {
+        EffectiveDiameter ed(G, ratio);
+        ed.run();
+        EXPECT_DOUBLE_EQ(ed.getEffectiveDiameter(), expectedEffectiveDiameter(G, ratio))
+            << "deleted nodes, ratio " << ratio;
+    }
 }
 
 TEST_F(DistanceGTest, testHopPlotApproximation) {
