@@ -1,3 +1,8 @@
+#include <algorithm>
+#include <limits>
+#include <stdexcept>
+#include <vector>
+
 #include <networkit/auxiliary/SignalHandling.hpp>
 #include <networkit/community/IntrapartitionDensity.hpp>
 
@@ -11,6 +16,13 @@ void NetworKit::IntrapartitionDensity::run() {
     unweightedAverage = 0;
     weightedAverage = 0;
     values.clear();
+
+    G->forNodes([&](node u) -> void {
+        if (!P->contains(u)) {
+            throw std::invalid_argument(
+                "IntrapartitionDensity: the partition must assign all nodes");
+        }
+    });
 
     std::vector<count> clusterSizes(P->upperBound(), 0);
     std::vector<count> intraEdges(P->upperBound(), 0);
@@ -60,9 +72,16 @@ void NetworKit::IntrapartitionDensity::run() {
 
     handler.assureRunning();
 
-    unweightedAverage /= numClusters;
-    weightedAverage /= G->numberOfNodes();
+    if (numClusters > 0) {
+        unweightedAverage /= numClusters;
+    }
+    if (G->numberOfNodes() > 0) {
+        weightedAverage /= G->numberOfNodes();
+    }
 
-    globalValue = intraEdgesSum * 1.0 / possibleIntraEdgesSum;
+    // All-singleton (or empty) clusterings have no possible intra-cluster edge; the
+    // per-cluster loop counts such clusters as fully dense, so do the same here
+    // instead of dividing 0 by 0.
+    globalValue = (possibleIntraEdgesSum > 0) ? intraEdgesSum * 1.0 / possibleIntraEdgesSum : 1.0;
     hasRun = true;
 }
