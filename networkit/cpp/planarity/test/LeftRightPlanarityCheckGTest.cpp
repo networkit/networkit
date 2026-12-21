@@ -56,11 +56,9 @@ public:
 
     GraphType starGraph(NodeT numNodes) {
         GraphType graph = graphWithNodes(numNodes);
-        for (NodeT i = 0; i < numNodes - 1; ++i) {
-            graph.addEdge(i, i + 1);
+        for (NodeT i = 1; i < numNodes; ++i) {
+            graph.addEdge(NodeT{0}, i);
         }
-        if (numNodes > 2)
-            graph.addEdge(numNodes - 2, NodeT{0});
         return graph;
     }
 
@@ -164,6 +162,36 @@ TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testIsPlanarThrowsIfRunIsNotCall
     } catch (...) {
         FAIL() << "Expected std::runtime_error but got a different exception.";
     }
+}
+
+TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testPlanarK4WithDeletedNode) {
+    using NodeT = typename TestFixture::NodeT;
+    // K4 on the nodes 1 to 4: node 4 has an id of at least numberOfNodes()
+    typename TestFixture::GraphType graph = this->graphWithNodes(5);
+    graph.removeNode(NodeT{0});
+    for (NodeT u = 1; u < 5; ++u) {
+        for (NodeT v = u + 1; v < 5; ++v) {
+            graph.addEdge(u, v);
+        }
+    }
+    typename TestFixture::PlanarityCheck test(graph);
+    test.run();
+    EXPECT_TRUE(test.isPlanar());
+}
+
+TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testNonPlanarK3_3WithDeletedNode) {
+    using NodeT = typename TestFixture::NodeT;
+    // K3,3 on the nodes 1 to 6: node 6 has an id of at least numberOfNodes()
+    typename TestFixture::GraphType graph = this->graphWithNodes(7);
+    graph.removeNode(NodeT{0});
+    for (NodeT u = 1; u < 4; ++u) {
+        for (NodeT v = 4; v < 7; ++v) {
+            graph.addEdge(u, v);
+        }
+    }
+    typename TestFixture::PlanarityCheck test(graph);
+    test.run();
+    EXPECT_FALSE(test.isPlanar());
 }
 
 TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testNoEdgesIndexedGraphThrows) {
@@ -409,6 +437,50 @@ TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testNonPlanarPetersenGraphs) {
             }
         }
     }
+}
+
+TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testPlanarManyComponentsAndIsolatedNodes) {
+    using NodeT = typename TestFixture::NodeT;
+    // 100 wheels with 6 nodes each, followed by 100 isolated nodes
+    constexpr NodeT wheels{100};
+    constexpr NodeT wheelSize{6};
+    typename TestFixture::GraphType graph = this->graphWithNodes(wheels * wheelSize + 100);
+    for (NodeT w = 0; w < wheels; ++w) {
+        const NodeT center = w * wheelSize;
+        for (NodeT i = 1; i < wheelSize; ++i) {
+            graph.addEdge(center, center + i);
+            graph.addEdge(center + i, center + i % (wheelSize - 1) + 1);
+        }
+    }
+    typename TestFixture::PlanarityCheck test(graph);
+    test.run();
+    EXPECT_TRUE(test.isPlanar());
+}
+
+TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testPlanarGridGraphWithParallelEdges) {
+    using NodeT = typename TestFixture::NodeT;
+    typename TestFixture::GraphType graph = this->gridGraph(NodeT{4}, NodeT{4});
+    graph.addEdge(NodeT{0}, NodeT{1});
+    graph.addEdge(NodeT{5}, NodeT{9});
+    graph.addEdge(NodeT{5}, NodeT{9});
+    typename TestFixture::PlanarityCheck test(graph);
+    test.run();
+    EXPECT_TRUE(test.isPlanar());
+}
+
+TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testNonPlanarK3_3WithParallelEdges) {
+    using NodeT = typename TestFixture::NodeT;
+    typename TestFixture::GraphType graph = this->graphWithNodes(6);
+    for (NodeT u = 0; u < 3; ++u) {
+        for (NodeT v = 3; v < 6; ++v) {
+            graph.addEdge(u, v);
+        }
+    }
+    graph.addEdge(NodeT{0}, NodeT{3});
+    graph.addEdge(NodeT{2}, NodeT{5});
+    typename TestFixture::PlanarityCheck test(graph);
+    test.run();
+    EXPECT_FALSE(test.isPlanar());
 }
 
 TEST(LeftRightPlanarityCheckGTest, testPlanar4eltGraph) {
