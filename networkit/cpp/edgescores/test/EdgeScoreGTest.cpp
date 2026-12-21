@@ -5,13 +5,27 @@
  *  Authors: Andreas Scharf (andreas.b.scharf@gmail.com)
  */
 
+#include <cmath>
+#include <stdexcept>
+#include <vector>
+
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/edgescores/EdgeScore.hpp>
+#include <networkit/edgescores/EdgeScoreBlender.hpp>
 #include <networkit/edgescores/EdgeScoreLinearizer.hpp>
+#include <networkit/edgescores/EdgeScoreNormalizer.hpp>
 #include <networkit/graph/Graph.hpp>
 
 namespace NetworKit {
+namespace {
+
+using ::testing::DoubleEq;
+using ::testing::ElementsAre;
+using ::testing::HasSubstr;
+using ::testing::IsNan;
+using ::testing::ThrowsMessage;
 
 class EdgeScoreGTest : public ::testing::Test {
 protected:
@@ -38,6 +52,16 @@ public:
         hasRun = true;
     }
 };
+
+// Path 0-1-2-3 with edge ids 0, 1, 2.
+Graph indexedPath() {
+    Graph G(4);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.indexEdges();
+    return G;
+}
 
 TEST_F(EdgeScoreGTest, testScoresAndScoreRequireRun) {
     Graph G(3, false, false);
@@ -204,4 +228,115 @@ TEST_F(EdgeScoreGTest, testEdgeScoreLinearizerWithDeletedEdge) {
     EXPECT_DOUBLE_EQ(descending.score(2), 0.5);
     EXPECT_DOUBLE_EQ(descending.score(3), 0.0);
 }
+
+TEST_F(EdgeScoreGTest, testEdgeScoreNormalizer) {
+    const Graph G = indexedPath();
+    const std::vector<double> score{2., 4., 6.};
+
+    EdgeScoreNormalizer<double> normalizer(G, score);
+    normalizer.run();
+
+    EXPECT_THAT(normalizer.scores(), ElementsAre(DoubleEq(0.), DoubleEq(0.5), DoubleEq(1.)));
+}
+
+TEST_F(EdgeScoreGTest, testEdgeScoreNormalizerInvertedCountScore) {
+    const Graph G = indexedPath();
+    const std::vector<count> score{2, 4, 6};
+
+    EdgeScoreNormalizer<count> normalizer(G, score, true, 1., 3.);
+    normalizer.run();
+
+    EXPECT_THAT(normalizer.scores(), ElementsAre(DoubleEq(3.), DoubleEq(2.), DoubleEq(1.)));
+}
+
+TEST_F(EdgeScoreGTest, testEdgeScoreNormalizerConstantScoreMapsToLowerBound) {
+    const Graph G = indexedPath();
+    const std::vector<double> score{5., 5., 5.};
+
+    EdgeScoreNormalizer<double> normalizer(G, score, false, 1., 3.);
+    normalizer.run();
+
+    EXPECT_THAT(normalizer.scores(), ElementsAre(DoubleEq(1.), DoubleEq(1.), DoubleEq(1.)));
+}
+
+TEST_F(EdgeScoreGTest, testEdgeScoreNormalizerIgnoresDeletedEdges) {
+    Graph G = indexedPath();
+    G.removeEdge(1, 2);
+    const std::vector<double> score{2., 100., 6.};
+
+    EdgeScoreNormalizer<double> normalizer(G, score);
+    normalizer.run();
+
+    EXPECT_THAT(normalizer.scores(), ElementsAre(DoubleEq(0.), IsNan(), DoubleEq(1.)));
+}
+
+TEST_F(EdgeScoreGTest, testEdgeScoreNormalizerSecondRunAfterEdgeDeletion) {
+    Graph G = indexedPath();
+    const std::vector<double> score{2., 4., 6.};
+    EdgeScoreNormalizer<double> normalizer(G, score);
+    normalizer.run();
+
+    G.removeEdge(1, 2);
+    normalizer.run();
+
+    EXPECT_THAT(normalizer.scores(), ElementsAre(DoubleEq(0.), IsNan(), DoubleEq(1.)));
+}
+
+TEST_F(EdgeScoreGTest, testEdgeScoreNormalizerRequiresEdgeIds) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    const std::vector<double> score{1.};
+
+    EdgeScoreNormalizer<double> normalizer(G, score);
+
+    EXPECT_THAT([&]() -> void { normalizer.run(); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("call indexEdges first")));
+}
+
+TEST_F(EdgeScoreGTest, testEdgeScoreNormalizerRejectsShortScore) {
+    const Graph G = indexedPath();
+    const std::vector<double> score{1., 2.};
+
+    EdgeScoreNormalizer<double> normalizer(G, score);
+
+    EXPECT_THAT([&]() -> void { normalizer.run(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("fewer entries")));
+}
+
+TEST_F(EdgeScoreGTest, testEdgeScoreBlender) {
+    const Graph G = indexedPath();
+    const std::vector<double> attribute0{1., 2., 3.};
+    const std::vector<double> attribute1{10., 20., 30.};
+    const std::vector<bool> selection{false, true, false};
+
+    EdgeScoreBlender blender(G, attribute0, attribute1, selection);
+    blender.run();
+
+    EXPECT_THAT(blender.scores(), ElementsAre(DoubleEq(1.), DoubleEq(20.), DoubleEq(3.)));
+}
+
+TEST_F(EdgeScoreGTest, testEdgeScoreBlenderRequiresEdgeIds) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    const std::vector<double> attribute{1.};
+    const std::vector<bool> selection{true};
+
+    EdgeScoreBlender blender(G, attribute, attribute, selection);
+
+    EXPECT_THAT([&]() -> void { blender.run(); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("call indexEdges first")));
+}
+
+TEST_F(EdgeScoreGTest, testEdgeScoreBlenderRejectsShortSelection) {
+    const Graph G = indexedPath();
+    const std::vector<double> attribute{1., 2., 3.};
+    const std::vector<bool> selection{true, false};
+
+    EdgeScoreBlender blender(G, attribute, attribute, selection);
+
+    EXPECT_THAT([&]() -> void { blender.run(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("fewer entries")));
+}
+
+} // namespace
 } // namespace NetworKit

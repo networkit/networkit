@@ -143,5 +143,24 @@ class TestSparsification(unittest.TestCase):
 				score.run()
 				self.assertEqual(len(score.scores()), 0)
 
+	def testEdgeScoreNormalizer(self):
+		G = Graph(4)
+		for u in range(3):
+			G.addEdge(u, u + 1)
+		G.indexEdges()
+		self.assertEqual(sparsification.EdgeScoreNormalizer(G, [2.0, 4.0, 6.0]).run().scores(), [0.0, 0.5, 1.0])
+		with self.assertRaisesRegex(ValueError, "fewer entries"):
+			sparsification.EdgeScoreNormalizer(G, [1.0]).run()
+
+	def testEdgeScoreBlender(self):
+		G = Graph(4)
+		for u in range(3):
+			G.addEdge(u, u + 1)
+		G.indexEdges()
+		blender = sparsification.EdgeScoreBlender(G, [1.0, 2.0, 3.0], [10.0, 20.0, 30.0], [False, True, False])
+		self.assertEqual(blender.run().scores(), [1.0, 20.0, 3.0])
+		with self.assertRaisesRegex(ValueError, "fewer entries"):
+			sparsification.EdgeScoreBlender(G, [1.0], [1.0], [True]).run()
+
 if __name__ == "__main__":
 	unittest.main()

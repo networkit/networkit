@@ -195,9 +195,15 @@ cdef extern from "<networkit/edgescores/EdgeScoreNormalizer.hpp>":
 
 cdef class EdgeScoreNormalizer(EdgeScore):
 	"""
-	EdgeScoreNormalizer(G, score, inverse=False, lower=0.0, uppper=1.0)
+	EdgeScoreNormalizer(G, score, inverse=False, lower=0.0, upper=1.0)
 
-	Normalize an edge score such that it is in a certain range.
+	Normalize an edge score such that it is in a certain range: the minimum score
+	of the edges maps to lower and the maximum to upper, or the other way round if
+	inverse is True. If all edges have the same score, every edge gets lower, or
+	upper if inverse is True.
+
+	run() raises a RuntimeError if the edges of G are not indexed, and a ValueError
+	if score has fewer entries than G has edge ids.
 
 	Parameters
 	----------
@@ -240,6 +246,9 @@ cdef class EdgeScoreBlender(EdgeScore):
 	EdgeScoreBlender(G, attribute0, attribute1, selection)
 
 	Blends two attribute vectors, the value is chosen depending on the supplied bool vector
+
+	run() raises a RuntimeError if the edges of G are not indexed, and a ValueError
+	if an input has fewer entries than G has edge ids.
 
 	Parameters
 	----------
