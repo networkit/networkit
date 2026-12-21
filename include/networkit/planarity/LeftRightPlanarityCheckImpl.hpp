@@ -33,8 +33,9 @@ GenericLeftRightPlanarityCheck<GraphT>::GenericLeftRightPlanarityCheck(const Gra
 
     lowestPoint.resize(numberOfEdges, none);
 
-    // dfsGraph: directed view of DFS tree + back edges
-    dfsGraph = GraphT(graph->numberOfNodes(), false, true, false);
+    // dfsGraph: directed view of DFS tree + back edges. Its edge ids index dfsGraphEdgeIds, which
+    // holds the id of the corresponding edge in the input graph.
+    dfsGraph = GraphT(graph->numberOfNodes(), false, true, true);
 }
 
 template <typename GraphT>
@@ -72,11 +73,15 @@ void GenericLeftRightPlanarityCheck<GraphT>::run() {
 
 template <typename GraphT>
 void GenericLeftRightPlanarityCheck<GraphT>::sortAdjacencyListByNestingDepth() {
+    // dfsGraph has at most one edge from a node to a neighbor, so the neighbor identifies the edge.
+    std::vector<count> neighborNestingDepth(dfsGraph.upperNodeIdBound());
     dfsGraph.forNodes([&](NodeT currentNode) {
+        for (index i = 0; i < dfsGraph.degree(currentNode); ++i) {
+            const auto [neighbor, dfsEdgeId] = dfsGraph.getIthNeighborWithId(currentNode, i);
+            neighborNestingDepth[neighbor] = nestingDepth[dfsGraphEdgeIds[dfsEdgeId]];
+        }
         dfsGraph.sortNeighbors(currentNode, [&](NodeT neighbor1, NodeT neighbor2) {
-            const edgeid e1 = graph->edgeId(currentNode, neighbor1);
-            const edgeid e2 = graph->edgeId(currentNode, neighbor2);
-            return nestingDepth[e1] < nestingDepth[e2];
+            return neighborNestingDepth[neighbor1] < neighborNestingDepth[neighbor2];
         });
     });
 }
@@ -230,20 +235,15 @@ bool GenericLeftRightPlanarityCheck<GraphT>::dfsTesting(NodeT startNode) {
     std::stack<NodeT> dfsStack;
     dfsStack.push(startNode);
 
-    // Per-vertex neighbor iterators in DFS graph
-    using NeighborIterator = decltype(dfsGraph.neighborRange(static_cast<NodeT>(0)).begin());
-    std::vector<NeighborIterator> neighborIterators(dfsGraph.upperNodeIdBound());
-    std::vector<bool> neighborInitialized(dfsGraph.upperNodeIdBound(), false);
+    // Per-vertex position of the next neighbor to process in the DFS graph
+    std::vector<index> nextNeighbor(dfsGraph.upperNodeIdBound(), 0);
     std::vector<edgeid> preprocessedEdges(numberOfEdges, nullEdgeId);
 
     auto processNeighborEdges = [&](NodeT currentNode, bool &callRemoveBackEdges) -> bool {
-        auto range = dfsGraph.neighborRange(currentNode);
-
-        auto &neighborIterator = neighborIterators[currentNode];
-        while (neighborIterator != range.end()) {
-            const NodeT neighbor = *neighborIterator;
-            const edgeid currentEdgeId = graph->edgeId(currentNode, neighbor);
-            assert(currentEdgeId != nullEdgeId);
+        const count degree = dfsGraph.degree(currentNode);
+        for (index &i = nextNeighbor[currentNode]; i < degree; ++i) {
+            const auto [neighbor, dfsEdgeId] = dfsGraph.getIthNeighborWithId(currentNode, i);
+            const edgeid currentEdgeId = dfsGraphEdgeIds[dfsEdgeId];
             if (preprocessedEdges[currentEdgeId] == nullEdgeId) {
                 stackBottom[currentEdgeId] = stack.empty() ? NoneConflictPair : stack.top();
 
@@ -263,15 +263,13 @@ bool GenericLeftRightPlanarityCheck<GraphT>::dfsTesting(NodeT startNode) {
             auto currentEdgeIterator = lowestPoint[currentEdgeId];
             if (currentEdgeIterator != none && currentEdgeIterator < heights[currentNode]) {
 
-                if (neighbor == *dfsGraph.neighborRange(currentNode).begin()) {
+                if (i == 0) {
                     // First neighbor: propagate lowestPointEdge to parent edge
                     lowestPointEdge[parentEdgeIds[currentNode]] = lowestPointEdge[currentEdgeId];
                 } else if (!applyConstraints(currentEdgeId, parentEdgeIds[currentNode])) {
                     return false;
                 }
             }
-
-            ++neighborIterator;
         }
 
         return true;
@@ -284,11 +282,6 @@ bool GenericLeftRightPlanarityCheck<GraphT>::dfsTesting(NodeT startNode) {
 
         const edgeid parentEid = parentEdgeIds[currentNode];
         bool callRemoveBackEdges{true};
-
-        if (!neighborInitialized[currentNode]) {
-            neighborIterators[currentNode] = dfsGraph.neighborRange(currentNode).begin();
-            neighborInitialized[currentNode] = true;
-        }
 
         if (!processNeighborEdges(currentNode, callRemoveBackEdges)) {
             return false;
@@ -315,8 +308,8 @@ void GenericLeftRightPlanarityCheck<GraphT>::dfsOrientation(NodeT startNode) {
 
         const edgeid parentEdgeId = parentEdgeIds[currentNode];
 
-        for (NodeT neighbor : graph->neighborRange(currentNode)) {
-            const edgeid edgeId = graph->edgeId(currentNode, neighbor);
+        for (index i = 0; i < graph->degree(currentNode); ++i) {
+            const auto [neighbor, edgeId] = graph->getIthNeighborWithId(currentNode, i);
 
             if (preprocessedEdges[edgeId] == nullEdgeId) {
                 if (dfsGraph.hasEdge(currentNode, neighbor)
@@ -325,6 +318,7 @@ void GenericLeftRightPlanarityCheck<GraphT>::dfsOrientation(NodeT startNode) {
                 }
 
                 dfsGraph.addEdge(currentNode, neighbor);
+                dfsGraphEdgeIds.push_back(edgeId);
                 edgeEndpoints[edgeId] = neighbor;
 
                 lowestPoint[edgeId] = heights[currentNode];

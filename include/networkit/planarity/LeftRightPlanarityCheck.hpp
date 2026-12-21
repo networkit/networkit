@@ -114,6 +114,8 @@ private:
     std::stack<ConflictPair> stack;
     // DFS graph with tree/back orientation
     GraphT dfsGraph;
+    // dfsGraphEdgeIds[e] = id in the input graph of the edge with id e in dfsGraph
+    std::vector<edgeid> dfsGraphEdgeIds;
 };
 
 using LeftRightPlanarityCheck = GenericLeftRightPlanarityCheck<Graph>;
