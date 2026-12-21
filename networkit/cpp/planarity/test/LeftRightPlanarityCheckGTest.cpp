@@ -56,11 +56,9 @@ public:
 
     GraphType starGraph(NodeT numNodes) {
         GraphType graph = graphWithNodes(numNodes);
-        for (NodeT i = 0; i < numNodes - 1; ++i) {
-            graph.addEdge(i, i + 1);
+        for (NodeT i = 1; i < numNodes; ++i) {
+            graph.addEdge(NodeT{0}, i);
         }
-        if (numNodes > 2)
-            graph.addEdge(numNodes - 2, NodeT{0});
         return graph;
     }
 
@@ -409,6 +407,50 @@ TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testNonPlanarPetersenGraphs) {
             }
         }
     }
+}
+
+TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testPlanarManyComponentsAndIsolatedNodes) {
+    using NodeT = typename TestFixture::NodeT;
+    // 100 wheels with 6 nodes each, followed by 100 isolated nodes
+    constexpr NodeT wheels{100};
+    constexpr NodeT wheelSize{6};
+    typename TestFixture::GraphType graph = this->graphWithNodes(wheels * wheelSize + 100);
+    for (NodeT w = 0; w < wheels; ++w) {
+        const NodeT center = w * wheelSize;
+        for (NodeT i = 1; i < wheelSize; ++i) {
+            graph.addEdge(center, center + i);
+            graph.addEdge(center + i, center + i % (wheelSize - 1) + 1);
+        }
+    }
+    typename TestFixture::PlanarityCheck test(graph);
+    test.run();
+    EXPECT_TRUE(test.isPlanar());
+}
+
+TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testPlanarGridGraphWithParallelEdges) {
+    using NodeT = typename TestFixture::NodeT;
+    typename TestFixture::GraphType graph = this->gridGraph(NodeT{4}, NodeT{4});
+    graph.addEdge(NodeT{0}, NodeT{1});
+    graph.addEdge(NodeT{5}, NodeT{9});
+    graph.addEdge(NodeT{5}, NodeT{9});
+    typename TestFixture::PlanarityCheck test(graph);
+    test.run();
+    EXPECT_TRUE(test.isPlanar());
+}
+
+TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testNonPlanarK3_3WithParallelEdges) {
+    using NodeT = typename TestFixture::NodeT;
+    typename TestFixture::GraphType graph = this->graphWithNodes(6);
+    for (NodeT u = 0; u < 3; ++u) {
+        for (NodeT v = 3; v < 6; ++v) {
+            graph.addEdge(u, v);
+        }
+    }
+    graph.addEdge(NodeT{0}, NodeT{3});
+    graph.addEdge(NodeT{2}, NodeT{5});
+    typename TestFixture::PlanarityCheck test(graph);
+    test.run();
+    EXPECT_FALSE(test.isPlanar());
 }
 
 TEST(LeftRightPlanarityCheckGTest, testPlanar4eltGraph) {
