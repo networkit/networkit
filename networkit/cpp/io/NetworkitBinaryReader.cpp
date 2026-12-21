@@ -535,9 +535,8 @@ Graph NetworkitBinaryReader::readData(const T &source) {
     }
 
     G.setNumberOfSelfLoops(unsafe, selfLoops);
-    if (indexed) {
+    if (indexed)
         G.setUpperEdgeIdBound(unsafe, omega);
-    }
     return G;
 }
 } // namespace NetworKit
