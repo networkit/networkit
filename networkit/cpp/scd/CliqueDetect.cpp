@@ -15,7 +15,7 @@ CliqueDetect::CliqueDetect(const Graph &g) : SelectiveCommunityDetector(g) {
 }
 
 std::set<node> CliqueDetect::expandOneCommunity(node s) {
-    checkSeeds(std::set<node>{s});
+    checkSeed(s);
     // 1. get the maximum clique in neighbors(s) + s
     std::set<node> result;
     result.insert(s);

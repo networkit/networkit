@@ -85,8 +85,6 @@ class TestSCD(unittest.TestCase):
 
 
 class TestSCDInvalidSeeds(unittest.TestCase):
-	# Seeds that are not nodes of the graph used to trigger internal assertions
-	# (debug builds) or undefined behavior (release builds).
 	def setUp(self):
 		self.G = nk.Graph(10)
 		for u, v in [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 8), (8, 4)]:

@@ -1,6 +1,7 @@
 #include <cmath>
 #include <memory>
 #include <vector>
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/auxiliary/Log.hpp>
@@ -28,6 +29,9 @@
 #include <networkit/structures/Cover.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class SelectiveCDGTest : public testing::Test {};
 
@@ -405,8 +409,6 @@ TEST_F(SelectiveCDGTest, debugLTE) {
 }
 
 TEST_F(SelectiveCDGTest, testInvalidSeedsAreRejected) {
-    // Seeds that are not nodes of the graph used to hit internal assertions (debug)
-    // or undefined behavior (release).
     Graph G(10);
     G.addEdge(0, 1);
     G.addEdge(1, 2);
@@ -418,23 +420,25 @@ TEST_F(SelectiveCDGTest, testInvalidSeedsAreRejected) {
 
     Cover cover(G.upperNodeIdBound());
 
-    EXPECT_THROW(ApproximatePageRank(G, 0.1, 0.01).run(invalidSeeds), std::invalid_argument);
-    EXPECT_THROW(ApproximatePageRank(G, 0.1, 0.01).run(100), std::invalid_argument);
+    const auto notANode =
+        ThrowsMessage<std::invalid_argument>(HasSubstr("seed 100 is not a node of the graph"));
+    EXPECT_THAT([&]() -> void { ApproximatePageRank(G, 0.1, 0.01).run(invalidSeeds); }, notANode);
+    EXPECT_THAT([&]() -> void { ApproximatePageRank(G, 0.1, 0.01).run(100); }, notANode);
 
-    EXPECT_THROW(LocalT(G).expandOneCommunity(invalidSeeds), std::invalid_argument);
-    EXPECT_THROW(TwoPhaseL(G).expandOneCommunity(invalidSeeds), std::invalid_argument);
-    EXPECT_THROW(LFMLocal(G).expandOneCommunity(invalidSeeds), std::invalid_argument);
-    EXPECT_THROW(TCE(G).expandOneCommunity(invalidSeeds), std::invalid_argument);
-    EXPECT_THROW(LocalTightnessExpansion(G).expandOneCommunity(invalidSeeds),
-                 std::invalid_argument);
-    EXPECT_THROW(GCE(G, "M").expandOneCommunity(invalidSeeds), std::invalid_argument);
-    EXPECT_THROW(PageRankNibble(G, 0.1, 0.01).expandOneCommunity(invalidSeeds),
-                 std::invalid_argument);
-    EXPECT_THROW(CliqueDetect(G).expandOneCommunity(invalidSeeds), std::invalid_argument);
-    EXPECT_THROW(CliqueDetect(G).expandOneCommunity(100), std::invalid_argument);
-    EXPECT_THROW(RandomBFS(G, cover).expandOneCommunity(invalidSeeds), std::invalid_argument);
+    EXPECT_THAT([&]() -> void { LocalT(G).expandOneCommunity(invalidSeeds); }, notANode);
+    EXPECT_THAT([&]() -> void { TwoPhaseL(G).expandOneCommunity(invalidSeeds); }, notANode);
+    EXPECT_THAT([&]() -> void { LFMLocal(G).expandOneCommunity(invalidSeeds); }, notANode);
+    EXPECT_THAT([&]() -> void { TCE(G).expandOneCommunity(invalidSeeds); }, notANode);
+    EXPECT_THAT([&]() -> void { LocalTightnessExpansion(G).expandOneCommunity(invalidSeeds); },
+                notANode);
+    EXPECT_THAT([&]() -> void { GCE(G, "M").expandOneCommunity(invalidSeeds); }, notANode);
+    EXPECT_THAT([&]() -> void { PageRankNibble(G, 0.1, 0.01).expandOneCommunity(invalidSeeds); },
+                notANode);
+    EXPECT_THAT([&]() -> void { CliqueDetect(G).expandOneCommunity(invalidSeeds); }, notANode);
+    EXPECT_THAT([&]() -> void { CliqueDetect(G).expandOneCommunity(100); }, notANode);
+    EXPECT_THAT([&]() -> void { RandomBFS(G, cover).expandOneCommunity(invalidSeeds); }, notANode);
+    EXPECT_THAT([&]() -> void { TwoPhaseL(G).run(invalidSeeds); }, notANode);
 
-    // Valid seeds must still work.
     EXPECT_NO_THROW(ApproximatePageRank(G, 0.1, 0.01).run(validSeeds));
     EXPECT_NO_THROW(TwoPhaseL(G).expandOneCommunity(validSeeds));
     EXPECT_NO_THROW(CliqueDetect(G).expandOneCommunity(0));

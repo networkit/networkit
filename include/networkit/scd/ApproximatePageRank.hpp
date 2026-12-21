@@ -37,12 +37,14 @@ public:
     /**
      * @return Approximate PageRank vector from @a seeds with parameters
      *         specified in the constructor.
+     * @throws std::invalid_argument If a seed is not a node of the graph.
      */
     std::vector<std::pair<node, double>> run(const std::set<node> &seeds);
 
     /**
      * @return Approximate PageRank vector from @a seed with parameters
      *         specified in the constructor.
+     * @throws std::invalid_argument If @a seed is not a node of the graph.
      */
     std::vector<std::pair<node, double>> run(node seed);
 };

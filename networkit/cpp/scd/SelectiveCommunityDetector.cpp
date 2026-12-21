@@ -14,12 +14,16 @@ namespace NetworKit {
 
 SelectiveCommunityDetector::SelectiveCommunityDetector(const Graph &g) : g(&g) {}
 
+void SelectiveCommunityDetector::checkSeed(node seed) const {
+    if (!g->hasNode(seed)) {
+        throw std::invalid_argument("SelectiveCommunityDetector: seed " + std::to_string(seed)
+                                    + " is not a node of the graph");
+    }
+}
+
 void SelectiveCommunityDetector::checkSeeds(const std::set<node> &seeds) const {
-    for (node s : seeds) {
-        if (!g->hasNode(s)) {
-            throw std::invalid_argument("SelectiveCommunityDetector: seed " + std::to_string(s)
-                                        + " is not a node of the graph");
-        }
+    for (node seed : seeds) {
+        checkSeed(seed);
     }
 }
 
