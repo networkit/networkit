@@ -663,6 +663,7 @@ void AdjListGraph<NodeT, EdgeWeightT>::indexEdges(bool force) {
     forNodes([&](NodeT u) { outEdgeIds[u].resize(outEdges[u].size(), nullEdgeId); });
 
     if (directed) {
+        inEdgeIds.clear(); // reset ids vector (for re-indexing)
         inEdgeIds.resize(inEdges.size());
         forNodes([&](NodeT u) { inEdgeIds[u].resize(inEdges[u].size(), nullEdgeId); });
     }
@@ -679,30 +680,56 @@ void AdjListGraph<NodeT, EdgeWeightT>::indexEdges(bool force) {
         }
     });
 
-    // copy edge ids for the edges in the other direction. Note that
-    // "indexInOutEdgeArray" is slow which is why this second loop in parallel
-    // makes sense.
-    if (!directed) {
-        balancedParallelForNodes([&](NodeT u) {
-            for (index i = 0; i < outEdges[u].size(); ++i) {
-                NodeT v = outEdges[u][i];
-                if (v != nullNodeId && outEdgeIds[u][i] == nullEdgeId) {
-                    index j = indexInOutEdgeArray(v, u);
-                    outEdgeIds[u][i] = outEdgeIds[v][j];
+    // Copy the ids to the entries of the other direction. Parallel edges are matched by
+    // weight, since the lists of u and v can hold them in different orders, and edges with
+    // equal weights are interchangeable at this point.
+    const auto copyEdgeIds = [&](NodeT u, const std::vector<NodeT> &neighbors, const auto &weights,
+                                 std::vector<edgeid> &ids) -> void {
+        std::vector<index> entries;
+        for (index i = 0; i < neighbors.size(); ++i) {
+            if (neighbors[i] != nullNodeId && ids[i] == nullEdgeId) {
+                entries.push_back(i);
+            }
+        }
+        std::ranges::sort(entries, [&](index i, index j) -> bool {
+            if (neighbors[i] != neighbors[j]) {
+                return neighbors[i] < neighbors[j];
+            }
+            return weighted && weights[u][i] < weights[u][j];
+        });
+
+        std::vector<index> matches;
+        for (auto first = entries.begin(); first != entries.end();) {
+            const NodeT v = neighbors[*first];
+            const auto last = std::find_if(first, entries.end(),
+                                           [&](index i) -> bool { return neighbors[i] != v; });
+            if (last - first == 1) {
+                // Single edge, no need to match by weight.
+                ids[*first] = outEdgeIds[v][indexInOutEdgeArray(v, u)];
+            } else {
+                matches.clear();
+                for (index j = 0; j < outEdges[v].size(); ++j) {
+                    if (outEdges[v][j] == u) {
+                        matches.push_back(j);
+                    }
+                }
+                if (weighted) {
+                    std::ranges::sort(matches, {}, [&](index j) { return outEdgeWeights[v][j]; });
+                }
+                for (index k = 0; k < matches.size(); ++k) {
+                    ids[first[k]] = outEdgeIds[v][matches[k]];
                 }
             }
-        });
-    } else {
-        balancedParallelForNodes([&](NodeT u) {
-            for (index i = 0; i < inEdges[u].size(); ++i) {
-                NodeT v = inEdges[u][i];
-                if (v != nullNodeId) {
-                    index j = indexInOutEdgeArray(v, u);
-                    inEdgeIds[u][i] = outEdgeIds[v][j];
-                }
-            }
-        });
-    }
+            first = last;
+        }
+    };
+    balancedParallelForNodes([&](NodeT u) -> void {
+        if (directed) {
+            copyEdgeIds(u, inEdges[u], inEdgeWeights, inEdgeIds[u]);
+        } else {
+            copyEdgeIds(u, outEdges[u], outEdgeWeights, outEdgeIds[u]);
+        }
+    });
 
     edgesIndexed = true; // remember that edges have been indexed so that addEdge
                          // needs to create edge ids
