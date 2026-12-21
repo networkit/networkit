@@ -5,6 +5,8 @@
  *
  */
 
+#include <algorithm>
+
 #include "tlx/container/d_ary_heap.hpp"
 
 #include <networkit/auxiliary/NumericTools.hpp>
@@ -121,9 +123,9 @@ void SuccessiveShortestPathMinCostFlow::dijkstraOnResidualGraph(
             const double residualCapacity = capacities.get(eid) - flows.get(eid);
             if (residualCapacity <= epsilon)
                 return;
-            // The corrected costs are using nodePotentials to shift negative edges/costs to
-            // positive ones
-            const double correctedCost = cost + nodePotential[u] - nodePotential[v];
+            // The potentials make the reduced costs non-negative up to rounding errors. Clamping
+            // them at zero keeps the distance of a settled node final.
+            const double correctedCost = std::max(0.0, cost + nodePotential[u] - nodePotential[v]);
             if (distances[v] > distances[u] + correctedCost) {
                 distances[v] = distances[u] + correctedCost;
                 parentNode[v] = u;
@@ -138,9 +140,9 @@ void SuccessiveShortestPathMinCostFlow::dijkstraOnResidualGraph(
             double residualFlow = flows.get(eid);
             if (residualFlow <= epsilon)
                 return;
-            // The corrected costs are using nodePotentials to shift negative edges/costs to
-            // positive ones
-            const double correctedCost = -cost + nodePotential[u] - nodePotential[v];
+            // The potentials make the reduced costs non-negative up to rounding errors. Clamping
+            // them at zero keeps the distance of a settled node final.
+            const double correctedCost = std::max(0.0, -cost + nodePotential[u] - nodePotential[v]);
             if (distances[v] > distances[u] + correctedCost) {
                 distances[v] = distances[u] + correctedCost;
                 parentNode[v] = u;
