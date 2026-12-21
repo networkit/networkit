@@ -5,6 +5,9 @@
  *      Author: cls
  */
 
+#include <cmath>
+#include <vector>
+
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <networkit/auxiliary/Log.hpp>
@@ -17,6 +20,7 @@
 #include <networkit/community/CoverHubDominance.hpp>
 #include <networkit/community/Coverage.hpp>
 #include <networkit/community/CutClustering.hpp>
+#include <networkit/community/DynamicNMIDistance.hpp>
 #include <networkit/community/EdgeCut.hpp>
 #include <networkit/community/GraphClusteringTools.hpp>
 #include <networkit/community/GraphStructuralRandMeasure.hpp>
@@ -732,6 +736,68 @@ TEST_F(CommunityGTest, testNMIDistanceEmptyGraph) {
     EXPECT_THAT([&]() -> void { NMIDistance().getDissimilarity(G3, incomplete, incomplete); },
                 testing::ThrowsMessage<std::invalid_argument>(
                     testing::HasSubstr("do not assign all nodes")));
+}
+
+TEST_F(CommunityGTest, testDynamicNMIDistanceIdenticalPartitions) {
+    Graph G(4);
+    const Partition zeta(std::vector<index>{0, 0, 1, 1});
+
+    EXPECT_DOUBLE_EQ(DynamicNMIDistance().getDissimilarity(G, zeta, zeta), 0.0);
+}
+
+TEST_F(CommunityGTest, testDynamicNMIDistanceIndependentPartitions) {
+    Graph G(4);
+    const Partition oldZeta(std::vector<index>{0, 0, 1, 1});
+    const Partition newZeta(std::vector<index>{0, 1, 0, 1});
+
+    EXPECT_DOUBLE_EQ(DynamicNMIDistance().getDissimilarity(G, oldZeta, newZeta), 1.0);
+}
+
+TEST_F(CommunityGTest, testDynamicNMIDistanceOverlappingPartitions) {
+    Graph G(4);
+    const Partition oldZeta(std::vector<index>{0, 0, 1, 1});
+    const Partition newZeta(std::vector<index>{0, 0, 0, 1});
+    // Old: two halves, entropy 1. New: subsets of 3/4 and 1/4.
+    const double entropyNew = -(0.75 * std::log2(0.75) + 0.25 * std::log2(0.25));
+    const double mutualInformation =
+        0.5 * std::log2(0.5 / (0.5 * 0.75)) + 0.25 * std::log2(0.25 / (0.5 * 0.75)) + 0.25;
+
+    EXPECT_NEAR(DynamicNMIDistance().getDissimilarity(G, oldZeta, newZeta),
+                1.0 - 2.0 * mutualInformation / (1.0 + entropyNew), 1e-12);
+}
+
+TEST_F(CommunityGTest, testDynamicNMIDistanceSkipsNodesMissingFromPartitions) {
+    // The old graph had nodes 0-3. The new graph gained nodes 4 and 5, of which only node 4 is
+    // in the new partition, and node 3 is unassigned in it.
+    Graph G(6);
+    const Partition oldZeta(std::vector<index>{0, 0, 1, 1});
+    Partition newZeta(std::vector<index>{0, 0, 1, 1, 1});
+    newZeta.remove(3);
+
+    EXPECT_DOUBLE_EQ(DynamicNMIDistance().getDissimilarity(G, oldZeta, newZeta), 0.0);
+}
+
+TEST_F(CommunityGTest, testDynamicNMIDistanceSkipsDeletedNodes) {
+    // Node 3 was deleted from the new graph, but the partitions still assign it.
+    Graph G(4);
+    G.removeNode(3);
+    const Partition oldZeta(std::vector<index>{0, 0, 1, 0});
+    const Partition newZeta(std::vector<index>{0, 1, 0, 0});
+    Graph commonNodes(3);
+    const Partition oldOnCommonNodes(std::vector<index>{0, 0, 1});
+    const Partition newOnCommonNodes(std::vector<index>{0, 1, 0});
+
+    EXPECT_DOUBLE_EQ(
+        DynamicNMIDistance().getDissimilarity(G, oldZeta, newZeta),
+        NMIDistance().getDissimilarity(commonNodes, oldOnCommonNodes, newOnCommonNodes));
+}
+
+TEST_F(CommunityGTest, testDynamicNMIDistanceNoCommonNodes) {
+    Graph G(2);
+    const Partition oldZeta(std::vector<index>{0, 1});
+    Partition newZeta(2);
+
+    EXPECT_DOUBLE_EQ(DynamicNMIDistance().getDissimilarity(G, oldZeta, newZeta), 0.0);
 }
 
 TEST_F(CommunityGTest, testSampledRandMeasures) {
