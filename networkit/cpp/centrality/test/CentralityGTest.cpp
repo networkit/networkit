@@ -1683,7 +1683,7 @@ TEST_F(CentralityGTest, benchCoreDecompositionLocal) {
         timer.stop();
         INFO("Time for ParK of ", filename, ": ", timer.elapsedTag());
 
-        CoreDecomposition coreDec2(G, true);
+        CoreDecomposition coreDec2(G, false);
         timer.start();
         coreDec2.run();
         timer.stop();
