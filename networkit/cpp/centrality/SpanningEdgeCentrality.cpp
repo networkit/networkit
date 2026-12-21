@@ -9,8 +9,7 @@
 #include <networkit/auxiliary/Timer.hpp>
 #include <networkit/centrality/SpanningEdgeCentrality.hpp>
 
-#include <fstream>
-#include <sstream>
+#include <stdexcept>
 
 #include <omp.h>
 
@@ -18,11 +17,20 @@ namespace NetworKit {
 
 SpanningEdgeCentrality::SpanningEdgeCentrality(const Graph &G, double tol)
     : Centrality(G, false, true), tol(tol), lamg(1e-5) {
+    if (G.isDirected())
+        throw std::invalid_argument("SpanningEdgeCentrality requires an undirected graph");
+    if (G.upperNodeIdBound() != G.numberOfNodes())
+        throw std::invalid_argument("SpanningEdgeCentrality requires compact node IDs");
+    if (G.numberOfEdges() == 0) {
+        setupTime = 0;
+        return;
+    }
+
     // prepare LAMG
     CSRMatrix matrix = CSRMatrix::laplacianMatrix(G);
     Aux::Timer t;
     t.start();
-    lamg.setupConnected(matrix);
+    lamg.setup(matrix, G);
     t.stop();
 
     setupTime = t.elapsedMilliseconds();
@@ -32,8 +40,7 @@ SpanningEdgeCentrality::SpanningEdgeCentrality(const Graph &G, double tol)
 
 void SpanningEdgeCentrality::run() {
     count n = G.numberOfNodes();
-    scoreData.clear();
-    scoreData.resize(G.numberOfEdges(), 0.0);
+    scoreData.assign(G.upperEdgeIdBound(), 0.0);
 
     // set up solution vector and status
     Vector solution(n);
@@ -52,7 +59,7 @@ void SpanningEdgeCentrality::run() {
 
         lamg.solve(rhs, solution);
         double diff = solution[u] - solution[v];
-        scoreData[e] = std::fabs(diff); // TODO: check unweighted, fix weighted case, fix edge IDs!
+        scoreData[e] = std::fabs(diff); // TODO: check unweighted, fix weighted case!
         rhs[u] = 0.0;
         rhs[v] = 0.0;
     });
@@ -66,13 +73,15 @@ uint64_t SpanningEdgeCentrality::getSetupTime() const {
 
 void SpanningEdgeCentrality::runApproximation() {
     const count n = G.numberOfNodes();
-    const count m = G.numberOfEdges();
+    scoreData.assign(G.upperEdgeIdBound(), 0.0);
+    if (G.numberOfEdges() == 0) {
+        hasRun = true;
+        return;
+    }
     double epsilon2 = tol * tol;
     const count k = std::ceil(std::log2(n)) / epsilon2;
     double randTab[3] = {1 / std::sqrt(k), -1 / std::sqrt(k)};
     Vector solution(n);
-    scoreData.clear();
-    scoreData.resize(m, 0.0);
 
     for (index i = 0; i < k; ++i) {
         Vector rhs(n, 0.0);
@@ -104,14 +113,16 @@ void SpanningEdgeCentrality::runApproximation() {
 
 void SpanningEdgeCentrality::runParallelApproximation() {
     const count n = G.numberOfNodes();
-    const count m = G.numberOfEdges();
+    scoreData.assign(G.upperEdgeIdBound(), 0.0);
+    if (G.numberOfEdges() == 0) {
+        hasRun = true;
+        return;
+    }
     double epsilon2 = tol * tol;
     const count k = std::ceil(std::log2(n)) / epsilon2;
     double randTab[3] = {1 / std::sqrt(k), -1 / std::sqrt(k)};
     std::vector<Vector> solutions(k, Vector(n));
     std::vector<Vector> rhs(k, Vector(n));
-    scoreData.clear();
-    scoreData.resize(m, 0.0);
 
 #pragma omp parallel for
     for (omp_index i = 0; i < static_cast<omp_index>(k); ++i) {
@@ -165,7 +176,7 @@ double SpanningEdgeCentrality::runForEdge(node u, node v) {
     TRACE("before solve for ", u, " and ", v);
 
     lamg.solve(rhs, solution);
-    return std::fabs(solution[u] - solution[v]); // TODO: fix weighted case, fix edge IDs!
+    return std::fabs(solution[u] - solution[v]); // TODO: fix weighted case!
 }
 
 } // namespace NetworKit

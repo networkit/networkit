@@ -5,6 +5,7 @@
  *      Author: cls
  */
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <cmath>
@@ -41,6 +42,7 @@
 
 #include <networkit/auxiliary/MissingMath.hpp>
 #include <networkit/auxiliary/Parallel.hpp>
+#include <networkit/auxiliary/Parallelism.hpp>
 #include <networkit/auxiliary/Random.hpp>
 #include <networkit/community/ClusteringGenerator.hpp>
 #include <networkit/community/Modularity.hpp>
@@ -77,12 +79,17 @@ public:
     vector<double> getRadii(const DynamicHyperbolicGenerator &dynGen) { return dynGen.radii; }
 };
 
+namespace {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
+
 TEST_F(GeneratorsGTest, testClusteredRandomGraphGenerator) {
     Aux::Random::setSeed(42, false);
     const count n = 100, c = 10;
     const double pin = 0.5, pout = 0.01;
     ClusteredRandomGraphGenerator gen(n, c, pin, pout);
-    Graph G = gen.generate();
+    const Graph G = gen.generate();
     Partition part = gen.getCommunities();
     count nCommunities = part.getSubsetIds().size();
     EXPECT_EQ(n, G.numberOfNodes());
@@ -96,7 +103,7 @@ TEST_F(GeneratorsGTest, testClusteredRandomGraphGeneratorCompleteIsolatedCommuni
     for (int seed : {1, 2, 3}) {
         Aux::Random::setSeed(seed, false);
         ClusteredRandomGraphGenerator gen(n, c, 1, 0);
-        auto G = gen.generate();
+        const auto G = gen.generate();
         EXPECT_EQ(n, G.numberOfNodes());
         EXPECT_EQ(n, G.upperNodeIdBound());
         EXPECT_EQ(G.numberOfSelfLoops(), 0);
@@ -128,7 +135,7 @@ TEST_F(GeneratorsGTest, testClusteredRandomGraphGeneratorCompleteCommunities) {
     for (int seed : {1, 2, 3}) {
         Aux::Random::setSeed(seed, false);
         ClusteredRandomGraphGenerator gen(n, c, 1, 0.01);
-        auto G = gen.generate();
+        const auto G = gen.generate();
         EXPECT_EQ(n, G.numberOfNodes());
         EXPECT_EQ(n, G.upperNodeIdBound());
         EXPECT_EQ(G.numberOfSelfLoops(), 0);
@@ -165,7 +172,7 @@ TEST_F(GeneratorsGTest, testClusteredRandomGraphGeneratorIndependentCommunities)
     for (int seed : {1, 2, 3}) {
         Aux::Random::setSeed(seed, false);
         ClusteredRandomGraphGenerator gen(n, c, 0, 1);
-        auto G = gen.generate();
+        const auto G = gen.generate();
         EXPECT_EQ(n, G.numberOfNodes());
         EXPECT_EQ(n, G.upperNodeIdBound());
         EXPECT_EQ(G.numberOfSelfLoops(), 0);
@@ -199,7 +206,7 @@ TEST_F(GeneratorsGTest, testClusteredRandomGraphGeneratorSparseCommunities) {
     for (int seed : {1, 2, 3}) {
         Aux::Random::setSeed(seed, false);
         ClusteredRandomGraphGenerator gen(n, c, 0.01, 1);
-        auto G = gen.generate();
+        const auto G = gen.generate();
         EXPECT_EQ(n, G.numberOfNodes());
         EXPECT_EQ(n, G.upperNodeIdBound());
         EXPECT_EQ(G.numberOfSelfLoops(), 0);
@@ -236,14 +243,14 @@ TEST_F(GeneratorsGTest, testConfigurationModelGeneratorWithEdgeSwitchingOnRealSe
     auto graphs = {"input/jazz.graph", "input/lesmis.graph"};
 
     for (auto path : graphs) {
-        Graph G = reader.read(path);
+        const Graph G = reader.read(path);
         count n = G.upperNodeIdBound();
         std::vector<count> sequence(n);
         G.forNodes([&](node u) { sequence[u] = G.degree(u); });
 
         bool skipTest = false;
         EdgeSwitchingMarkovChainGenerator gen(sequence, skipTest);
-        Graph G2 = gen.generate();
+        const Graph G2 = gen.generate();
 
         count volume = std::accumulate(sequence.begin(), sequence.end(), 0);
         EXPECT_EQ(volume, 2 * G2.numberOfEdges());
@@ -265,13 +272,13 @@ TEST_F(GeneratorsGTest, testConfigurationModelGeneratorWithRejectionSamplingOnRe
     auto graphs = {"input/jazz.graph", "input/lesmis.graph"};
 
     for (auto path : graphs) {
-        Graph G = reader.read(path);
+        const Graph G = reader.read(path);
         count n = G.numberOfNodes();
         std::vector<count> sequence(n);
         G.forNodes([&](node u) { sequence[u] = G.degree(u); });
 
         ConfigurationModel gen(sequence);
-        Graph G2 = gen.generate();
+        const Graph G2 = gen.generate();
 
         count volume = std::accumulate(sequence.begin(), sequence.end(), 0);
         EXPECT_EQ(volume, 2 * G2.numberOfEdges());
@@ -366,7 +373,7 @@ TEST_F(GeneratorsGTest, testStaticPubWebGenerator) {
     float rad = 0.075;
 
     PubWebGenerator gen(n, numCluster, rad, maxNumNeighbors);
-    Graph G = gen.generate();
+    const Graph G = gen.generate();
     auto coordinates = gen.moveCoordinates();
     EXPECT_EQ(n, G.numberOfNodes()) << "number of generated nodes";
 
@@ -486,7 +493,7 @@ TEST_F(GeneratorsGTest, testDynamicHyperbolicGeneratorOnMovedNodes) {
     // update moved nodes
     angles = getAngles(dynGen);
     radii = getRadii(dynGen);
-    Graph comparison = HyperbolicGenerator().generate(angles, radii, R);
+    const Graph comparison = HyperbolicGenerator().generate(angles, radii, R);
     EXPECT_EQ(G.numberOfEdges(), comparison.numberOfEdges());
 
     // heuristic criterion: Number of edges may change, but should not change much
@@ -623,7 +630,7 @@ TEST_F(GeneratorsGTest, generatetBarabasiAlbertGeneratorGraph) {
 
     BarabasiAlbertGenerator BarabasiAlbert(k, nMax, n0);
 
-    Graph G = BarabasiAlbert.generate();
+    const Graph G = BarabasiAlbert.generate();
     GraphIO io;
     io.writeAdjacencyList(G, "output/BarabasiGraph.txt");
 }
@@ -635,7 +642,7 @@ TEST_F(GeneratorsGTest, testParallelBarabasiAlbertGeneratorDistribution) {
 
     BarabasiAlbertGenerator BarabasiAlbert(k, nMax, n0, false);
 
-    Graph G = BarabasiAlbert.generate();
+    const Graph G = BarabasiAlbert.generate();
     G.forNodes([&G, k, n0](node u) {
         if (u < n0)
             return;
@@ -669,7 +676,7 @@ TEST_F(GeneratorsGTest, testErdosRenyiGenerator) {
     double p = 1.5 * (std::log(n) / (double)n);
 
     ErdosRenyiGenerator generator(n, p);
-    Graph G = generator.generate();
+    const Graph G = generator.generate();
     EXPECT_EQ(n, G.numberOfNodes());
     EXPECT_FALSE(G.isEmpty());
     EXPECT_TRUE(G.checkConsistency());
@@ -682,6 +689,26 @@ TEST_F(GeneratorsGTest, testErdosRenyiGenerator) {
     DEBUG("Number of edges with probability ", p, " (actual/expected): ", nEdges, " / ",
           (nPairs * p));
     EXPECT_TRUE(G.checkConsistency());
+}
+
+TEST_F(GeneratorsGTest, testErdosRenyiGeneratorIndependentOfThreadCount) {
+    constexpr count n = 200;
+    constexpr double p = 0.08;
+    constexpr uint64_t seed = 4815162342;
+    const int previousNumThreads = Aux::getMaxNumberOfThreads();
+
+    Aux::setNumberOfThreads(1);
+    Aux::Random::setSeed(seed, false);
+    const Graph serial = ErdosRenyiGenerator(n, p).generate();
+
+    Aux::setNumberOfThreads(4);
+    Aux::Random::setSeed(seed, false);
+    const Graph parallel = ErdosRenyiGenerator(n, p).generate();
+
+    Aux::setNumberOfThreads(previousNumThreads);
+
+    ASSERT_EQ(serial.numberOfEdges(), parallel.numberOfEdges());
+    serial.forEdges([&](node u, node v) { EXPECT_TRUE(parallel.hasEdge(u, v)) << u << " " << v; });
 }
 
 TEST_F(GeneratorsGTest, testRmatGeneratorException) {
@@ -724,7 +751,48 @@ TEST_F(GeneratorsGTest, testRmatGenerator) {
     EXPECT_TRUE(G.checkConsistency());
 }
 
+TEST_F(GeneratorsGTest, testRmatGeneratorRejectsTooManyEdges) {
+    RmatGenerator rmat(3, 4, 0.25, 0.25, 0.25, 0.25);
+    EXPECT_THAT([&]() -> void { rmat.generate(); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("at most 3")));
+}
+
+TEST_F(GeneratorsGTest, testRmatGeneratorAcceptsMaximumEdgeFactor) {
+    RmatGenerator rmat(4, 7, 0.25, 0.25, 0.25, 0.25);
+    EXPECT_EQ(rmat.generate().numberOfEdges(), 112);
+}
+
+TEST_F(GeneratorsGTest, testRmatGeneratorKeepsSelfLoops) {
+    RmatGenerator rmat(3, 4, 0.25, 0.25, 0.25, 0.25, false, 0, false);
+    EXPECT_EQ(rmat.generate().numberOfEdges(), 32);
+}
+
+TEST_F(GeneratorsGTest, testRmatGeneratorReduceNodesRejectsTooManyEdges) {
+    RmatGenerator rmat(3, 3, 0.25, 0.25, 0.25, 0.25, false, 2);
+    EXPECT_THAT([&]() -> void { rmat.generate(); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("at most 2")));
+}
+
+TEST_F(GeneratorsGTest, testRmatGeneratorReduceNodesAcceptsMaximumEdgeFactor) {
+    RmatGenerator rmat(3, 2, 0.25, 0.25, 0.25, 0.25, false, 2);
+
+    const Graph G = rmat.generate();
+
+    EXPECT_EQ(G.numberOfNodes(), 6);
+    EXPECT_EQ(G.numberOfEdges(), 12);
+}
+
+TEST_F(GeneratorsGTest, testWeightedRmatGeneratorAllowsHighEdgeFactor) {
+    RmatGenerator rmat(3, 5, 0.25, 0.25, 0.25, 0.25, true);
+
+    const Graph G = rmat.generate();
+
+    EXPECT_TRUE(G.isWeighted());
+    EXPECT_EQ(G.numberOfNodes(), 8);
+}
+
 TEST_F(GeneratorsGTest, testRmatGeneratorDistribution) {
+    Aux::Random::setSeed(42, false);
     constexpr count scale = 2;
     constexpr count n = (1 << scale);
     count edgeFactor = 1;
@@ -744,7 +812,7 @@ TEST_F(GeneratorsGTest, testRmatGeneratorDistribution) {
     count totalEdges = 0;
     // Now we generate a bunch of graphs and count the edges.
     for (index k = 0; k < 1000; k++) {
-        Graph G = rmat.generate();
+        const Graph G = rmat.generate();
         G.forEdges([&edgeCount, &totalEdges](node u, node v) {
             edgeCount[u][v] += 1;
             totalEdges += 1;
@@ -802,7 +870,7 @@ TEST_F(GeneratorsGTest, testChungLuGenerator) {
     }
 
     ChungLuGenerator gen(sequence);
-    Graph G = gen.generate();
+    const Graph G = gen.generate();
     EXPECT_TRUE(G.checkConsistency());
 
     EXPECT_EQ(n, G.numberOfNodes());
@@ -821,7 +889,7 @@ TEST_F(GeneratorsGTest, testChungLuGeneratorDegreeConsistency) {
         vec.push_back(grad);
     }
     ChungLuGenerator generator(vec);
-    Graph G = generator.generate();
+    const Graph G = generator.generate();
     /* We check to see if the actual degrees of our nodes vary too much from the expected ones.
      * However, we need to sort the expected degrees first, since the algorithm does this as well
      * and the nodes with the highest degrees are added first. */
@@ -843,7 +911,7 @@ TEST_F(GeneratorsGTest, testChungLuGeneratorVolumeConsistency) {
         expectedVolume += grad;
     }
     ChungLuGenerator generator(vec);
-    Graph G = generator.generate();
+    const Graph G = generator.generate();
     /* Check if volume is more than 10% off from the expected volume. */
     // TODO Is a 20% offset here sufficient? */
     EXPECT_NEAR(G.numberOfEdges() * 2, expectedVolume, 0.2 * expectedVolume);
@@ -863,7 +931,7 @@ TEST_F(GeneratorsGTest, testChungLuGeneratorAlamEtAl) {
     }
 
     ChungLuGeneratorAlamEtAl gen(sequence);
-    Graph G = gen.generate();
+    const Graph G = gen.generate();
     EXPECT_TRUE(G.checkConsistency());
 
     EXPECT_EQ(n, G.numberOfNodes());
@@ -882,7 +950,7 @@ TEST_F(GeneratorsGTest, testChungLuGeneratorAlamEtAlDegreeConsistency) {
         vec.push_back(grad);
     }
     ChungLuGeneratorAlamEtAl generator(vec);
-    Graph G = generator.generate();
+    const Graph G = generator.generate();
     /* We check to see if the actual degrees of our nodes vary too much from the expected ones.
      * However, we need to sort the expected degrees first, since the algorithm does this as well
      * and the nodes with the highest degrees are added first. */
@@ -904,7 +972,7 @@ TEST_F(GeneratorsGTest, testChungLuGeneratorAlamEtAlVolumeConsistency) {
         expectedVolume += grad;
     }
     ChungLuGeneratorAlamEtAl generator(vec);
-    Graph G = generator.generate();
+    const Graph G = generator.generate();
     /* Check if volume is more than 10% off from the expected volume. */
     // TODO Is a 20% offset here sufficient? */
     EXPECT_NEAR(G.numberOfEdges() * 2, expectedVolume, 0.2 * expectedVolume);
@@ -926,7 +994,7 @@ TEST_F(GeneratorsGTest, testHavelHakimiGeneratorOnRandomSequence) {
         realizable = hhgen.isRealizable();
 
         if (realizable) {
-            Graph G = hhgen.generate();
+            const Graph G = hhgen.generate();
             EXPECT_TRUE(G.checkConsistency());
             count volume = std::accumulate(sequence.begin(), sequence.end(), 0);
             EXPECT_EQ(volume, 2 * G.numberOfEdges());
@@ -939,13 +1007,13 @@ TEST_F(GeneratorsGTest, testHavelHakimiGeneratorOnRealSequence) {
     auto graphs = {"input/jazz.graph", "input/lesmis.graph"};
 
     for (auto path : graphs) {
-        Graph G = reader.read(path);
+        const Graph G = reader.read(path);
         count n = G.numberOfNodes();
         std::vector<count> sequence(n);
         G.forNodes([&](node u) { sequence[u] = G.degree(u); });
 
         HavelHakimiGenerator hhgen(sequence);
-        Graph G2 = hhgen.generate();
+        const Graph G2 = hhgen.generate();
         EXPECT_TRUE(G.checkConsistency());
 
         count volume = std::accumulate(sequence.begin(), sequence.end(), 0);
@@ -969,9 +1037,18 @@ TEST_F(GeneratorsGTest, testHavelHakimiGeneratorOnUnrealizableSequence) {
     EXPECT_THROW(hhgen.generate(), std::runtime_error);
 
     hhgen = HavelHakimiGenerator(seq, true);
-    Graph G = hhgen.generate();
+    const Graph G = hhgen.generate();
 
     G.forNodes([&](node u) { EXPECT_EQ(std::min<count>(seq[u], 10), G.degree(u)); });
+}
+
+TEST_F(GeneratorsGTest, testHavelHakimiGeneratorEmptySequence) {
+    // An empty degree sequence made generate() dereference the end of max_element.
+    const std::vector<count> seq{};
+    HavelHakimiGenerator hhgen(seq);
+    const Graph G = hhgen.generate();
+    EXPECT_EQ(G.numberOfNodes(), 0);
+    EXPECT_EQ(G.numberOfEdges(), 0);
 }
 
 TEST_F(GeneratorsGTest, testHavelHakimiGeneratorEmptySequenceRealizable) {
@@ -1042,6 +1119,23 @@ TEST_F(GeneratorsGTest, testRegularRingLatticeGenerator) {
     testRingLattice(rrlg.generate());
 }
 
+TEST_F(GeneratorsGTest, testRegularRingLatticeGeneratorSmallGraphs) {
+    // nNodes / 2 - 1 underflowed for nNodes < 2, so a 1-node graph got a self-loop.
+    Graph one = RegularRingLatticeGenerator(1, 1).generate();
+    EXPECT_EQ(one.numberOfNodes(), 1);
+    EXPECT_EQ(one.numberOfEdges(), 0);
+
+    Graph two = RegularRingLatticeGenerator(2, 1).generate();
+    EXPECT_EQ(two.numberOfEdges(), 0);
+
+    Graph three = RegularRingLatticeGenerator(3, 1).generate();
+    EXPECT_EQ(three.numberOfEdges(), 0); // the generator caps neighbors at n/2 - 1
+
+    Graph six = RegularRingLatticeGenerator(6, 2).generate();
+    EXPECT_EQ(six.numberOfEdges(), 12); // n * nNeighbors edges, none of them self-loops
+    six.forEdges([&](node u, node v) { EXPECT_NE(u, v); });
+}
+
 TEST_F(GeneratorsGTest, testWattsStrogatzGenerator) {
     int n0 = 10;
     int neighbors = 2;
@@ -1060,7 +1154,7 @@ TEST_F(GeneratorsGTest, testWattsStrogatzGenerator) {
     testRingLattice(wsg1.generate());
 
     WattsStrogatzGenerator wsg2 = WattsStrogatzGenerator(n0, neighbors, 0.3);
-    Graph G = wsg2.generate();
+    const Graph G = wsg2.generate();
     EXPECT_TRUE(G.checkConsistency());
     EXPECT_EQ(n0, (int)G.numberOfNodes());
     EXPECT_EQ(n0 * neighbors, (int)G.numberOfEdges());
@@ -1082,7 +1176,7 @@ TEST_F(GeneratorsGTest, testWattsStrogatzGeneratorBigKs) {
 TEST_F(GeneratorsGTest, testDorogovtsevMendesGenerator) {
     int n0 = 20;
     DorogovtsevMendesGenerator dmg = DorogovtsevMendesGenerator(n0);
-    Graph G = dmg.generate();
+    const Graph G = dmg.generate();
 
     EXPECT_EQ(n0, (int)G.numberOfNodes());
     EXPECT_EQ(2 * n0 - 3, (int)G.numberOfEdges());
@@ -1177,7 +1271,7 @@ TEST_F(GeneratorsGTest, testStochasticBlockmodel) {
     std::vector<index> membership = {0, 0, 0, 0, 0, 1, 1, 1, 1, 1};
     std::vector<std::vector<double>> affinity = {{1.0, 0.0}, {0.0, 1.0}};
     StochasticBlockmodel sbm(n, nBlocks, membership, affinity);
-    Graph G = sbm.generate();
+    const Graph G = sbm.generate();
 
     EXPECT_EQ(n, G.numberOfNodes());
     EXPECT_EQ(20u, G.numberOfEdges());
@@ -1212,7 +1306,7 @@ TEST_F(GeneratorsGTest, testHyperbolicGenerator) {
     double k = 16;
     count m = k * n / 2;
     HyperbolicGenerator gen(n, k, 7);
-    Graph G = gen.generate();
+    const Graph G = gen.generate();
     EXPECT_EQ(G.numberOfNodes(), n);
     EXPECT_TRUE(G.checkConsistency());
     EXPECT_NEAR(G.numberOfEdges(), m, m / 5);
@@ -1227,7 +1321,7 @@ TEST_F(GeneratorsGTest, testHyperbolicGeneratorConsistency) {
     double k = 6;
     count m = n * k / 2;
     HyperbolicGenerator gen(n, k);
-    Graph G = gen.generate();
+    const Graph G = gen.generate();
     EXPECT_NEAR(G.numberOfEdges(), m, m / 5);
     ASSERT_TRUE(G.checkConsistency());
 }
@@ -1238,7 +1332,7 @@ TEST_F(GeneratorsGTest, testHyperbolicGeneratorMechanicGraphs) {
     double k = 6;
     count m = n * k / 2;
     HyperbolicGenerator gen(n, k, 3, 0.14);
-    Graph G = gen.generate();
+    const Graph G = gen.generate();
     EXPECT_NEAR(G.numberOfEdges(), m, m / 10);
     ASSERT_TRUE(G.checkConsistency());
 }
@@ -1248,14 +1342,14 @@ TEST_F(GeneratorsGTest, testConfigurationModelGeneratorOnRealSequence) {
     auto graphs = {"input/jazz.graph", "input/lesmis.graph"};
 
     for (auto path : graphs) {
-        Graph G = reader.read(path);
+        const Graph G = reader.read(path);
         count n = G.numberOfNodes();
         std::vector<count> sequence(n);
         G.forNodes([&](node u) { sequence[u] = G.degree(u); });
 
         bool skipTest = false;
         EdgeSwitchingMarkovChainGenerator gen(sequence, skipTest);
-        Graph G2 = gen.generate();
+        const Graph G2 = gen.generate();
 
         count volume = std::accumulate(sequence.begin(), sequence.end(), 0);
         EXPECT_EQ(volume, 2 * G2.numberOfEdges());
@@ -1282,7 +1376,7 @@ TEST_F(GeneratorsGTest, debugHyperbolicHighTemperatureGraphs) {
         if (std::abs(T - 1) < 0.00001)
             continue;
         HyperbolicGenerator gen(n, k, gamma, T);
-        Graph G = gen.generate();
+        const Graph G = gen.generate();
         EXPECT_NEAR(G.numberOfEdges(), m, m / 10);
     }
 }
@@ -1294,7 +1388,7 @@ TEST_F(GeneratorsGTest, debugGiganticCollectionOfHyperbolicTemperatureGraphs) {
         double T = 0.1;
         count m = n * k / 2;
         HyperbolicGenerator gen(n, k, 3, T);
-        Graph G = gen.generate();
+        const Graph G = gen.generate();
         EXPECT_NEAR(G.numberOfEdges(), m, m / 10);
     }
 }
@@ -1305,7 +1399,7 @@ TEST_F(GeneratorsGTest, debugGiganticCollectionOfHyperbolicUnitDiskGraphs) {
     for (index i = 0; i < 7; i++) {
         count m = n * k / 2;
         HyperbolicGenerator gen(n, k, 7);
-        Graph G = gen.generate();
+        const Graph G = gen.generate();
         EXPECT_NEAR(G.numberOfEdges(), m, m / 5);
         EXPECT_TRUE(G.checkConsistency());
         k *= 2;
@@ -1320,9 +1414,9 @@ TEST_F(GeneratorsGTest, testLFRGenerator) {
     gen.generatePowerlawCommunitySizeSequence(10, 50, -1);
     gen.setMu(0.5);
     gen.run();
-    Graph G1 = gen.getMoveGraph();
+    const Graph G1 = gen.getMoveGraph();
     gen.run(); // should rewire the edges but nothing else
-    Graph G2 = gen.getMoveGraph();
+    const Graph G2 = gen.getMoveGraph();
     EXPECT_EQ(n, G1.numberOfNodes());
     EXPECT_EQ(n, G2.numberOfNodes());
     EXPECT_EQ(G1.numberOfEdges(), G2.numberOfEdges());
@@ -1352,7 +1446,7 @@ TEST_F(GeneratorsGTest, testLFRGeneratorWithRealData) {
     gen.setPartition(C);
     gen.setMu(mu);
     gen.run();
-    Graph G = gen.getGraph();
+    const Graph G = gen.getGraph();
     G.parallelForNodes([&](node u) { EXPECT_EQ(G.degree(u), degreeSequence[u]); });
     EXPECT_EQ(C.numberOfSubsets(), gen.getPartition().numberOfSubsets());
 }
@@ -1365,9 +1459,9 @@ TEST_F(GeneratorsGTest, testLFRGeneratorWithBinomialDistribution) {
     gen.generatePowerlawCommunitySizeSequence(10, 50, -1);
     gen.setMuWithBinomialDistribution(0.5);
     gen.run();
-    Graph G1 = gen.getMoveGraph();
+    const Graph G1 = gen.getMoveGraph();
     gen.run(); // should rewire the edges but nothing else
-    Graph G2 = gen.getMoveGraph();
+    const Graph G2 = gen.getMoveGraph();
     EXPECT_EQ(n, G1.numberOfNodes());
     EXPECT_EQ(n, G2.numberOfNodes());
     EXPECT_EQ(G1.numberOfEdges(), G2.numberOfEdges());
@@ -1420,7 +1514,7 @@ TEST_F(GeneratorsGTest, testPowerLawDegreeSequenceFromDegreeSequence) {
 TEST_F(GeneratorsGTest, testPowerLawDegreeSequenceFromGraph) {
     METISGraphReader reader;
     auto graphpath = "input/jazz.graph";
-    Graph G = reader.read(graphpath);
+    const Graph G = reader.read(graphpath);
 
     PowerlawDegreeSequence PLDS(G);
     PLDS.run();
@@ -1429,4 +1523,5 @@ TEST_F(GeneratorsGTest, testPowerLawDegreeSequenceFromGraph) {
     EXPECT_EQ(PLDS.getMaximumDegree(), 100);
 }
 
-} /* namespace NetworKit */
+} // namespace
+} // namespace NetworKit

@@ -39,7 +39,7 @@ std::set<node> PageRankNibble::bestSweepSet(std::vector<std::pair<node, double>>
 #endif
 
     // find best sweep set w.r.t. conductance
-    double bestCond = std::numeric_limits<double>::max();
+    double bestCond = std::numeric_limits<double>::infinity();
     double cut = 0.0;
     double volume = 0.0;
     index bestSweepSetIndex = 0;

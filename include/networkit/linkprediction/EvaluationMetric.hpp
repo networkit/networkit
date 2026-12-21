@@ -101,11 +101,11 @@ public:
 
     /**
      * Returns a pair of X- and Y-vectors describing the evaluation curve generated from the @a
-     * predictions. The latest y-value will be used as a tie-breaker in case there are multiple
-     * y-values for one x-value. Note that the given number of thresholds (@a numThresholds) is an
-     * upper bound for the number of points returned. This is due to the fact that multiple y-values
-     * can map to one x-value in which case the tie-breaking behavior described above will
-     * intervene.
+     * predictions. Thresholds are only placed between predictions with different scores, and all
+     * points are kept, so several points can share an x-value (e.g. on a vertical segment of a ROC
+     * curve); they are returned sorted by x-value, keeping the threshold order for equal x-values.
+     * Note that the given number of thresholds (@a numThresholds) is an upper bound for the number
+     * of points returned, since thresholds that fall into a block of tied scores coincide.
      * @param predictions Predictions to evaluate
      * @param numThresholds The number of thresholds to use the metric on
      * @return a pair of vectors where the first vectors contains all x-values and the second one

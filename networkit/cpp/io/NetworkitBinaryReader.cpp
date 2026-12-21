@@ -367,8 +367,14 @@ Graph NetworkitBinaryReader::readData(const T &source) {
         constructGraph(c);
     }
     G.setNumberOfSelfLoops(unsafe, selfLoops);
-    if (indexed)
-        G.setUpperEdgeIdBound(unsafe, omega);
+    if (indexed) {
+        // omega is the largest edge id seen (ids are zero-based); the upper bound is
+        // one past it. Setting it to the id itself made the read graph's
+        // upperEdgeIdBound() too small by one.
+        if (adjListSize + transposeListSize > 0) {
+            G.setUpperEdgeIdBound(unsafe, omega + 1);
+        }
+    }
     return G;
 }
 } // namespace NetworKit

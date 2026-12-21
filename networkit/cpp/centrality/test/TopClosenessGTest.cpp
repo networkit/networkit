@@ -7,6 +7,7 @@
 
 #include <iomanip>
 #include <iostream>
+#include <set>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -97,6 +98,59 @@ TEST_P(TopClosenessGTest, testTopClosenessWithNodeList) {
     EXPECT_THAT(topCNodes, testing::IsSupersetOf({26, 48, 64}));
     EXPECT_THAT(topCNodes, testing::Not(testing::IsSupersetOf({0, 1, 2, 3, 4, 5})));
     EXPECT_TRUE(std::is_sorted(topCRScores.begin(), topCRScores.end(), std::greater<node>()));
+}
+
+TEST_P(TopClosenessGTest, testTopClosenessInvalidK) {
+    const Graph G(10);
+    const auto throwsInvalidK =
+        testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("k must be in"));
+    EXPECT_THAT([&]() -> void { TopCloseness(G, 0, useFirstHeu(), useSecondHeu()); },
+                throwsInvalidK);
+    EXPECT_THAT([&]() -> void { TopCloseness(G, 11, useFirstHeu(), useSecondHeu()); },
+                throwsInvalidK);
+}
+
+TEST_P(TopClosenessGTest, testTopClosenessEdgelessGraph) {
+    // Issue #1483: results used to be padded with default entries, duplicating node 0
+    // on graphs whose analyzed node set is smaller than k.
+    const Graph G(5);
+    for (count k : {1, 2, 5}) {
+        TopCloseness topC(G, k, useFirstHeu(), useSecondHeu());
+        topC.run();
+        const auto topk = topC.topkNodesList();
+        EXPECT_EQ(topk.size(), k);
+        EXPECT_EQ(topk.size(), topC.topkScoresList().size());
+        EXPECT_EQ(topk.size(), std::set<node>(topk.begin(), topk.end()).size());
+    }
+}
+
+TEST_P(TopClosenessGTest, testTopClosenessDirectedPathWithSink) {
+    Graph G(3, false, true);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    TopCloseness topC(G, 3, useFirstHeu(), useSecondHeu());
+    topC.run();
+    // The sink reaches no node, so its closeness is 0.
+    EXPECT_THAT(topC.topkNodesList(), testing::ElementsAre(0, 1, 2));
+    EXPECT_THAT(topC.topkScoresList(),
+                testing::ElementsAre(testing::DoubleEq(2.0 / 3.0), testing::DoubleEq(0.5), 0.0));
+}
+
+TEST_P(TopClosenessGTest, testTopClosenessRestrictedToFewerNodesThanK) {
+    Graph G(5);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 4);
+    TopCloseness topC(G, 3, useFirstHeu(), useSecondHeu());
+    // The list must outlive run(): TopCloseness keeps a pointer to it.
+    const std::vector<node> nodeList{0, 4};
+    topC.restrictTopKComputationToNodes(nodeList);
+    topC.run();
+    // Only the two restricted nodes can be returned, even though k = 3.
+    EXPECT_THAT(topC.topkNodesList(), testing::ElementsAre(0, 4));
+    EXPECT_THAT(topC.topkScoresList(),
+                testing::ElementsAre(testing::DoubleEq(0.4), testing::DoubleEq(0.4)));
 }
 
 TEST_P(TopHarmonicClosenessGTest, testTopHarmonicCloseness) {

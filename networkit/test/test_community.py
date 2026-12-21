@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+from contextlib import redirect_stdout
+from io import StringIO
 import unittest
 import os
 import networkit as nk 
@@ -90,6 +92,27 @@ class TestCommunity(unittest.TestCase):
 		PLMLL = nk.community.PLM(self.LL)
 		nk.community.evalCommunityDetection(PLMLL, self.LL)
 
+	def testInspectCommunitiesWithoutEdges(self):
+		for n in (0, 2):
+			with self.subTest(n=n):
+				G = nk.Graph(n)
+				P = nk.Partition(n)
+				P.allToSingletons()
+				with redirect_stdout(StringIO()) as output:
+					nk.community.inspectCommunities(P, G)
+				rows = dict(line.rsplit(None, 1) for line in output.getvalue().splitlines()[1:-1])
+				size = 1 if n else 0
+				self.assertEqual(int(rows["# communities"]), n)
+				for label in ("min community size", "max community size", "avg. community size"):
+					self.assertEqual(float(rows[label]), size)
+				if n:
+					self.assertEqual(float(rows["imbalance"]), 1)
+				else:
+					self.assertEqual(rows["imbalance"], "n/a")
+				self.assertEqual(float(rows["edge cut"]), 0)
+				self.assertEqual(rows["edge cut (portion)"], "n/a")
+				self.assertEqual(rows["modularity"], "n/a")
+
 	def testKCoreCommunityDetection(self):
 		with self.assertRaises(RuntimeError) as cm:
 			kCCD = nk.community.kCoreCommunityDetection(self.LL, 1, inspect=False)	
@@ -107,6 +130,12 @@ class TestCommunity(unittest.TestCase):
 		self.assertIsInstance(GCT.isOneClustering(self.LL, PLPLLP), bool)
 		self.assertIsInstance(GCT.isProperClustering(self.LL, PLMLLP), bool)
 		self.assertIsInstance(GCT.isSingletonClustering(self.LL, PLPLLP), bool)
+
+	def testGetImbalanceEmptyPartition(self):
+		# A partition without subsets crashed in std::max_element(end()).
+		G = nk.Graph(4)
+		P = nk.Partition(4)
+		self.assertRaises(RuntimeError, nk.community.GraphClusteringTools.getImbalance, P, G)
 
 	def testGetImbalanceWithoutGraph(self):
 		# The wrapper tested the always-truthy networkit.graph module instead of G, so
@@ -153,6 +182,21 @@ class TestCommunity(unittest.TestCase):
 		PLPLLP = PLPLL.getPartition()
 		JM = nk.community.JaccardMeasure()
 		self.assertIsInstance(JM.getDissimilarity(self.LL, PLMLLP, PLPLLP),float)
+
+	def testJaccardMeasureUnassignedPartition(self):
+		# Partitions with unassigned nodes used to be indexed with index::none
+		# (assert in debug builds, out-of-bounds write in release builds).
+		G = nk.Graph(4)
+		G.addEdge(0, 1)
+		G.addEdge(2, 3)
+		full = nk.Partition(4)
+		full.allToSingletons()
+		partial = nk.Partition(4)
+		for u in range(3):
+			partial.addToSubset(0, u)  # node 3 stays unassigned
+		JM = nk.community.JaccardMeasure()
+		self.assertRaises(ValueError, JM.getDissimilarity, G, full, partial)
+		self.assertRaises(ValueError, JM.getDissimilarity, G, partial, full)
 
 	def testLPDegreeOrdered(self):
 		CL = nk.community.LPDegreeOrdered(self.L)
@@ -219,6 +263,17 @@ class TestCommunity(unittest.TestCase):
 		PLPLLP = PLPLL.getPartition()
 		Mod = nk.community.Modularity()
 		self.assertAlmostEqual(Mod.getQuality(PLPLLP, self.LL),0.25, delta=0.75)	
+
+	def testNMIDistanceEmptyGraph(self):
+		# n == 0 divided by zero in the cluster probabilities (NaN); unassigned
+		# elements indexed size_* with index::none.
+		G = nk.Graph(0)
+		P = nk.Partition(0)
+		self.assertEqual(nk.community.NMIDistance().getDissimilarity(G, P, P), 0.0)
+		G3 = nk.Graph(3)
+		Q = nk.Partition(3)
+		Q.addToSubset(0, 0)
+		self.assertRaises(ValueError, nk.community.NMIDistance().getDissimilarity, G3, Q, Q)
 
 	def testPartitionIntersection(self):
 		CL = nk.community.CutClustering(self.L, 0.2)
@@ -372,6 +427,21 @@ class TestCommunity(unittest.TestCase):
 		PLMLLP = PLMLL.getPartition()
 		Cov = nk.community.Coverage()
 		self.assertAlmostEqual(Cov.getQuality(PLMLLP, self.LL), 0.929, 3)
+
+	def testCoverageUnassignedPartition(self):
+		# Unassigned partition elements made the accumulation index out of bounds.
+		G = nk.Graph(5)
+		G.addEdge(0, 1)
+		G.addEdge(1, 2)
+		G.addEdge(2, 3)
+		Cov = nk.community.Coverage()
+		with self.assertRaises(ValueError):
+			Cov.getQuality(nk.Partition(5), G)
+		partial = nk.Partition(5)
+		for u in range(4):
+			partial[u] = 0
+		with self.assertRaises(ValueError):
+			Cov.getQuality(partial, G)
 
 if __name__ == "__main__":
 	unittest.main()

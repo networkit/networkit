@@ -22,7 +22,11 @@
 namespace NetworKit {
 
 TopCloseness::TopCloseness(const Graph &G, count k, bool first_heu, bool sec_heu)
-    : G(G), k(k), first_heu(first_heu), sec_heu(sec_heu), nodeListPtr(nullptr) {}
+    : G(G), k(k), first_heu(first_heu), sec_heu(sec_heu), nodeListPtr(nullptr) {
+    if (k == 0 || k > G.numberOfNodes()) {
+        throw std::runtime_error("Error: k must be in [1,...,n].");
+    }
+}
 
 void TopCloseness::init() {
     n = G.upperNodeIdBound();
@@ -76,7 +80,7 @@ void TopCloseness::computelBound1(std::vector<double> &S) {
     count n_finished = 0;
 
     G.forNodes([&](node u) {
-        S[u] = std::numeric_limits<double>::max();
+        S[u] = std::numeric_limits<double>::infinity();
         if (G.degreeOut(u) == 0) {
             finished[u] = true;
             n_finished++;
@@ -360,7 +364,7 @@ void TopCloseness::run() {
     DEBUG("Initializing queue");
     G.forNodes([&](node u) {
         if (G.degreeOut(u) == 0) {
-            farness[u] = std::numeric_limits<double>::max();
+            farness[u] = std::numeric_limits<double>::infinity();
         } else if (first_heu) {
             farness[u] = S[u];
         } else {
@@ -397,8 +401,8 @@ void TopCloseness::run() {
         }
     }
 
-    double kth = std::numeric_limits<double>::max(); // like in Crescenzi
-#pragma omp parallel                                 // Shared variables:
+    double kth = std::numeric_limits<double>::infinity(); // like in Crescenzi
+#pragma omp parallel                                      // Shared variables:
     // cc: synchronized write, read leads to a positive race condition;
     // Q: fully synchronized;
     // top: fully synchronized;
@@ -432,7 +436,7 @@ void TopCloseness::run() {
 
                 omp_set_lock(&lock);
                 toAnalyze[s] = false;
-                farness[s] = std::numeric_limits<double>::max();
+                farness[s] = std::numeric_limits<double>::infinity();
                 omp_unset_lock(&lock);
 
             } else if (sec_heu) {
@@ -532,22 +536,48 @@ void TopCloseness::run() {
         omp_unset_lock(&lock);
     }
 
-    if (trail) {
-        topk.resize(k + trail);
-        topkScores.resize(k + trail);
-    }
+    const count computed = top.size();
+    topk.resize(computed);
+    topkScores.resize(computed);
 
     for (count i = top.size(); i; --i) {
         node elem = top.extract_top();
         topk[i - 1] = elem;
         topkScores[i - 1] = 1.0 / farness[elem];
     }
-    for (count j = 0; j < k + trail; j++) {
+
+    if (topk.size() < k) {
+        // The main loop may have terminated before k nodes were computed, e.g. on
+        // graphs whose nodes are isolated. Completing the list with the remaining
+        // candidate nodes (ascending node id, no improvement) keeps the documented
+        // result size k without duplicating entries.
+        std::vector<bool> used(n, false);
+        for (node u : topk) {
+            used[u] = true;
+        }
+        const auto append = [&](node u) {
+            if (topk.size() >= k || used[u]) {
+                return;
+            }
+            used[u] = true;
+            topk.push_back(u);
+            topkScores.push_back(0.0);
+        };
+        if (!nodeListPtr || nodeListPtr->empty()) {
+            G.forNodes(append);
+        } else {
+            for (node u : *nodeListPtr) {
+                append(u);
+            }
+        }
+    }
+
+    for (count j = 0; j < topk.size(); j++) {
         DEBUG(j + 1, "-th node with max closeness: ", topk[j], ", its closeness: ", topkScores[j]);
     }
 
     // Ascending order of nodes ids with same closeness
-    for (count i = 0; i < topk.size() - 1; ++i) {
+    for (count i = 0; i + 1 < topk.size(); ++i) {
         count toSort = 1;
         while ((i + toSort) < topk.size() && topkScores[i] == topkScores[i + toSort]) {
             ++toSort;

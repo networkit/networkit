@@ -10,6 +10,7 @@
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <numbers>
 #include <random>
 #include <stdexcept>
@@ -19,6 +20,7 @@
 #include <gtest/gtest.h>
 
 #include <networkit/auxiliary/Log.hpp>
+#include <networkit/auxiliary/Random.hpp>
 #include <networkit/auxiliary/Timer.hpp>
 #include <networkit/centrality/ApproxBetweenness.hpp>
 #include <networkit/centrality/ApproxCloseness.hpp>
@@ -52,6 +54,7 @@
 #include <networkit/centrality/LocalPartitionCoverage.hpp>
 #include <networkit/centrality/LocalSquareClusteringCoefficient.hpp>
 #include <networkit/centrality/PageRank.hpp>
+#include <networkit/centrality/PercolationCentrality.hpp>
 #include <networkit/centrality/PermanenceCentrality.hpp>
 #include <networkit/centrality/Sfigality.hpp>
 #include <networkit/centrality/SpanningEdgeCentrality.hpp>
@@ -71,6 +74,9 @@
 #include <networkit/structures/Partition.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class CentralityGTest : public testing::TestWithParam<std::pair<bool, bool>> {
 protected:
@@ -121,6 +127,64 @@ TEST_F(CentralityGTest, testBetweennessCentrality) {
     bc = centralityNorm.scores();
     const double pairs = (n - 1) * (n - 2);
     G.forNodes([&](node u) { EXPECT_NEAR(result[u] / pairs, bc[u], tol); });
+}
+
+TEST_F(CentralityGTest, testBetweennessCentralityNormalizationSmallN) {
+    // Normalization divided the scores by (n - 1) * (n - 2), which is 0 for n < 3,
+    // turning every normalized score into NaN (0/0).
+    Graph single(1);
+    Betweenness bcSingle(single, true);
+    bcSingle.run();
+    EXPECT_THAT(bcSingle.scores(), testing::ElementsAre(0.0));
+
+    Graph pair(2);
+    pair.indexEdges();
+    pair.addEdge(0, 1);
+    Betweenness bcPair(pair, true, true);
+    bcPair.run();
+    EXPECT_THAT(bcPair.scores(), testing::ElementsAre(0.0, 0.0));
+
+    // Weighted graph: covers the Dijkstra branch of Betweenness::run().
+    Graph pairW(2, true);
+    pairW.addEdge(0, 1, 2.0);
+    Betweenness bcPairW(pairW, true);
+    bcPairW.run();
+    EXPECT_THAT(bcPairW.scores(), testing::ElementsAre(0.0, 0.0));
+}
+
+TEST_F(CentralityGTest, testBetweennessEmptyAndDeletedSourceGraphs) {
+    // The per-thread placeholder SSSPs used literal source 0, which the validated SSSP
+    // constructor rejects inside the OpenMP region -> std::terminate.
+    Graph empty(0);
+    Betweenness bcEmpty(empty);
+    bcEmpty.run();
+    EXPECT_THAT(bcEmpty.scores(), testing::IsEmpty());
+
+    ApproxBetweenness abcEmpty(empty, 0.1);
+    abcEmpty.run();
+    EXPECT_THAT(abcEmpty.scores(), testing::IsEmpty());
+
+    // Path 1-2-3-4 without node 0; its diameter of 3 makes ApproxBetweenness sample paths.
+    Graph unweighted(5);
+    unweighted.removeNode(0);
+    unweighted.addEdge(1, 2);
+    unweighted.addEdge(2, 3);
+    unweighted.addEdge(3, 4);
+    const Graph weighted(unweighted, true, false); // Dijkstra instead of BFS
+
+    const auto expectScores = [](const Graph &G) -> void {
+        Betweenness bc(G);
+        bc.run();
+        // Unnormalized scores count both (s, t) and (t, s) on undirected graphs.
+        EXPECT_THAT(bc.scores(), testing::ElementsAre(0.0, 0.0, 4.0, 4.0, 0.0));
+
+        ApproxBetweenness abc(G, 0.1);
+        abc.run();
+        EXPECT_THAT(abc.scores(),
+                    testing::ElementsAre(0.0, 0.0, testing::Ge(0.0), testing::Ge(0.0), 0.0));
+    };
+    expectScores(unweighted);
+    expectScores(weighted);
 }
 
 TEST_F(CentralityGTest, testBetweenness2Centrality) {
@@ -338,6 +402,112 @@ TEST_F(CentralityGTest, testBetweennessCentralityWeighted) {
     EXPECT_NEAR(23.0, bc[5], tol);
     EXPECT_NEAR(0.0, bc[6], tol);
     EXPECT_NEAR(0.0, bc[7], tol);
+}
+
+TEST_F(CentralityGTest, testPercolationCentrality) {
+    /* Graph:
+     0 - 1 - 2 - 3
+    Only node 0 has a positive state, so only paths starting at node 0 count.
+    */
+    Graph G(4);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+
+    PercolationCentrality pc(G, {1.0, 0.0, 0.0, 0.0});
+    pc.run();
+    const std::vector<double> expected = {0.0, 1.0, 0.5, 0.0};
+    G.forNodes([&](node u) { EXPECT_DOUBLE_EQ(pc.score(u), expected[u]); });
+    EXPECT_DOUBLE_EQ(pc.maximum(), 1.0);
+}
+
+TEST_P(CentralityGTest, testPercolationCentralityUniformStatesEqualBetweenness) {
+    /* Graph:
+        1
+       / \
+      0 - 3 - 4     5 (deleted)     6 (isolated)
+       \ /
+        2
+    Unweighted, the edge 0 - 3 is the only shortest path from 0 to 3. With the
+    weights below, the paths through 1 and through 2 are as short as that edge.
+    */
+    Graph G(7, isWeighted(), isDirected());
+    G.addEdge(0, 1, 1.0);
+    G.addEdge(0, 2, 2.0);
+    G.addEdge(0, 3, 3.0);
+    G.addEdge(1, 3, 2.0);
+    G.addEdge(2, 3, 1.0);
+    G.addEdge(3, 4, 1.5);
+    G.removeNode(5);
+    // The state of the deleted node is ignored.
+    std::vector<double> states(G.upperNodeIdBound(), 0.5);
+    states[5] = 1.0;
+
+    PercolationCentrality pc(G, states);
+    pc.run();
+    Betweenness bc(G, true);
+    bc.run();
+    G.forNodes([&](node u) { EXPECT_NEAR(pc.score(u), bc.score(u), 1e-12); });
+    EXPECT_GT(pc.score(3), 0.0);
+}
+
+TEST_F(CentralityGTest, testPercolationCentralityWeighted) {
+    /* Graph:
+     0 - 1 - 2, edges of weight 1, plus an edge 0 - 2 of weight w.
+    Only node 0 has a positive state. Node 1 lies on the only shortest path from
+    0 to 2 if w > 2, on one of two if w = 2, and on none if w < 2.
+    */
+    for (const auto &[weight, expected] :
+         std::array{std::pair{3.0, 1.0}, std::pair{2.0, 0.5}, std::pair{1.0, 0.0}}) {
+        Graph G(3, true);
+        G.addEdge(0, 1, 1.0);
+        G.addEdge(1, 2, 1.0);
+        G.addEdge(0, 2, weight);
+
+        PercolationCentrality pc(G, {1.0, 0.0, 0.0});
+        pc.run();
+        EXPECT_DOUBLE_EQ(pc.score(0), 0.0);
+        EXPECT_DOUBLE_EQ(pc.score(1), expected);
+        EXPECT_DOUBLE_EQ(pc.score(2), 0.0);
+    }
+}
+
+TEST_F(CentralityGTest, testPercolationCentralityDegenerateInput) {
+    using testing::ElementsAre;
+    using testing::HasSubstr;
+    using testing::ThrowsMessage;
+    // Fewer than three nodes: no node lies between two others.
+    Graph G(2);
+    G.addEdge(0, 1);
+    PercolationCentrality twoNodes(G, {1.0, 1.0});
+    twoNodes.run();
+    EXPECT_THAT(twoNodes.scores(), ElementsAre(0.0, 0.0));
+
+    // No positive state: no path counts.
+    G.addNode();
+    G.addEdge(1, 2);
+    PercolationCentrality noSources(G, {0.0, 0.0, 0.0});
+    noSources.run();
+    EXPECT_THAT(noSources.scores(), ElementsAre(0.0, 0.0, 0.0));
+
+    // A node was added to the graph after the states were given.
+    G.addNode();
+    EXPECT_THAT([&]() -> void { noSources.run(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("upperNodeIdBound")));
+}
+
+TEST_F(CentralityGTest, testPercolationCentralityInvalidInput) {
+    using testing::HasSubstr;
+    using testing::ThrowsMessage;
+    Graph G(3);
+    EXPECT_THAT([&]() -> void { PercolationCentrality pc(G, {0.0, 0.0}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("upperNodeIdBound")));
+    EXPECT_THAT([&]() -> void { PercolationCentrality pc(G, {0.0, 0.0, -0.1}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("[0, 1]")));
+    EXPECT_THAT([&]() -> void { PercolationCentrality pc(G, {0.0, 0.0, 1.1}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("[0, 1]")));
+    EXPECT_THAT([&]() -> void { PercolationCentrality pc(G, {0.0, 0.0, std::nan("")}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("[0, 1]")));
 }
 
 // TODO: replace by smaller graph
@@ -640,6 +810,25 @@ TEST_F(CentralityGTest, testPageRankOnEmptyGraph) {
     EXPECT_THAT(pr.ranking(), testing::IsEmpty());
     EXPECT_EQ(pr.numberOfIterations(), 0);
     EXPECT_DOUBLE_EQ(pr.maximum(), 0.0);
+}
+
+TEST_F(CentralityGTest, testPageRankInvalidDampingFactor) {
+    const Graph G(3);
+    const auto throwsDamping =
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("damping factor"));
+    for (double damp : {-0.1, 1.0, 1.5, std::numeric_limits<double>::quiet_NaN()}) {
+        EXPECT_THAT([&]() -> void { PageRank(G, damp); }, throwsDamping);
+    }
+    EXPECT_NO_THROW(PageRank(G, 0.0));
+}
+
+TEST_F(CentralityGTest, testPageRankInvalidTolerance) {
+    const Graph G(3);
+    const auto throwsTolerance =
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("tolerance"));
+    for (double tol : {0.0, -1e-8, std::numeric_limits<double>::quiet_NaN()}) {
+        EXPECT_THAT([&]() -> void { PageRank(G, 0.85, tol); }, throwsTolerance);
+    }
 }
 
 TEST_P(CentralityGTest, testNormalizedPageRank) {
@@ -974,6 +1163,40 @@ TEST_F(CentralityGTest, testApproxClosenessCentralityOnToyGraph) {
     EXPECT_NEAR(0.2, maximum2, tol);
 }
 
+TEST_F(CentralityGTest, testApproxClosenessInvalidParameters) {
+    // Zero samples were only guarded by an assert; in release builds the score
+    // normalization divides by zero.
+    Graph G(6, false, false);
+    G.addEdge(0, 2);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(2, 4);
+    G.addEdge(3, 5);
+    G.addEdge(4, 5);
+
+    EXPECT_THAT([&]() -> void { ApproxCloseness(G, 0, 0.1, false); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("at least one sample is required")));
+    EXPECT_THAT([&]() -> void { ApproxCloseness(G, 6, -1.0, false); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("epsilon must not be negative")));
+}
+
+TEST_F(CentralityGTest, testEstimateBetweennessInvalidSampleCount) {
+    // Zero samples made the normalization divide by zero, yielding NaN scores.
+    Graph G(6, false, false);
+    G.addEdge(0, 2);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(2, 4);
+    G.addEdge(3, 5);
+    G.addEdge(4, 5);
+
+    EXPECT_THAT([&]() -> void { EstimateBetweenness(G, 0); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("at least one sample is required")));
+}
+
 TEST_F(CentralityGTest, testApproxClosenessCentralityOnDirectedToyGraph) {
     /* Graph:
      0 -> 3
@@ -1008,6 +1231,68 @@ TEST_F(CentralityGTest, testApproxClosenessCentralityOnDirectedToyGraph) {
     EXPECT_NEAR(cc[3], 0.50, tol);
     EXPECT_NEAR(cc[4], 0.62, tol);
     EXPECT_NEAR(cc[5], 0.41, tol);
+}
+
+TEST_F(CentralityGTest, testApproxClosenessSingleNodeAndEmptyGraph) {
+    for (bool directed : {false, true}) {
+        for (bool normalized : {false, true}) {
+            Graph G(1, false, directed);
+            ApproxCloseness acc(G, 1, 0.1, normalized);
+            acc.run();
+
+            EXPECT_DOUBLE_EQ(acc.score(0), 0.0);
+            EXPECT_DOUBLE_EQ(acc.maximum(), 0.0);
+            if (!directed) {
+                EXPECT_DOUBLE_EQ(acc.getSquareErrorEstimates()[0], 0.0);
+            }
+        }
+    }
+
+    Graph emptyGraph(0, false, false);
+    ApproxCloseness emptyAcc(emptyGraph, 1, 0.1, false);
+    emptyAcc.run();
+    EXPECT_THAT(emptyAcc.scores(), testing::IsEmpty());
+    EXPECT_DOUBLE_EQ(emptyAcc.maximum(), 0.0);
+
+    Graph deletedGraph(2, false, false);
+    deletedGraph.removeNode(1);
+    for (bool normalized : {false, true}) {
+        ApproxCloseness acc(deletedGraph, 1, 0.1, normalized);
+        acc.run();
+        EXPECT_DOUBLE_EQ(acc.score(0), 0.0);
+        EXPECT_DOUBLE_EQ(acc.maximum(), 0.0);
+    }
+}
+
+TEST_F(CentralityGTest, testApproxClosenessIsolatedNodes) {
+    for (bool weighted : {false, true}) {
+        Graph G(3, weighted, false);
+        if (weighted) {
+            G.addEdge(0, 1, 2.0);
+        } else {
+            G.addEdge(0, 1);
+        }
+        const double edgeWeight = weighted ? 2.0 : 1.0;
+
+        for (bool normalized : {false, true}) {
+            ApproxCloseness allSampled(G, 3, 0.1, normalized);
+            allSampled.run();
+
+            EXPECT_DOUBLE_EQ(allSampled.maximum(), 0.5);
+            EXPECT_DOUBLE_EQ(allSampled.score(2), 0.0);
+            const double expectedConnected = (normalized ? 2.0 : 1.0) / edgeWeight;
+            EXPECT_DOUBLE_EQ(allSampled.score(0), expectedConnected);
+            EXPECT_DOUBLE_EQ(allSampled.score(1), expectedConnected);
+        }
+
+        Graph twoIsolated(2, weighted, false);
+        for (bool normalized : {false, true}) {
+            ApproxCloseness partial(twoIsolated, 1, 0.1, normalized);
+            partial.run();
+            EXPECT_THAT(partial.scores(), testing::Each(0.0));
+            EXPECT_THAT(partial.getSquareErrorEstimates(), testing::Each(0.0));
+        }
+    }
 }
 
 TEST_F(CentralityGTest, testBetweennessMaximum) {
@@ -1296,6 +1581,31 @@ TEST_F(CentralityGTest, runKPathCentrality) {
     centrality.run();
 }
 
+TEST_F(CentralityGTest, testKPathCentralityRejectsNonPositiveWeights) {
+    for (const double weight : {0.0, -1.0, std::nan("")}) {
+        Graph G(3, true);
+        G.addEdge(0, 1, 1.0);
+        G.addEdge(1, 2, weight);
+        EXPECT_THAT(
+            [&]() -> void { KPathCentrality centrality(G); },
+            ThrowsMessage<std::invalid_argument>(HasSubstr("edge weights must be positive")));
+    }
+}
+
+TEST_F(CentralityGTest, testKPathCentralityWithInfiniteEdgeWeight) {
+    Graph G(4, true);
+    G.addEdge(0, 1, std::numeric_limits<double>::infinity());
+    G.addEdge(0, 2, 1.0);
+    G.addEdge(0, 3, 1.0);
+
+    Aux::Random::setSeed(42, true);
+    KPathCentrality centrality(G, -0.5, 1);
+    centrality.run();
+
+    EXPECT_DOUBLE_EQ(centrality.score(1), 0.0);
+    EXPECT_GT(centrality.score(2) + centrality.score(3), 0.0);
+}
+
 TEST_F(CentralityGTest, testCoreDecompositionSimple) {
     count n = 3;
     Graph G(n);
@@ -1572,6 +1882,19 @@ TEST_F(CentralityGTest, testLocalSquareClusteringCoefficientUndirected) {
     EXPECT_EQ(reference, lccScores);
 }
 
+TEST_F(CentralityGTest, testLocalSquareClusteringCoefficientAdjacentNeighbors) {
+    // The square 0-1-2-3 with the chord {0, 2}
+    Graph G(4);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 0);
+    G.addEdge(0, 2);
+    LocalSquareClusteringCoefficient lscc(G);
+    lscc.run();
+    EXPECT_THAT(lscc.scores(), testing::ElementsAre(1.0 / 3.0, 1.0, 1.0 / 3.0, 1.0));
+}
+
 TEST_F(CentralityGTest, testSimplePermanence) {
     Graph G(15, false, false);
     G.addEdge(0, 1);
@@ -1682,6 +2005,46 @@ TEST_F(CentralityGTest, testLaplacianCentralityNormalized) {
     EXPECT_EQ(0.22, scores[3]);
     EXPECT_EQ(0.26, scores[4]);
     EXPECT_EQ(0.04, scores[5]);
+}
+
+TEST_F(CentralityGTest, testLaplacianCentralityEmptyGraph) {
+    Graph G(0);
+
+    for (bool normalized : {false, true}) {
+        LaplacianCentrality lc(G, normalized);
+        lc.run();
+        EXPECT_THAT(lc.scores(), testing::IsEmpty());
+    }
+}
+
+TEST_F(CentralityGTest, testLaplacianCentralityWithoutEdges) {
+    Graph G(3, true, true);
+
+    LaplacianCentrality lc(G, true);
+    lc.run();
+
+    EXPECT_THAT(lc.scores(), testing::ElementsAre(0.0, 0.0, 0.0));
+}
+
+TEST_F(CentralityGTest, testLaplacianCentralityIsolatedNode) {
+    // Node 2 is isolated and node 3 has been deleted: both have zero energy, so
+    // normalizing must not produce nan.
+    Graph G(4, true);
+    G.addEdge(0, 1, 2.0);
+    G.removeNode(3);
+
+    LaplacianCentrality unnormalized(G, false);
+    unnormalized.run();
+    EXPECT_DOUBLE_EQ(16.0, unnormalized.score(0));
+    EXPECT_DOUBLE_EQ(16.0, unnormalized.score(1));
+    EXPECT_DOUBLE_EQ(0.0, unnormalized.score(2));
+
+    LaplacianCentrality normalized(G, true);
+    normalized.run();
+    EXPECT_DOUBLE_EQ(1.0, normalized.score(0));
+    EXPECT_DOUBLE_EQ(1.0, normalized.score(1));
+    EXPECT_DOUBLE_EQ(0.0, normalized.score(2));
+    EXPECT_DOUBLE_EQ(0.0, normalized.score(3));
 }
 
 TEST_F(CentralityGTest, testLaplacianCentralityUnweighted) {
@@ -2287,6 +2650,31 @@ TEST_F(CentralityGTest, testApproxElectricalCloseness) {
     }
 }
 
+TEST_F(CentralityGTest, testApproxElectricalClosenessInvalidParameters) {
+    // epsilon == 0 (or kappa == 1) divides by zero in computeNumberOfUSTs() and an infinite
+    // number of USTs turns run() into an endless loop.
+    Graph G(5);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 4);
+
+    const auto throwsEpsilon = testing::ThrowsMessage<std::invalid_argument>(
+        testing::HasSubstr("epsilon must be positive"));
+    const auto throwsKappa = testing::ThrowsMessage<std::invalid_argument>(
+        testing::HasSubstr("kappa must be in (0, 1)"));
+    EXPECT_THAT([&]() -> void { ApproxElectricalCloseness(G, 0.0); }, throwsEpsilon);
+    EXPECT_THAT([&]() -> void { ApproxElectricalCloseness(G, -0.1); }, throwsEpsilon);
+    EXPECT_THAT([&]() -> void { ApproxElectricalCloseness(G, 0.1, 0.0); }, throwsKappa);
+    EXPECT_THAT([&]() -> void { ApproxElectricalCloseness(G, 0.1, 1.0); }, throwsKappa);
+    EXPECT_THAT([&]() -> void { ApproxElectricalCloseness(G, 0.1, 1.5); }, throwsKappa);
+
+    // a valid configuration must still work
+    ApproxElectricalCloseness apx(G, 0.5, 0.5);
+    apx.run();
+    EXPECT_EQ(apx.getDiagonal().size(), G.numberOfNodes());
+}
+
 TEST_F(CentralityGTest, testGroupClosenessDirected) {
     // directed graphs are not supported
     Graph G(10, false, true);
@@ -2522,7 +2910,7 @@ TEST_P(CentralityGTest, testGroupHarmonicCloseness) {
     const auto computeOpt = [&](const Graph &G, count k) -> double {
         std::vector<bool> inGroup(G.upperNodeIdBound());
         std::fill(inGroup.begin(), inGroup.begin() + k, true);
-        double opt = -std::numeric_limits<double>::max();
+        double opt = -std::numeric_limits<double>::infinity();
         std::vector<node> group;
         group.reserve(k);
         do {

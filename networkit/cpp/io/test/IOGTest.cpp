@@ -431,6 +431,51 @@ TEST_F(IOGTest, testEdgeListPartitionReader) {
     EXPECT_EQ(10u, zeta.numberOfElements());
 }
 
+TEST_F(IOGTest, testEdgeListPartitionReaderMalformedInput) {
+    const std::string path = "input/tmp_malformed_community.dat";
+
+    // Blank lines: pre-fix, split[0] was indexed on an empty token vector (UB/crash).
+    {
+        std::ofstream file(path);
+        file << "# comment\n\n1\t2\n2\t3\n";
+        file.close();
+
+        EdgeListPartitionReader reader(1);
+        Partition zeta = reader.read(path);
+        EXPECT_EQ(2u, zeta.numberOfElements());
+        EXPECT_EQ(2u, zeta[0]);
+        EXPECT_EQ(3u, zeta[1]);
+        std::filesystem::remove(path);
+    }
+
+    // Line without the cluster column: pre-fix, split[1] was indexed out of bounds.
+    {
+        std::ofstream file(path);
+        file << "1\t2\n1\n";
+        file.close();
+
+        EdgeListPartitionReader reader(1);
+        EXPECT_THAT(
+            [&]() -> void { reader.read(path); },
+            testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("malformed line")));
+        std::filesystem::remove(path);
+    }
+
+    // Node id below firstNode: pre-fix, the unsigned index wrapped around and the
+    // zeta.extend() loop ran (essentially) forever.
+    {
+        std::ofstream file(path);
+        file << "1\t2\n0\t3\n";
+        file.close();
+
+        EdgeListPartitionReader reader(1);
+        EXPECT_THAT([&]() -> void { reader.read(path); },
+                    testing::ThrowsMessage<std::runtime_error>(
+                        testing::HasSubstr("node id below firstNode")));
+        std::filesystem::remove(path);
+    }
+}
+
 TEST_F(IOGTest, testEdgeListCoverReader) {
     EdgeListCoverReader reader(1);
     EdgeListReader gReader('\t', 1);
@@ -823,6 +868,59 @@ TEST_F(IOGTest, testBinaryPartitionWriterAndReader) {
     EXPECT_EQ(Q.upperBound(), P[4] + 1);
 }
 
+TEST_F(IOGTest, testBinaryPartitionWriterAndReaderWidth4WithHoles) {
+    // Width 4 used to truncate index::none (2^64 - 1) to 0xFFFFFFFF, and the reader
+    // turned that into a regular cluster id: the elements became members of cluster
+    // 4294967295 and the upper bound grew to 2^32.
+    Partition P(4);
+    P.setUpperBound(10);
+    P.addToSubset(7, 0);
+    P.addToSubset(7, 2); // elements 1 and 3 stay unassigned
+
+    std::string path = "output/partition_width4.bin";
+
+    BinaryPartitionWriter writer(4);
+    BinaryPartitionReader reader(4);
+
+    writer.write(P, path);
+    Partition Q(reader.read(path));
+
+    EXPECT_EQ(Q.numberOfElements(), 4u);
+    EXPECT_EQ(Q[0], 7u);
+    EXPECT_EQ(Q[1], none);
+    EXPECT_EQ(Q[2], 7u);
+    EXPECT_EQ(Q[3], none);
+    EXPECT_EQ(Q.upperBound(), 8u);
+
+    std::filesystem::remove(path);
+}
+
+TEST_F(IOGTest, testBinaryEdgeListPartitionWidth4WithHoles) {
+    // Same truncation of index::none as in BinaryPartitionWriter: the reader turned
+    // 0xFFFFFFFF into a regular cluster id and inflated the upper bound to 2^32.
+    Partition P(4);
+    P.setUpperBound(10);
+    P.addToSubset(7, 0);
+    P.addToSubset(7, 2); // elements 1 and 3 stay unassigned
+
+    std::string path = "output/partition_edgelist_width4.bin";
+
+    BinaryEdgeListPartitionWriter writer(0, 4);
+    BinaryEdgeListPartitionReader reader(0, 4);
+
+    writer.write(P, path);
+    Partition Q(reader.read(path));
+
+    EXPECT_EQ(Q.numberOfElements(), 4u);
+    EXPECT_EQ(Q[0], 7u);
+    EXPECT_EQ(Q[1], none);
+    EXPECT_EQ(Q[2], 7u);
+    EXPECT_EQ(Q[3], none);
+    EXPECT_EQ(Q.upperBound(), 8u);
+
+    std::filesystem::remove(path);
+}
+
 TEST_F(IOGTest, testBinaryEdgeListPartitionWriterAndReader) {
     Partition P(5);
     P.setUpperBound((1ull << 32));
@@ -873,6 +971,61 @@ TEST_F(IOGTest, testNetworkitBinaryTiny01) {
     ASSERT_EQ(G2.numberOfNodes(), G.numberOfNodes());
     ASSERT_EQ(G2.numberOfEdges(), G.numberOfEdges());
     G.forNodes([&](node u) { G.forEdgesOf(u, [&](node v) { ASSERT_TRUE(G2.hasEdge(u, v)); }); });
+}
+
+TEST_F(IOGTest, testNetworkitBinaryEdgeIdBoundRoundTrip) {
+    // Reading an indexed graph must restore its edges, edge ids, and edge id bound
+    // (one past the largest edge id), for both undirected and directed graphs.
+    Graph G(6, true, false);
+    G.addEdge(0, 1, 1.5);
+    G.addEdge(1, 2, 2.0);
+    G.addEdge(2, 2, 3.0); // self-loop
+    G.addEdge(3, 4, 4.0);
+    G.addEdge(4, 0, 0.5);
+    G.indexEdges();
+
+    NetworkitBinaryWriter writer;
+    writer.write(G, "output/binary_undirected_roundtrip");
+
+    NetworkitBinaryReader reader;
+    Graph G2 = reader.read("output/binary_undirected_roundtrip");
+
+    EXPECT_EQ(G2.isDirected(), false);
+    EXPECT_TRUE(G2.isWeighted());
+    EXPECT_EQ(G2.numberOfNodes(), G.numberOfNodes());
+    EXPECT_EQ(G2.numberOfEdges(), G.numberOfEdges());
+    EXPECT_EQ(G2.numberOfSelfLoops(), G.numberOfSelfLoops());
+    EXPECT_EQ(G2.upperEdgeIdBound(), G.upperEdgeIdBound());
+
+    G.forEdges([&](node u, node v, edgeweight w) {
+        ASSERT_TRUE(G2.hasEdge(u, v));
+        EXPECT_DOUBLE_EQ(w, G2.weight(u, v));
+    });
+    G.forNodes([&](node u) { EXPECT_EQ(G.degree(u), G2.degree(u)); });
+
+    std::filesystem::remove("output/binary_undirected_roundtrip");
+
+    // Directed indexed graph: the edge id bound and the ids themselves must survive.
+    Graph D(5, true, true);
+    D.addEdge(0, 1, 1.0);
+    D.addEdge(1, 2, -2.5);
+    D.addEdge(1, 3, 3.0);
+    D.addEdge(3, 4, 4.0);
+    D.indexEdges();
+
+    writer.write(D, "output/binary_directed_roundtrip");
+    Graph D2 = reader.read("output/binary_directed_roundtrip");
+
+    EXPECT_TRUE(D2.isDirected());
+    EXPECT_EQ(D2.numberOfEdges(), D.numberOfEdges());
+    EXPECT_EQ(D2.upperEdgeIdBound(), D.upperEdgeIdBound());
+    D.forEdges([&](node u, node v, edgeweight w) {
+        ASSERT_TRUE(D2.hasEdge(u, v));
+        EXPECT_DOUBLE_EQ(w, D2.weight(u, v));
+        EXPECT_EQ(D.edgeId(u, v), D2.edgeId(u, v));
+    });
+
+    std::filesystem::remove("output/binary_directed_roundtrip");
 }
 
 TEST_F(IOGTest, testNetworkitBinaryTiny01InMemory) {

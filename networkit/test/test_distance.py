@@ -2,6 +2,7 @@
 import numpy as np
 import random
 import math
+import sys
 import unittest
 
 import networkit as nk
@@ -173,6 +174,13 @@ class TestDistance(unittest.TestCase):
 		D.run()
 		self.assertTupleEqual(D.getDiameter(), (5,0))
 
+	def testNeighborhoodFunctionHeuristicSingleNode(self):
+		# run() never terminated (and wrote out of bounds) for a single-node graph.
+		G = nk.Graph(1)
+		nfh = nk.distance.NeighborhoodFunctionHeuristic(G)
+		nfh.run()
+		self.assertEqual(len(nfh.getNeighborhoodFunction()), 0)
+
 	def testEccentricity(self):
 		E = nk.distance.Eccentricity()
 		E.getValue(self.LL, 0)
@@ -289,6 +297,22 @@ class TestDistance(unittest.TestCase):
 				if g.isWeighted():
 					self.assertLessEqual(len(algo.getNodesSortedByDistance()), g.numberOfNodes())
 				self.assertLessEqual(1.0, algo.numberOfPaths(targets[nTargets-1]))
+
+	def testMultiTargetGetDistance(self):
+		# STSP::getDistance() returned an uninitialized value for multi-target
+		# searches: always 0.0, even when no target was reachable.
+		G = nk.Graph(4)
+		G.addEdge(0, 1)
+		G.addEdge(1, 2)
+		b = nk.distance.MultiTargetBFS(G, 0, [3])
+		b.run()
+		self.assertEqual(b.getDistance(), sys.float_info.max)
+		d = nk.distance.MultiTargetDijkstra(G, 0, [3])
+		d.run()
+		self.assertEqual(d.getDistance(), sys.float_info.max)
+		c = nk.distance.MultiTargetBFS(G, 0, [2])
+		c.run()
+		self.assertEqual(c.getDistance(), 2.0)
 
 	def testDynSSSP(self):
 		for g in self.genERGraphs():
@@ -544,6 +568,41 @@ class TestDistance(unittest.TestCase):
 		self.assertAlmostEqual(d[0][2], 5.0)
 		self.assertAlmostEqual(d[1][0], 2.0)
 		self.assertAlmostEqual(d[0][0], 0.0)
+
+	def testFloydWarshall_deletedNodes(self):
+		G = nk.Graph(5, weighted=True)
+		G.addEdge(0, 1, 2.0)
+		G.addEdge(1, 2, 3.0)
+		G.addEdge(3, 4, 1.0)
+		G.removeNode(3)
+		fw = nk.distance.FloydWarshall(G)
+		fw.run()
+		self.assertAlmostEqual(fw.getDistance(0, 2), 5.0)
+		self.assertFalse(fw.isNodeInNegativeCycle(0))
+		d = fw.getDistances()
+		self.assertEqual(len(d), 5)
+		self.assertEqual(len(d[0]), 5)
+
+	def testDynBFSEdgeInsertionBeyondMaxDistance(self):
+		# Nodes queued at levels >= the previously reached maximum distance used to be
+		# dropped, leaving nodes reachable via the new edge at infinity.
+		ev_type = nk.dynamics.GraphEventType
+
+		for edges, new_edge in ((((0, 1), (1, 2), (2, 3)), (3, 4)),
+		                        (((0, 1), (2, 3)), (1, 2))):
+			with self.subTest(edges=edges, new_edge=new_edge):
+				G = nk.Graph(5)
+				for u, v in edges:
+					G.addEdge(u, v)
+				dyn = nk.distance.DynBFS(G, 0)
+				dyn.run()
+				u, v = new_edge
+				G.addEdge(u, v)
+				dyn.update(nk.dynamics.GraphEvent(ev_type.EDGE_ADDITION, u, v, 1.0))
+				bfs = nk.distance.BFS(G, 0)
+				bfs.run()
+				self.assertEqual(dyn.getDistances(), bfs.getDistances())
+
 
 if __name__ == "__main__":
 	unittest.main()

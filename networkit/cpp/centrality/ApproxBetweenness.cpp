@@ -19,12 +19,20 @@
 #include <cmath>
 #include <memory>
 #include <omp.h>
+#include <stdexcept>
 
 namespace NetworKit {
 
 ApproxBetweenness::ApproxBetweenness(const Graph &G, double epsilon, double delta,
                                      double universalConstant)
-    : Centrality(G, true), epsilon(epsilon), delta(delta), universalConstant(universalConstant) {}
+    : Centrality(G, true), epsilon(epsilon), delta(delta), universalConstant(universalConstant) {
+    if (!(epsilon > 0.0) || !(delta > 0.0 && delta < 1.0) || !(universalConstant > 0.0)
+        || !std::isfinite(universalConstant)) {
+        throw std::invalid_argument(
+            "ApproxBetweenness: epsilon and universalConstant must be positive and delta must "
+            "lie in (0, 1)");
+    }
+}
 
 void ApproxBetweenness::run() {
     Aux::SignalHandler handler;
@@ -47,10 +55,14 @@ void ApproxBetweenness::run() {
 
     INFO("taking ", r, " path samples");
     handler.assureRunning();
+    // Placeholder source for the per-thread SSSP objects; it must be an existing node
+    // because the SSSP constructor validates it (the real source is set per sample).
+    const node initialSource = *G.nodeRange().begin();
 #pragma omp parallel
     {
-        auto ssspPtr = G.isWeighted() ? std::unique_ptr<SSSP>(new Dijkstra(G, 0, true, false))
-                                      : std::unique_ptr<SSSP>(new BFS(G, 0, true, false));
+        auto ssspPtr = G.isWeighted()
+                           ? std::unique_ptr<SSSP>(new Dijkstra(G, initialSource, true, false))
+                           : std::unique_ptr<SSSP>(new BFS(G, initialSource, true, false));
 
 #pragma omp for
         for (omp_index i = 1; i <= static_cast<omp_index>(r); i++) {

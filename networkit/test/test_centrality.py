@@ -7,6 +7,7 @@ import numpy as np
 import scipy
 import random
 from contextlib import contextmanager
+from itertools import permutations, product
 
 @contextmanager
 def run_single_thread():
@@ -174,6 +175,124 @@ class TestCentrality(unittest.TestCase):
         self.assertEqual(len(CLL.edgeScores()), 0)
         self.assertAlmostEqual(CLL.centralization(), 1.22, 2)
         self.assertEqual(CLL.maximum(), 28.0)
+
+    def testBetweennessNormalizationSmallN(self):
+        # Normalization divided by (n - 1) * (n - 2), which is 0 for n < 3:
+        # every normalized score was NaN (0/0).
+        s = nk.centrality.Betweenness(nk.Graph(1), True)
+        s.run()
+        self.assertEqual(s.scores(), [0.0])
+
+        p = nk.centrality.Betweenness(nk.Graph(2), True)
+        p.run()
+        self.assertEqual(p.scores(), [0.0, 0.0])
+
+        w = nk.Graph(2, True)
+        w.addEdge(0, 1, 2.0)
+        b = nk.centrality.Betweenness(w, True)
+        b.run()
+        self.assertEqual(b.scores(), [0.0, 0.0])
+
+    def testPercolationCentralityAgainstShortestPathEnumeration(self):
+        # With these weights, 0 -> 3 has two shortest paths, and so has 5 -> 1 if undirected.
+        weights = {(0, 1): 1, (0, 2): 2, (1, 3): 2, (2, 3): 1, (3, 5): 1, (5, 1): 3, (3, 3): 1}
+        for weighted, directed in product([False, True], repeat=2):
+            with self.subTest(weighted=weighted, directed=directed):
+                G = nk.Graph(7, weighted=weighted, directed=directed)
+                G.removeNode(4)
+                for (u, v), weight in weights.items():
+                    G.addEdge(u, v, weight)
+                states = [0.2, 0.5, 0.0, 0.8, 1.0, 0.3, 0.4]
+                nodes = list(G.iterNodes())
+
+                def simple_paths(path, target):
+                    if path[-1] == target:
+                        yield path
+                        return
+                    for w in G.iterNeighbors(path[-1]):
+                        if w not in path:
+                            yield from simple_paths(path + [w], target)
+
+                def path_length(path):
+                    return sum(G.weight(u, v) for u, v in zip(path, path[1:]))
+
+                expected = [0.0] * G.upperNodeIdBound()
+                for s, t in permutations(nodes, 2):
+                    paths = list(simple_paths([s], t))
+                    if not paths:
+                        continue
+                    shortest_length = min(map(path_length, paths))
+                    shortest_paths = [p for p in paths if path_length(p) == shortest_length]
+                    for v in nodes:
+                        fraction = sum(v in p[1:-1] for p in shortest_paths) / len(shortest_paths)
+                        other_state = sum(states[w] for w in nodes if w != v)
+                        expected[v] += fraction * states[s] / other_state / (len(nodes) - 2)
+
+                algorithm = nk.centrality.PercolationCentrality(G, states).run()
+                np.testing.assert_allclose(algorithm.scores(), expected, rtol=1e-12)
+                np.testing.assert_allclose(algorithm.run().scores(), expected, rtol=1e-12)
+
+                uniform = nk.centrality.PercolationCentrality(G, [0.5] * 7).run()
+                betweenness = nk.centrality.Betweenness(G, normalized=True).run()
+                np.testing.assert_allclose(uniform.scores(), betweenness.scores(), rtol=1e-12)
+
+    def testPercolationCentralityDegenerateStates(self):
+        for n in [0, 1, 2, 3]:
+            with self.subTest(n=n):
+                G = nk.Graph(n)
+                for u in range(n - 1):
+                    G.addEdge(u, u + 1)
+                self.assertEqual(
+                    nk.centrality.PercolationCentrality(G, [0.0] * n).run().scores(),
+                    [0.0] * n,
+                )
+                if n < 3:
+                    self.assertEqual(
+                        nk.centrality.PercolationCentrality(G, [1.0] * n).run().scores(),
+                        [0.0] * n,
+                    )
+
+    def testPercolationCentralityTinyState(self):
+        G = nk.Graph(3)
+        G.addEdge(0, 1)
+        G.addEdge(1, 2)
+        # The middle node's state is excluded from its own denominator.
+        for source_state, expected in [(0.0, 0.0), (math.ulp(0.0), 1.0)]:
+            algorithm = nk.centrality.PercolationCentrality(G, [source_state, 1.0, 0.0])
+            self.assertEqual(algorithm.run().scores(), [0.0, expected, 0.0])
+
+    def testPercolationCentralityRejectsInvalidInput(self):
+        G = nk.Graph(3)
+        invalid_states = [[0.0] * 2, [0.0] * 4]
+        invalid_states.extend([0.0, 0.0, x] for x in [-0.1, 1.1, math.inf, math.nan])
+        for states in invalid_states:
+            with self.subTest(states=states):
+                with self.assertRaises(ValueError):
+                    nk.centrality.PercolationCentrality(G, states)
+
+    def testBetweennessDegenerateGraphs(self):
+        # An empty graph or a graph whose node 0 is deleted used to abort the
+        # interpreter: the placeholder SSSP source 0 is validated and throws
+        # inside an OpenMP region.
+        bc = nk.centrality.Betweenness(nk.Graph(0))
+        bc.run()
+        self.assertEqual(bc.scores(), [])
+        abc = nk.centrality.ApproxBetweenness(nk.Graph(0), epsilon=0.1)
+        abc.run()
+        self.assertEqual(abc.scores(), [])
+
+        G = nk.Graph(5)
+        G.removeNode(0)
+        G.addEdge(1, 2)
+        G.addEdge(2, 3)
+        G.addEdge(3, 4)  # diameter 3, so ApproxBetweenness samples paths
+        bc = nk.centrality.Betweenness(G)
+        bc.run()
+        # Unnormalized scores count both (s, t) and (t, s) on undirected graphs.
+        self.assertEqual(bc.scores(), [0.0, 0.0, 4.0, 4.0, 0.0])
+        abc = nk.centrality.ApproxBetweenness(G, epsilon=0.1)
+        abc.run()
+        self.assertTrue(all(math.isfinite(s) for s in abc.scores()))
 
     def testCloseness(self):
         CL = nk.centrality.Closeness(
@@ -638,6 +757,25 @@ class TestCentrality(unittest.TestCase):
         LCC.run()
         self.assertEqual(len(LC.ranking()), len(LCC.ranking()))
 
+    def testLaplacianCentralityDegenerateGraphs(self):
+        # Normalized Laplacian centrality must not return nan on graphs without
+        # edges, on isolated nodes, or on empty graphs (issue #1487).
+        G = nk.Graph(3)
+        scores = nk.centrality.LaplacianCentrality(G, True).run().scores()
+        self.assertEqual(scores, [0.0] * 3)
+
+        G = nk.Graph(4, True)
+        G.addEdge(0, 1, 2.0)
+        G.removeNode(3)
+        unnorm = nk.centrality.LaplacianCentrality(G, False).run()
+        self.assertEqual(unnorm.score(0), 16.0)
+        self.assertEqual(unnorm.score(1), 16.0)
+        self.assertEqual(unnorm.score(2), 0.0)
+        norm = nk.centrality.LaplacianCentrality(G, True).run()
+        self.assertEqual(norm.score(0), 1.0)
+        self.assertEqual(norm.score(1), 1.0)
+        self.assertEqual(norm.score(2), 0.0)
+
     def testLocalClustetingCoefficient(self):
         LCC = nk.centrality.LocalClusteringCoefficient(self.L)
         LCC.run()
@@ -828,6 +966,26 @@ class TestCentrality(unittest.TestCase):
         testTopKRanking(False)
         testTopKRanking(True)
 
+    def testTopClosenessDegenerateInputs(self):
+        # Issue #1483: results were padded with default entries when fewer than k
+        # nodes were analyzed, returning duplicate node ids with closeness 0.
+        G1 = nk.Graph(5)
+        G1.addEdge(0, 1)
+        for G in (nk.Graph(3), G1):
+            for k in (1, 2, G.numberOfNodes()):
+                TC = nk.centrality.TopCloseness(G, k)
+                TC.run()
+                topk = TC.topkNodesList()
+                self.assertEqual(len(topk), k)
+                self.assertEqual(len(topk), len(TC.topkScoresList()))
+                self.assertEqual(len(topk), len(set(topk)))
+        self.assertEqual(nk.centrality.TopCloseness(nk.Graph(3), 2).run().topkNodesList(), [0, 1])
+
+        with self.assertRaises(RuntimeError):
+            nk.centrality.TopCloseness(nk.Graph(5), 6)
+        with self.assertRaises(RuntimeError):
+            nk.centrality.TopCloseness(nk.Graph(5), 0)
+
     def testTopHarmonicCloseness(self):
         CC = nk.centrality.HarmonicCloseness(self.L, False)
         CC.run()
@@ -849,6 +1007,47 @@ class TestCentrality(unittest.TestCase):
                 thc.topkScoresList(True), sorted(scores, reverse=True)
             ):
                 self.assertAlmostEqual(score_thc, score, delta=tol)
+
+
+class TestApproxElectricalClosenessParameters(unittest.TestCase):
+    def testInvalidEpsilonAndKappa(self):
+        # epsilon == 0 divides by zero in the number of USTs to sample and run() never
+        # terminated.
+        G = nk.Graph(5)
+        for u, v in [(0, 1), (1, 2), (2, 3), (3, 4)]:
+            G.addEdge(u, v)
+
+        with self.assertRaises(ValueError):
+            nk.centrality.ApproxElectricalCloseness(G, 0.0)
+        with self.assertRaises(ValueError):
+            nk.centrality.ApproxElectricalCloseness(G, 0.1, 1.0)
+
+        apx = nk.centrality.ApproxElectricalCloseness(G, 0.5, 0.5)
+        apx.run()
+        self.assertEqual(len(apx.getDiagonal()), G.numberOfNodes())
+
+
+class TestCentralityParameterValidation(unittest.TestCase):
+    def testInvalidSamplingParameters(self):
+        # ApproxBetweenness/DynApproxBetweenness with epsilon == 0 sampled forever
+        # (the number of samples is proportional to 1/epsilon^2); EstimateBetweenness
+        # and ApproxCloseness with zero samples divided by zero.
+        G = nk.Graph(6)
+        for u, v in [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5)]:
+            G.addEdge(u, v)
+
+        with self.assertRaises(ValueError):
+            nk.centrality.ApproxBetweenness(G, 0.0, 0.1)
+        with self.assertRaises(ValueError):
+            nk.centrality.ApproxBetweenness(G, 0.01, 0.0)
+        with self.assertRaises(ValueError):
+            nk.centrality.DynApproxBetweenness(G, 0.0, 0.1)
+        with self.assertRaises(ValueError):
+            nk.centrality.EstimateBetweenness(G, 0)
+        with self.assertRaises(ValueError):
+            nk.centrality.ApproxCloseness(G, 0)
+        with self.assertRaises(ValueError):
+            nk.centrality.ApproxCloseness(G, 6, -1.0)
 
 
 if __name__ == "__main__":

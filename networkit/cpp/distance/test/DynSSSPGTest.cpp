@@ -21,6 +21,23 @@ namespace NetworKit {
 
 class DynSSSPGTest : public testing::Test {};
 
+namespace {
+
+void expectBFSAfterInsertion(Graph &G, node u, node v) {
+    DynBFS dbfs(G, 0);
+    dbfs.run();
+    G.addEdge(u, v);
+    dbfs.update(GraphEvent(GraphEvent::EDGE_ADDITION, u, v));
+    BFS bfs(G, 0);
+    bfs.run();
+    G.forNodes([&](node i) -> void {
+        EXPECT_EQ(bfs.distance(i), dbfs.distance(i));
+        EXPECT_EQ(bfs.numberOfPaths(i), dbfs.numberOfPaths(i));
+    });
+}
+
+} // namespace
+
 TEST_F(DynSSSPGTest, testDynDijkstraThrowsForInvalidSource) {
     Graph emptyGraph(0);
     EXPECT_THROW(DynDijkstra(emptyGraph, 0), std::runtime_error);
@@ -67,6 +84,35 @@ TEST_F(DynSSSPGTest, testDynamicBFS_1edge) {
         EXPECT_EQ(bfs.distance(i), dbfs.distance(i));
         EXPECT_EQ(bfs.numberOfPaths(i), dbfs.numberOfPaths(i));
     });
+}
+
+TEST_F(DynSSSPGTest, testDynamicBFSInsertionBeyondMaxDistance) {
+    /* Chain:
+        0 -- 1 -- 2 -- 3   4
+        Inserting (3, 4) extends the shortest-path tree beyond the previously
+        reached maximum distance, which used to be dropped by the update loop.
+     */
+    Graph G(5);
+
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+
+    expectBFSAfterInsertion(G, 3, 4);
+}
+
+TEST_F(DynSSSPGTest, testDynamicBFSInsertionWithMaxDistanceOne) {
+    /* Graph:
+        0 -- 1   2 -- 3
+        The maximum distance is 1, so the update loop used not to run at all and
+        inserting (1, 2) left nodes 2 and 3 at infinity.
+     */
+    Graph G(4);
+
+    G.addEdge(0, 1);
+    G.addEdge(2, 3);
+
+    expectBFSAfterInsertion(G, 1, 2);
 }
 
 TEST_F(DynSSSPGTest, testDynamicBFSEdgeDeletion) {

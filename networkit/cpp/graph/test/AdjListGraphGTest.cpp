@@ -1,6 +1,9 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <cstdint>
+#include <stdexcept>
+#include <type_traits>
 #include <vector>
 
 #include <networkit/Globals.hpp>
@@ -8,6 +11,9 @@
 
 namespace NetworKit {
 namespace {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 MATCHER_P2(EdgeEq, expectedU, expectedV, "") {
     return arg.u == expectedU && arg.v == expectedV;
@@ -71,23 +77,89 @@ TYPED_TEST_P(AdjListGraphGTest, testNodeAndEdgeIterators) {
                                            WeightedEdgeEq(NodeT{1}, NodeT{2}, secondWeight)));
 }
 
+TYPED_TEST_P(AdjListGraphGTest, testWeightedDegreeSums) {
+    using GraphT = AdjListGraph<typename TestFixture::NodeT, typename TestFixture::EdgeWeightT>;
+    for (bool indexed : {false, true}) {
+        GraphT G(5, TypeParam::weighted, TypeParam::directed);
+        G.addEdge(0, 1, 7);
+        G.addEdge(0, 2, 11);
+        G.addEdge(3, 0, 13);
+        if (indexed) {
+            G.indexEdges();
+        }
+
+        const auto expectedOut =
+            TypeParam::weighted ? (TypeParam::directed ? 18 : 31) : (TypeParam::directed ? 2 : 3);
+        const auto expectedIn =
+            TypeParam::weighted ? (TypeParam::directed ? 13 : 31) : (TypeParam::directed ? 1 : 3);
+        EXPECT_EQ(G.weightedDegree(0), expectedOut);
+        EXPECT_EQ(G.weightedDegreeIn(0), expectedIn);
+        EXPECT_EQ(G.weightedDegree(0, true), expectedOut);
+        EXPECT_EQ(G.weightedDegreeIn(0, true), expectedIn);
+        EXPECT_EQ(G.weightedDegree(4), 0);
+        EXPECT_EQ(G.weightedDegreeIn(4), 0);
+        EXPECT_EQ(G.totalEdgeWeight(), TypeParam::weighted ? 31 : 3);
+    }
+}
+
+TYPED_TEST_P(AdjListGraphGTest, testWeightedDegreeSelfLoops) {
+    using GraphT = AdjListGraph<typename TestFixture::NodeT, typename TestFixture::EdgeWeightT>;
+    for (bool indexed : {false, true}) {
+        GraphT G(5, TypeParam::weighted, TypeParam::directed);
+        G.addEdge(0, 1, 7);
+        G.addEdge(0, 2, 11);
+        G.addEdge(3, 0, 13);
+        G.addEdge(0, 0, 17);
+        G.addEdge(4, 4, 19);
+        if (indexed) {
+            G.indexEdges();
+        }
+
+        const auto expectedOut =
+            TypeParam::weighted ? (TypeParam::directed ? 35 : 48) : (TypeParam::directed ? 3 : 4);
+        const auto expectedIn =
+            TypeParam::weighted ? (TypeParam::directed ? 30 : 48) : (TypeParam::directed ? 2 : 4);
+        const auto loopWeight = TypeParam::weighted ? 17 : 1;
+        EXPECT_EQ(G.weightedDegree(0), expectedOut);
+        EXPECT_EQ(G.weightedDegreeIn(0), expectedIn);
+        EXPECT_EQ(G.weightedDegree(0, true), expectedOut + loopWeight);
+        EXPECT_EQ(G.weightedDegreeIn(0, true), expectedIn + loopWeight);
+        EXPECT_EQ(G.weightedDegree(4), TypeParam::weighted ? 19 : 1);
+        EXPECT_EQ(G.weightedDegreeIn(4), TypeParam::weighted ? 19 : 1);
+        EXPECT_EQ(G.weightedDegree(4, true), TypeParam::weighted ? 38 : 2);
+        EXPECT_EQ(G.weightedDegreeIn(4, true), TypeParam::weighted ? 38 : 2);
+    }
+}
+
 TYPED_TEST_P(AdjListGraphGTest, testRemoveRestoreNodeGuards) {
-    using Graph = AdjListGraph<typename TestFixture::NodeT, typename TestFixture::EdgeWeightT>;
+    using GraphT = AdjListGraph<typename TestFixture::NodeT, typename TestFixture::EdgeWeightT>;
     using NodeT = typename TestFixture::NodeT;
 
-    Graph G(2, TypeParam::weighted, TypeParam::directed);
+    GraphT G(2, TypeParam::weighted, TypeParam::directed);
     G.removeNode(NodeT{0});
-    EXPECT_THROW(G.removeNode(NodeT{0}), std::invalid_argument); // would underflow node count
+    EXPECT_THAT([&]() -> void { G.removeNode(NodeT{0}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("does not exist")));
     EXPECT_EQ(G.numberOfNodes(), 1u);
-    EXPECT_THROW(G.removeNode(NodeT{10}), std::invalid_argument);
+    EXPECT_THAT([&]() -> void { G.removeNode(NodeT{10}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("out of range")));
 
     G.restoreNode(NodeT{0});
-    EXPECT_THROW(G.restoreNode(NodeT{0}), std::invalid_argument); // would inflate node count
-    EXPECT_THROW(G.restoreNode(NodeT{10}), std::invalid_argument);
+    EXPECT_THAT([&]() -> void { G.restoreNode(NodeT{0}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("already exists")));
+    EXPECT_THAT([&]() -> void { G.restoreNode(NodeT{10}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("out of range")));
     EXPECT_EQ(G.numberOfNodes(), 2u);
+
+    if constexpr (std::is_signed_v<NodeT>) {
+        EXPECT_THAT([&]() -> void { G.removeNode(NodeT{-1}); },
+                    ThrowsMessage<std::invalid_argument>(HasSubstr("out of range")));
+        EXPECT_THAT([&]() -> void { G.restoreNode(NodeT{-1}); },
+                    ThrowsMessage<std::invalid_argument>(HasSubstr("out of range")));
+    }
 }
 
 REGISTER_TYPED_TEST_SUITE_P(AdjListGraphGTest, testDefaultConstructor, testNodeAndEdgeIterators,
+                            testWeightedDegreeSums, testWeightedDegreeSelfLoops,
                             testRemoveRestoreNodeGuards);
 
 using AdjListTestTypes = ::testing::Types<
@@ -96,7 +168,9 @@ using AdjListTestTypes = ::testing::Types<
     AdjListConfig<int, float, false, false>, AdjListConfig<int, float, true, false>,
     AdjListConfig<int, float, false, true>, AdjListConfig<int, float, true, true>,
     AdjListConfig<int, int, false, false>, AdjListConfig<int, int, true, false>,
-    AdjListConfig<int, int, false, true>, AdjListConfig<int, int, true, true>>;
+    AdjListConfig<int, int, false, true>, AdjListConfig<int, int, true, true>,
+    AdjListConfig<uint64_t, uint64_t, false, false>, AdjListConfig<uint64_t, uint64_t, true, false>,
+    AdjListConfig<uint64_t, uint64_t, false, true>, AdjListConfig<uint64_t, uint64_t, true, true>>;
 
 INSTANTIATE_TYPED_TEST_SUITE_P(TestAdjListGraph, AdjListGraphGTest, AdjListTestTypes, );
 
