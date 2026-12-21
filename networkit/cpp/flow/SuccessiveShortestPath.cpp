@@ -69,13 +69,16 @@ SuccessiveShortestPathMinCostFlow::SuccessiveShortestPathMinCostFlow(const Graph
 }
 
 std::vector<SuccessiveShortestPathMinCostFlow::cost>
-SuccessiveShortestPathMinCostFlow::computeNodePotentials(count nodeIdBound) const {
-    // Apply Bellman-Ford to compute node potentials/distances (dealing with negative weights/costs)
+SuccessiveShortestPathMinCostFlow::computeNodePotentials(
+    count nodeIdBound, const Graph::EdgeDoubleAttribute &capacities) const {
+    // Apply Bellman-Ford to compute node potentials/distances (dealing with negative
+    // weights/costs). An edge without capacity is not part of the residual network, so it does not
+    // count.
     std::vector<cost> nodePotential(nodeIdBound, 0.0);
     for (count i = 1; i < residualGraph.numberOfNodes(); ++i) {
         bool updated = false;
-        residualGraph.forEdges([&](node u, node v, cost cost, edgeid) {
-            if (nodePotential[u] + cost < nodePotential[v]) {
+        residualGraph.forEdges([&](node u, node v, cost cost, edgeid eid) {
+            if (capacities.get(eid) > epsilon && nodePotential[u] + cost < nodePotential[v]) {
                 updated = true;
                 nodePotential[v] = nodePotential[u] + cost;
             }
@@ -87,8 +90,8 @@ SuccessiveShortestPathMinCostFlow::computeNodePotentials(count nodeIdBound) cons
     // negative cycle detection
     // Note: We can not throw in parallel loop since it will terminate the program
     bool negativeCycleDetected = false;
-    residualGraph.parallelForEdges([&](node u, node v, cost cost, edgeid) {
-        if (nodePotential[u] + cost < nodePotential[v]) {
+    residualGraph.parallelForEdges([&](node u, node v, cost cost, edgeid eid) {
+        if (capacities.get(eid) > epsilon && nodePotential[u] + cost < nodePotential[v]) {
             negativeCycleDetected = true;
         }
     });
@@ -172,7 +175,7 @@ void SuccessiveShortestPathMinCostFlow::run() {
     flows = residualGraph.getEdgeDoubleAttribute(FLOW);
     auto supply = residualGraph.getNodeDoubleAttribute(supplyAttributeName);
 
-    std::vector<cost> nodePotential = computeNodePotentials(nodeIdBound);
+    std::vector<cost> nodePotential = computeNodePotentials(nodeIdBound, capacities);
 
     // Prepare Dijkstra data structures
     std::vector<cost> distances(nodeIdBound);

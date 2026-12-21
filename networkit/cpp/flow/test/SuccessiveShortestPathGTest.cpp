@@ -45,7 +45,7 @@ protected:
         auto &G = solver.residualGraph;
         solver.flows = G.getEdgeDoubleAttribute(solver.FLOW);
         const auto capacities = G.getEdgeDoubleAttribute(capacityName);
-        auto potentials = solver.computeNodePotentials(G.upperNodeIdBound());
+        auto potentials = solver.computeNodePotentials(G.upperNodeIdBound(), capacities);
         std::vector<double> distances(G.upperNodeIdBound());
         std::vector<node> parentNode(G.upperNodeIdBound());
         std::vector<edgeid> parentEdge(G.upperNodeIdBound());
@@ -826,6 +826,25 @@ TEST_F(SuccessiveShortestPathGTest, testGraphWithRemovedNodes) {
     EXPECT_DOUBLE_EQ(flow.get(G.edgeId(0, 8)), 1.0);
     EXPECT_DOUBLE_EQ(flow.get(G.edgeId(8, 9)), 1.0);
     checkFlowConservation(G, flow);
+}
+
+TEST_F(SuccessiveShortestPathGTest, testIgnoresNegativeCycleWithoutCapacity) {
+    Graph G(2, /*weighted=*/true, /*directed=*/true);
+    G.indexEdges();
+    auto capacities = G.attachEdgeDoubleAttribute(capacityName);
+    auto supply = G.attachNodeDoubleAttribute(supplyName);
+    supply.set(0, 1.0);
+    supply.set(1, -1.0);
+    addCostAndCapacity(G, capacities, 0, 1, /*cost*/ 1.0, /*capacity*/ 1.0);
+    // The cycle 0 -> 1 -> 0 has negative cost, but no flow can use this edge.
+    addCostAndCapacity(G, capacities, 1, 0, /*cost*/ -5.0, /*capacity*/ 0.0);
+
+    SuccessiveShortestPathMinCostFlow solver(G, capacityName, supplyName);
+    solver.run();
+    EXPECT_DOUBLE_EQ(solver.getTotalCost(), 1.0);
+    const auto flow = solver.getFlow();
+    EXPECT_DOUBLE_EQ(flow.get(G.edgeId(0, 1)), 1.0);
+    EXPECT_DOUBLE_EQ(flow.get(G.edgeId(1, 0)), 0.0);
 }
 
 } // namespace NetworKit
