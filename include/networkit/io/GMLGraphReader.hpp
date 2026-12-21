@@ -25,6 +25,8 @@ public:
      * @param[in]  path  file path
      *
      * @param[out]  the graph read from file
+     *
+     * @throws std::runtime_error if an edge weight is not a finite number.
      */
     Graph read(std::string_view path) override;
 };

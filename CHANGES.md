@@ -3,6 +3,14 @@
 
 API-breaking changes are extracted and filtered by using [ABI-compliance checker](https://lvc.github.io/abi-compliance-checker/) together with [ABI-dumper](https://github.com/lvc/abi-dumper) for C++ core-library and the Cython-interface. Native Python-code functions are covered by diffs.
 
+## Unreleased
+
+### Behavior changes
+
+- GML I/O
+  - `GMLGraphReader` now reads edge `weight` attributes and returns a weighted graph when they are present. Previously all weights were dropped. Reading a GML file throws `std::runtime_error` if an edge `weight` is not a finite number: `nan`, `inf`, a value that does not parse (such as `abc`), or a value out of range (such as `1e400`).
+  - `GMLGraphWriter` now writes edge `weight` attributes for weighted graphs.
+
 ## Changes in NetworKit 11.0
 
 ### Function/Class removed

@@ -65,7 +65,13 @@
 
 #include <tlx/unused.hpp>
 
+#include "IOTestUtils.hpp"
+
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
+using TestUtils::TemporaryDirectory;
 
 class IOGTest : public testing::Test {};
 
@@ -682,6 +688,104 @@ TEST_F(IOGTest, testGMLGraphReaderDirected) {
     EXPECT_TRUE(G.isDirected());
     EXPECT_FALSE(G.hasEdge(2, 0));
     EXPECT_FALSE(G.hasEdge(1, 0));
+}
+
+TEST_F(IOGTest, testGMLGraphWeightedRoundTripUndirected) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.path("weighted_undirected.gml");
+    Graph G(3, true, false);
+    G.addEdge(0, 1, 2.5);
+    G.addEdge(1, 2, 0.1234567890123);
+
+    GMLGraphWriter writer;
+    writer.write(G, path);
+    GMLGraphReader reader;
+    Graph H = reader.read(path);
+
+    EXPECT_EQ(H.numberOfNodes(), 3u);
+    EXPECT_EQ(H.numberOfEdges(), 2u);
+    EXPECT_FALSE(H.isDirected());
+    EXPECT_TRUE(H.isWeighted()) << "weights were dropped in the GML round trip";
+    EXPECT_DOUBLE_EQ(H.weight(0, 1), 2.5);
+    EXPECT_DOUBLE_EQ(H.weight(1, 2), 0.1234567890123);
+}
+
+TEST_F(IOGTest, testGMLGraphWeightedRoundTripDirected) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.path("weighted_directed.gml");
+    Graph D(3, true, true);
+    D.addEdge(2, 0, 7.25);
+
+    GMLGraphWriter writer;
+    writer.write(D, path);
+    GMLGraphReader reader;
+    Graph H = reader.read(path);
+
+    EXPECT_EQ(H.numberOfEdges(), 1u);
+    EXPECT_TRUE(H.isDirected());
+    EXPECT_TRUE(H.isWeighted()) << "weights were dropped in the GML round trip";
+    EXPECT_DOUBLE_EQ(H.weight(2, 0), 7.25);
+    EXPECT_FALSE(H.hasEdge(0, 2));
+}
+
+TEST_F(IOGTest, testGMLGraphUnweightedRoundTrip) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.path("unweighted.gml");
+    Graph G(3);
+    G.addEdge(0, 1);
+
+    GMLGraphWriter writer;
+    writer.write(G, path);
+    GMLGraphReader reader;
+    Graph H = reader.read(path);
+
+    EXPECT_FALSE(H.isWeighted());
+    EXPECT_EQ(H.numberOfEdges(), 1u);
+    EXPECT_TRUE(H.hasEdge(0, 1));
+}
+
+TEST_F(IOGTest, testGMLGraphReaderPartialWeights) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.writeFile(
+        "partial_weights.gml",
+        "graph [\n  node [\n    id 0\n  ]\n  node [\n    id 1\n  ]\n  node [\n    id 2\n  ]\n"
+        "  edge [\n    source 0\n    target 1\n    weight 2.5\n  ]\n"
+        "  edge [\n    source 1\n    target 2\n  ]\n]\n");
+
+    GMLGraphReader reader;
+    Graph G = reader.read(path);
+
+    EXPECT_TRUE(G.isWeighted());
+    EXPECT_EQ(G.numberOfEdges(), 2u);
+    EXPECT_DOUBLE_EQ(G.weight(0, 1), 2.5);
+    EXPECT_DOUBLE_EQ(G.weight(1, 2), defaultEdgeWeight);
+}
+
+TEST_F(IOGTest, testGMLGraphReaderRejectsUnparsableWeight) {
+    const TemporaryDirectory directory;
+    for (const char *weight : {"abc", "1e400", "1.5x"}) {
+        const std::string path = directory.writeFile(
+            "unparsable_weight.gml", "graph [\n  node [\n    id 0\n  ]\n  node [\n    id 1\n  ]\n"
+                                     "  edge [\n    source 0\n    target 1\n    weight "
+                                         + std::string(weight) + "\n  ]\n]\n");
+        GMLGraphReader reader;
+        EXPECT_THAT([&]() -> void { reader.read(path); },
+                    ThrowsMessage<std::runtime_error>(
+                        HasSubstr("GML edge weight is not a number or out of range")));
+    }
+}
+
+TEST_F(IOGTest, testGMLGraphReaderRejectsNonFiniteWeight) {
+    const TemporaryDirectory directory;
+    for (const char *weight : {"nan", "inf"}) {
+        const std::string path = directory.writeFile(
+            "nonfinite_weight.gml", "graph [\n  node [\n    id 0\n  ]\n  node [\n    id 1\n  ]\n"
+                                    "  edge [\n    source 0\n    target 1\n    weight "
+                                        + std::string(weight) + "\n  ]\n]\n");
+        GMLGraphReader reader;
+        EXPECT_THAT([&]() -> void { reader.read(path); },
+                    ThrowsMessage<std::runtime_error>(HasSubstr("GML edge weight must be finite")));
+    }
 }
 
 TEST_F(IOGTest, testGraphToolBinaryReader) {
