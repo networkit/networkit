@@ -15,8 +15,6 @@ std::vector<bool> Luby::run(const Graph &G) {
     if (G.isDirected()) {
         throw std::runtime_error("current implementation can only deal with undirected graphs");
     }
-    // The vectors are indexed by node id, so they must be sized after the node id
-    // bound: on graphs with deleted nodes numberOfNodes() < upperNodeIdBound().
     std::vector<bool> I(G.upperNodeIdBound(), false); // independent set $I = \emptyset$
     // instead of pruning the graph, store here whether a node in G is still in G'
     std::vector<bool> V(G.upperNodeIdBound(), false);

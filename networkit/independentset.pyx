@@ -44,7 +44,7 @@ cdef class IndependentSetFinder:
 		Returns
 		-------
 		list(bool)
-			A list of bools.
+			A list of bools of length G.upperNodeIdBound().
 		"""
 		return self._this.run(G._this)
 

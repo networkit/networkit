@@ -5,8 +5,7 @@
  *      Author: Christian Staudt (christian.staudt@kit.edu)
  */
 
-#include <algorithm>
-
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/auxiliary/Log.hpp>
@@ -15,6 +14,8 @@
 #include <networkit/independentset/Luby.hpp>
 
 namespace NetworKit {
+
+using ::testing::SizeIs;
 
 class IndependentSetGTest : public testing::Test {};
 
@@ -74,20 +75,15 @@ TEST_F(IndependentSetGTest, debugLubyWithSelfLoops) {
 }
 
 TEST_F(IndependentSetGTest, testLubyWithDeletedNodes) {
-    // The internal vectors used to be sized after numberOfNodes() while being indexed by
-    // node id, which accessed memory out of bounds on graphs with deleted nodes.
-    Graph G(10);
+    Graph G(4);
     G.addEdge(1, 2);
     G.addEdge(2, 3);
-    G.addEdge(3, 4);
-    for (node u = 5; u < 10; ++u) {
-        G.removeNode(u);
-    }
+    G.removeNode(0);
     Luby luby;
-    std::vector<bool> independentSet = luby.run(G);
-    ASSERT_EQ(independentSet.size(), G.upperNodeIdBound());
-    EXPECT_TRUE(Luby().isIndependentSet(independentSet, G));
-    EXPECT_GE(std::count(independentSet.begin(), independentSet.end(), true), 1);
+    const std::vector<bool> independentSet = luby.run(G);
+    ASSERT_THAT(independentSet, SizeIs(G.upperNodeIdBound()));
+    EXPECT_FALSE(independentSet[0]);
+    EXPECT_TRUE(luby.isIndependentSet(independentSet, G));
 }
 
 } /* namespace NetworKit */
