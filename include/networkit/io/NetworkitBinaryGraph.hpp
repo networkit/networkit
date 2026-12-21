@@ -128,12 +128,14 @@ inline size_t varIntDecode(const uint8_t *data, uint64_t &value) noexcept {
 
 /// Bounds-checked variant of varIntDecode.
 inline size_t varIntDecode(const uint8_t *data, size_t size, uint64_t &value) {
-    if (size == 0)
+    if (size == 0) {
         throw std::runtime_error("Incomplete variable-length integer in Networkit binary graph");
+    }
 
     const size_t dataBytes = data[0] ? tlx::ffs(data[0]) - 1 : 8;
-    if (size <= dataBytes)
+    if (size <= dataBytes) {
         throw std::runtime_error("Incomplete variable-length integer in Networkit binary graph");
+    }
 
     return varIntDecode(data, value);
 }

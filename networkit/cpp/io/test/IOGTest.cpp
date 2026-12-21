@@ -17,6 +17,7 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <string>
 #include <unordered_set>
 #include <vector>
 
@@ -72,6 +73,9 @@ class IOGTest : public testing::Test {};
 
 namespace {
 
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
+
 nkbg::Header readBinaryHeader(const std::vector<uint8_t> &data) {
     nkbg::Header header{};
     if (data.size() < sizeof(header)) {
@@ -80,6 +84,11 @@ nkbg::Header readBinaryHeader(const std::vector<uint8_t> &data) {
     }
     memcpy(&header, data.data(), sizeof(header));
     return header;
+}
+
+void expectReadThrows(const std::vector<uint8_t> &data, const std::string &message) {
+    EXPECT_THAT([&]() -> void { NetworkitBinaryReader{}.readFromBuffer(data); },
+                ThrowsMessage<std::runtime_error>(HasSubstr(message)));
 }
 
 void expectSafeBinaryTruncations(const Graph &graph, NetworkitBinaryWriter &writer) {
@@ -97,13 +106,27 @@ void expectSafeBinaryTruncations(const Graph &graph, NetworkitBinaryWriter &writ
         SCOPED_TRACE(testing::Message()
                      << "truncated length " << length << " of required " << requiredSize);
         const std::vector<uint8_t> truncated(data.begin(), data.begin() + length);
-        EXPECT_THROW(NetworkitBinaryReader{}.readFromBuffer(truncated), std::runtime_error);
+        expectReadThrows(truncated, "Networkit binary graph");
     }
 }
 
 void overwriteUint64(std::vector<uint8_t> &data, size_t offset, uint64_t value) {
     ASSERT_LE(offset + sizeof(value), data.size());
     memcpy(data.data() + offset, &value, sizeof(value));
+}
+
+// A path on 64 nodes, so that the default writer uses several chunks.
+std::vector<uint8_t> writePathGraph() {
+    Graph graph(64);
+    for (node u = 0; u + 1 < graph.numberOfNodes(); ++u) {
+        graph.addEdge(u, u + 1);
+    }
+    NetworkitBinaryWriter writer;
+    return writer.writeToBuffer(graph);
+}
+
+std::vector<Graph> emptyGraphs() {
+    return {Graph(0), Graph(0, true, true, true)};
 }
 
 } // namespace
@@ -1259,8 +1282,9 @@ TEST_F(IOGTest, testNetworkitBinaryRejectsTruncatedGraphWithDeletedNodes) {
     Graph graph(48, false, true);
     for (node u = 0; u + 1 < graph.upperNodeIdBound(); ++u) {
         graph.addEdge(u, u + 1);
-        if (u + 5 < graph.upperNodeIdBound())
+        if (u + 5 < graph.upperNodeIdBound()) {
             graph.addEdge(u, u + 5);
+        }
     }
     graph.removeNode(3);
     graph.removeNode(19);
@@ -1317,7 +1341,7 @@ TEST_F(IOGTest, testNetworkitBinaryRejectsNeighborOutsideNodeRange) {
     ASSERT_EQ(nkbg::varIntEncode(header.nodes, encodedNode), encodedSize);
     memcpy(data.data() + offset, encodedNode, encodedSize);
 
-    EXPECT_THROW(NetworkitBinaryReader{}.readFromBuffer(data), std::runtime_error);
+    expectReadThrows(data, "neighbor outside the node range");
 }
 
 TEST_F(IOGTest, testNetworkitBinaryRejectsDeletedNeighbor) {
@@ -1348,7 +1372,7 @@ TEST_F(IOGTest, testNetworkitBinaryRejectsDeletedNeighbor) {
         ASSERT_EQ(nkbg::varIntEncode(19, encodedNode), encodedSize);
         memcpy(data.data() + offset, encodedNode, encodedSize);
 
-        EXPECT_THROW(NetworkitBinaryReader{}.readFromBuffer(data), std::runtime_error);
+        expectReadThrows(data, "neighbor that is not a node");
     };
 
     expectRejected(header.offsetAdjLists, 20, 21);
@@ -1373,12 +1397,7 @@ TEST_F(IOGTest, testNetworkitBinaryRejectsDeletedNodeWithNeighbors) {
         ASSERT_EQ(nkbg::varIntEncode(1, encodedCount), 1);
         data[countOffset] = encodedCount[0];
 
-        try {
-            NetworkitBinaryReader{}.readFromBuffer(data);
-            FAIL() << "expected a deleted node with neighbors to be rejected";
-        } catch (const std::runtime_error &error) {
-            EXPECT_THAT(error.what(), testing::HasSubstr("deleted node with nonzero neighbors"));
-        }
+        expectReadThrows(data, "deleted node with nonzero neighbors");
     };
 
     expectRejected(header.offsetAdjLists);
@@ -1399,7 +1418,7 @@ TEST_F(IOGTest, testNetworkitBinaryRejectsMismatchedEdgeCounts) {
     memcpy(&transposeCount, data.data() + transposeCountOffset, sizeof(transposeCount));
     overwriteUint64(data, transposeCountOffset, transposeCount + 1);
 
-    EXPECT_THROW(NetworkitBinaryReader{}.readFromBuffer(data), std::runtime_error);
+    expectReadThrows(data, "different adjacency and transpose edge counts");
 }
 
 TEST_F(IOGTest, testNetworkitBinaryRejectsIncorrectDecodedEdgeCounts) {
@@ -1422,47 +1441,49 @@ TEST_F(IOGTest, testNetworkitBinaryRejectsIncorrectDecodedEdgeCounts) {
     overwriteUint64(data, adjacencyCountOffset, adjacencyCount + 1);
     overwriteUint64(data, transposeCountOffset, transposeCount + 1);
 
-    EXPECT_THROW(NetworkitBinaryReader{}.readFromBuffer(data), std::runtime_error);
+    expectReadThrows(data, "edge counts do not match the decoded adjacency data");
 }
 
-TEST_F(IOGTest, testNetworkitBinaryRejectsMalformedSectionMetadata) {
-    Graph graph(64);
-    for (node u = 0; u + 1 < graph.numberOfNodes(); ++u)
-        graph.addEdge(u, u + 1);
-    NetworkitBinaryWriter writer;
-    const std::vector<uint8_t> validData = writer.writeToBuffer(graph);
-    const nkbg::Header header = readBinaryHeader(validData);
-
-    auto expectRejected = [&](std::vector<uint8_t> data) {
-        EXPECT_THROW(NetworkitBinaryReader{}.readFromBuffer(data), std::runtime_error);
-    };
-
-    std::vector<uint8_t> data = validData;
+TEST_F(IOGTest, testNetworkitBinaryRejectsZeroChunks) {
+    std::vector<uint8_t> data = writePathGraph();
     overwriteUint64(data, offsetof(nkbg::Header, chunks), 0);
-    expectRejected(std::move(data));
+    expectReadThrows(data, "invalid number of chunks");
+}
 
-    data = validData;
-    overwriteUint64(data, offsetof(nkbg::Header, chunks), header.nodes + 1);
-    expectRejected(std::move(data));
+TEST_F(IOGTest, testNetworkitBinaryRejectsMoreChunksThanNodes) {
+    std::vector<uint8_t> data = writePathGraph();
+    overwriteUint64(data, offsetof(nkbg::Header, chunks), readBinaryHeader(data).nodes + 1);
+    expectReadThrows(data, "invalid number of chunks");
+}
 
-    data = validData;
+TEST_F(IOGTest, testNetworkitBinaryRejectsOverflowingBaseDataOffset) {
+    std::vector<uint8_t> data = writePathGraph();
     overwriteUint64(data, offsetof(nkbg::Header, offsetBaseData),
                     std::numeric_limits<uint64_t>::max() - 1);
-    expectRejected(std::move(data));
+    expectReadThrows(data, "overflowing base-data section end");
+}
 
-    data = validData;
-    overwriteUint64(data, offsetof(nkbg::Header, offsetAdjTranspose), header.offsetAdjLists - 1);
-    expectRejected(std::move(data));
+TEST_F(IOGTest, testNetworkitBinaryRejectsSectionEndingBeforeItStarts) {
+    std::vector<uint8_t> data = writePathGraph();
+    overwriteUint64(data, offsetof(nkbg::Header, offsetAdjTranspose),
+                    readBinaryHeader(data).offsetAdjLists - 1);
+    expectReadThrows(data, "invalid adjacency section");
+}
 
+TEST_F(IOGTest, testNetworkitBinaryRejectsDecreasingChunkOffsets) {
+    std::vector<uint8_t> data = writePathGraph();
+    const nkbg::Header header = readBinaryHeader(data);
     ASSERT_GT(header.chunks, 2);
-    data = validData;
     overwriteUint64(data, header.offsetAdjLists, 1);
     overwriteUint64(data, header.offsetAdjLists + sizeof(uint64_t), 0);
-    expectRejected(std::move(data));
+    expectReadThrows(data, "invalid adjacency chunk offsets");
+}
 
-    data = validData;
+TEST_F(IOGTest, testNetworkitBinaryRejectsMissingTransposeData) {
+    std::vector<uint8_t> data = writePathGraph();
+    const nkbg::Header header = readBinaryHeader(data);
     data.resize(header.offsetAdjTranspose + header.chunks * sizeof(uint64_t));
-    expectRejected(std::move(data));
+    expectReadThrows(data, "invalid transpose chunk offsets");
 }
 
 TEST_F(IOGTest, testNetworkitBinaryVarInt) {
@@ -1713,38 +1734,37 @@ MATCHER_P(GraphFeaturesEqual, expected, "Graph matches expected features") {
            && arg.hasEdgeIds() == expected.hasEdgeIds();
 }
 
-TEST_F(IOGTest, testNetworkitBinaryRejectsIncompleteEmptyGraph) {
-    auto expectValidWriterOutputOnly = [](const Graph &graph) {
-        SCOPED_TRACE(testing::Message()
-                     << "weighted=" << graph.isWeighted() << ", directed=" << graph.isDirected()
-                     << ", indexed=" << graph.hasEdgeIds());
-
+TEST_F(IOGTest, testNetworkitBinaryRejectsTruncatedEmptyGraph) {
+    for (const Graph &graph : emptyGraphs()) {
         NetworkitBinaryWriter writer;
         const std::vector<uint8_t> data = writer.writeToBuffer(graph);
         ASSERT_EQ(data.size(), sizeof(nkbg::Header) + sizeof(uint64_t));
-
         for (size_t length = 0; length < data.size(); ++length) {
             SCOPED_TRACE(testing::Message()
                          << "truncated length " << length << " of " << data.size());
             const std::vector<uint8_t> truncated(data.begin(), data.begin() + length);
-            EXPECT_THROW(NetworkitBinaryReader{}.readFromBuffer(truncated), std::runtime_error);
+            expectReadThrows(truncated, "Networkit binary graph");
         }
+        EXPECT_THAT(NetworkitBinaryReader{}.readFromBuffer(data), GraphFeaturesEqual(graph));
+    }
+}
 
-        const Graph graphRead = NetworkitBinaryReader{}.readFromBuffer(data);
-        EXPECT_THAT(graphRead, GraphFeaturesEqual(graph));
+TEST_F(IOGTest, testNetworkitBinaryRejectsCorruptedEmptyGraph) {
+    for (const Graph &graph : emptyGraphs()) {
+        NetworkitBinaryWriter writer;
+        std::vector<uint8_t> data = writer.writeToBuffer(graph);
+        data.back() = 1;
+        expectReadThrows(data, "invalid empty-graph representation");
+    }
+}
 
-        std::vector<uint8_t> corrupted = data;
-        corrupted.back() = 1;
-        EXPECT_THROW(NetworkitBinaryReader{}.readFromBuffer(corrupted), std::runtime_error);
-
-        std::vector<uint8_t> extended = data;
-        extended.push_back(0);
-        const Graph extendedGraph = NetworkitBinaryReader{}.readFromBuffer(extended);
-        EXPECT_THAT(extendedGraph, GraphFeaturesEqual(graph));
-    };
-
-    expectValidWriterOutputOnly(Graph(0));
-    expectValidWriterOutputOnly(Graph(0, true, true, true));
+TEST_F(IOGTest, testNetworkitBinaryAcceptsEmptyGraphWithTrailingBytes) {
+    for (const Graph &graph : emptyGraphs()) {
+        NetworkitBinaryWriter writer;
+        std::vector<uint8_t> data = writer.writeToBuffer(graph);
+        data.push_back(0);
+        EXPECT_THAT(NetworkitBinaryReader{}.readFromBuffer(data), GraphFeaturesEqual(graph));
+    }
 }
 
 TEST_F(IOGTest, testNetworkitBinaryWriteReadEmptyGraph) {
