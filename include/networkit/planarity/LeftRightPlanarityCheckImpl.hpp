@@ -51,6 +51,7 @@ void GenericLeftRightPlanarityCheck<GraphT>::run() {
     parentEdgeIds.assign(graph->upperNodeIdBound(), nullEdgeId);
     parentNodes.assign(graph->upperNodeIdBound(), NullNodeId<NodeT>);
     edgeEndpoints.assign(graph->upperEdgeIdBound(), NullNodeId<NodeT>);
+    nextNeighborToOrient.assign(graph->upperNodeIdBound(), 0);
 
     // DFS orientation
     graph->forNodes([&](NodeT currentNode) {
@@ -308,7 +309,11 @@ void GenericLeftRightPlanarityCheck<GraphT>::dfsOrientation(NodeT startNode) {
 
         const edgeid parentEdgeId = parentEdgeIds[currentNode];
 
-        for (index i = 0; i < graph->degree(currentNode); ++i) {
+        // Resume the scan of the neighbors where it stopped. After a tree edge, the scan stops
+        // without advancing, so that returning from the child processes the tree edge once more
+        // (in post-order) before continuing with the next neighbor.
+        const count degree = graph->degree(currentNode);
+        for (index &i = nextNeighborToOrient[currentNode]; i < degree; ++i) {
             const auto [neighbor, edgeId] = graph->getIthNeighborWithId(currentNode, i);
 
             if (preprocessedEdges[edgeId] == nullEdgeId) {

@@ -107,6 +107,9 @@ private:
     std::vector<edgeid> parentEdgeIds; // parent edge for each vertex (nullEdgeId if root)
     std::vector<NodeT> parentNodes;    // parent vertex for each vertex (NullNodeId<NodeT> if root)
 
+    // Per-vertex position in the adjacency list of the input graph where dfsOrientation resumes
+    std::vector<index> nextNeighborToOrient;
+
     // For each *underlying* edge ID, remember the DFS orientation's head (v)
     std::vector<NodeT> edgeEndpoints; // edgeEndpoints[eid] = v in oriented DFS edge (u -> v)
 
