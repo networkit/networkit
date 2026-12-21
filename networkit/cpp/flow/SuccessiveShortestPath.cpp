@@ -88,9 +88,9 @@ SuccessiveShortestPathMinCostFlow::computeNodePotentials(
     }
 
     // negative cycle detection
-    // Note: We can not throw in parallel loop since it will terminate the program
+    // A sequential loop, because threads that write one plain bool race.
     bool negativeCycleDetected = false;
-    residualGraph.parallelForEdges([&](node u, node v, cost cost, edgeid eid) {
+    residualGraph.forEdges([&](node u, node v, cost cost, edgeid eid) {
         if (capacities.get(eid) > epsilon && nodePotential[u] + cost < nodePotential[v]) {
             negativeCycleDetected = true;
         }
