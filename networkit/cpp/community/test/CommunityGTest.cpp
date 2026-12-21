@@ -53,6 +53,9 @@
 
 namespace NetworKit {
 
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
+
 class CommunityGTest : public testing::Test {};
 
 TEST_F(CommunityGTest, testLabelPropagationOnUniformGraph) {
@@ -926,6 +929,31 @@ TEST_F(CommunityGTest, testIntrapartitionDensity) {
     EXPECT_LT(0.0, den2.getGlobal());
 
     EXPECT_PRED_FORMAT2(::testing::DoubleLE, den.getMinimumValue(), den.getUnweightedAverage());
+}
+
+TEST_F(CommunityGTest, testIntrapartitionDensitySingletons) {
+    // No cluster has a possible intra-cluster edge, so every cluster counts as fully dense.
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    ClusteringGenerator clusteringGen;
+    Partition singletons = clusteringGen.makeSingletonClustering(G);
+    IntrapartitionDensity den(G, singletons);
+    den.run();
+    EXPECT_DOUBLE_EQ(1.0, den.getGlobal());
+    EXPECT_DOUBLE_EQ(1.0, den.getUnweightedAverage());
+}
+
+TEST_F(CommunityGTest, testIntrapartitionDensityRejectsUnassignedNodes) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    Partition P(3);
+    P.addToSubset(0, 0);
+    P.addToSubset(0, 2);
+    IntrapartitionDensity den(G, P);
+    EXPECT_THAT([&]() -> void { den.run(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("must assign all nodes")));
 }
 
 TEST_F(CommunityGTest, testPartitionFragmentation) {

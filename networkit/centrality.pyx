@@ -1939,6 +1939,7 @@ cdef class KPathCentrality(Centrality):
 	KPathCentrality(G, alpha=0.2, k=0)
 
 	Constructs the K-Path Centrality class for the given Graph `G`.
+	Edge weights must be positive; otherwise, a ValueError is raised.
 
  	Parameters
  	----------
@@ -3044,7 +3045,7 @@ cdef extern from "<networkit/centrality/ComplexPaths.hpp>":
 		vector[double] getPLci() except +
 		void normalize() except +
 		vector[node] getAdopters() except +
-		_Graph &getComplexGraph() except +
+		_Graph getComplexGraph() except +
 
 cdef class ComplexPaths(Algorithm):
 	""" 

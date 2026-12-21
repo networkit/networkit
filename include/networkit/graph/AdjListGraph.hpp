@@ -949,6 +949,7 @@ public:
      * Incoming as well as outgoing edges will be removed.
      *
      * @param v Node.
+     * @throws std::invalid_argument If @a v is out of range or already deleted.
      */
     void removeNode(NodeT v);
 
@@ -1000,7 +1001,7 @@ public:
      * graph.
      *
      * @param v Node.
-     *
+     * @throws std::invalid_argument If @a v is out of range or exists.
      */
 
     void restoreNode(NodeT v);

@@ -2018,7 +2018,7 @@ TEST_P(GraphGTest, testEdgeIndexGenerationUndirected) {
 }
 
 TEST_P(GraphGTest, testEdgeIndexParallelEdges) {
-    Graph G(3, true, isDirected());
+    Graph G(3, isWeighted(), isDirected());
     G.addEdge(0, 2, 9);
     G.addEdge(0, 1, 1);
     G.addEdge(0, 1, 5);
@@ -2034,6 +2034,18 @@ TEST_P(GraphGTest, testEdgeIndexParallelEdges) {
         1, [&](node, node, edgeweight weight, edgeid id) -> void { weightsAtTarget[id] = weight; });
     EXPECT_THAT(weightsAtSource, SizeIs(3));
     EXPECT_EQ(weightsAtTarget, weightsAtSource);
+}
+
+TEST_P(GraphGTest, testEdgeIndexForceUpdatesBothEndpoints) {
+    Graph G(3, isWeighted(), isDirected());
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.indexEdges();
+    G.removeEdge(0, 1);
+    G.indexEdges(true);
+
+    G.forNeighborsOf(1, [](node, node, edgeweight, edgeid id) -> void { EXPECT_EQ(id, 0); });
+    G.forInNeighborsOf(2, [](node, node, edgeweight, edgeid id) -> void { EXPECT_EQ(id, 0); });
 }
 
 TEST_P(GraphGTest, testEdgeIndexResolver) {

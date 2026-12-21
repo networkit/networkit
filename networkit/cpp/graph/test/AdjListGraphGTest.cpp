@@ -2,6 +2,8 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <stdexcept>
+#include <type_traits>
 #include <vector>
 
 #include <networkit/Globals.hpp>
@@ -9,6 +11,9 @@
 
 namespace NetworKit {
 namespace {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 MATCHER_P2(EdgeEq, expectedU, expectedV, "") {
     return arg.u == expectedU && arg.v == expectedV;
@@ -126,8 +131,36 @@ TYPED_TEST_P(AdjListGraphGTest, testWeightedDegreeSelfLoops) {
     }
 }
 
+TYPED_TEST_P(AdjListGraphGTest, testRemoveRestoreNodeGuards) {
+    using GraphT = AdjListGraph<typename TestFixture::NodeT, typename TestFixture::EdgeWeightT>;
+    using NodeT = typename TestFixture::NodeT;
+
+    GraphT G(2, TypeParam::weighted, TypeParam::directed);
+    G.removeNode(NodeT{0});
+    EXPECT_THAT([&]() -> void { G.removeNode(NodeT{0}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("does not exist")));
+    EXPECT_EQ(G.numberOfNodes(), 1u);
+    EXPECT_THAT([&]() -> void { G.removeNode(NodeT{10}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("out of range")));
+
+    G.restoreNode(NodeT{0});
+    EXPECT_THAT([&]() -> void { G.restoreNode(NodeT{0}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("already exists")));
+    EXPECT_THAT([&]() -> void { G.restoreNode(NodeT{10}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("out of range")));
+    EXPECT_EQ(G.numberOfNodes(), 2u);
+
+    if constexpr (std::is_signed_v<NodeT>) {
+        EXPECT_THAT([&]() -> void { G.removeNode(NodeT{-1}); },
+                    ThrowsMessage<std::invalid_argument>(HasSubstr("out of range")));
+        EXPECT_THAT([&]() -> void { G.restoreNode(NodeT{-1}); },
+                    ThrowsMessage<std::invalid_argument>(HasSubstr("out of range")));
+    }
+}
+
 REGISTER_TYPED_TEST_SUITE_P(AdjListGraphGTest, testDefaultConstructor, testNodeAndEdgeIterators,
-                            testWeightedDegreeSums, testWeightedDegreeSelfLoops);
+                            testWeightedDegreeSums, testWeightedDegreeSelfLoops,
+                            testRemoveRestoreNodeGuards);
 
 using AdjListTestTypes = ::testing::Types<
     AdjListConfig<node, edgeweight, false, false>, AdjListConfig<node, edgeweight, true, false>,

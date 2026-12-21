@@ -10,6 +10,7 @@ namespace NetworKit {
 LFMLocal::LFMLocal(const Graph &g, double alpha) : SelectiveCommunityDetector(g), alpha(alpha) {}
 
 std::set<node> LFMLocal::expandOneCommunity(const std::set<node> &seeds) {
+    checkSeeds(seeds);
     LocalCommunity<true, false, true> community(*g);
     using shell_info_t = LocalCommunity<true, false, true>::ShellInfo;
     using community_info_t = LocalCommunity<true, false, true>::CommunityInfo;
