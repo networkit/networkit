@@ -164,6 +164,36 @@ TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testIsPlanarThrowsIfRunIsNotCall
     }
 }
 
+TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testPlanarK4WithDeletedNode) {
+    using NodeT = typename TestFixture::NodeT;
+    // K4 on the nodes 1 to 4: node 4 has an id of at least numberOfNodes()
+    typename TestFixture::GraphType graph = this->graphWithNodes(5);
+    graph.removeNode(NodeT{0});
+    for (NodeT u = 1; u < 5; ++u) {
+        for (NodeT v = u + 1; v < 5; ++v) {
+            graph.addEdge(u, v);
+        }
+    }
+    typename TestFixture::PlanarityCheck test(graph);
+    test.run();
+    EXPECT_TRUE(test.isPlanar());
+}
+
+TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testNonPlanarK3_3WithDeletedNode) {
+    using NodeT = typename TestFixture::NodeT;
+    // K3,3 on the nodes 1 to 6: node 6 has an id of at least numberOfNodes()
+    typename TestFixture::GraphType graph = this->graphWithNodes(7);
+    graph.removeNode(NodeT{0});
+    for (NodeT u = 1; u < 4; ++u) {
+        for (NodeT v = 4; v < 7; ++v) {
+            graph.addEdge(u, v);
+        }
+    }
+    typename TestFixture::PlanarityCheck test(graph);
+    test.run();
+    EXPECT_FALSE(test.isPlanar());
+}
+
 TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testNoEdgesIndexedGraphThrows) {
     typename TestFixture::GraphType graph(0, TypeParam::weighted, false, false);
     try {

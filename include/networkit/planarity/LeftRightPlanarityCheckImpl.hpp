@@ -340,8 +340,9 @@ void GenericLeftRightPlanarityCheck<GraphT>::dfsOrientation(NodeT startNode) {
             const auto [neighbor, edgeId] = graph->getIthNeighborWithId(currentNode, i);
 
             if (preprocessedEdges[edgeId] == nullEdgeId) {
+                // The edge was already oriented from the neighbor.
                 if (edgeEndpoints[edgeId] != NullNodeId<NodeT>) {
-                    continue; // oriented from the neighbor
+                    continue;
                 }
 
                 orientedEdges.emplace_back(currentNode, edgeId);
