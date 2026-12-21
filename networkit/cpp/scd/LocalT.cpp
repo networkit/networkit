@@ -12,6 +12,7 @@ namespace NetworKit {
 LocalT::LocalT(const Graph &g) : SelectiveCommunityDetector(g) {}
 
 std::set<node> LocalT::expandOneCommunity(const std::set<node> &s) {
+    checkSeeds(s);
     // global data structures
     // result community
     std::set<node> result;
