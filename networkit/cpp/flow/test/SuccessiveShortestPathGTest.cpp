@@ -770,8 +770,9 @@ TEST_F(SuccessiveShortestPathGTest, testSwitchToUnreachableSupply) {
 
 TEST_F(SuccessiveShortestPathGTest, testTerminatesWithRoundedReducedCosts) {
     // With these real costs, rounding makes the reduced costs around the cycle of an arc and its
-    // reverse arc slightly negative. Dijkstra must not keep relaxing such a cycle.
-    Graph G(5, /*weighted=*/true, /*directed=*/true);
+    // reverse arc slightly negative. Dijkstra must not keep relaxing such a cycle. Nodes 5 and 6
+    // only pass the flow on, so the graph has no parallel edges.
+    Graph G(7, /*weighted=*/true, /*directed=*/true);
     G.indexEdges();
     auto capacities = G.attachEdgeDoubleAttribute(capacityName);
     auto supply = G.attachNodeDoubleAttribute(supplyName);
@@ -780,6 +781,8 @@ TEST_F(SuccessiveShortestPathGTest, testTerminatesWithRoundedReducedCosts) {
     supply.set(2, 0.0);
     supply.set(3, -1.0);
     supply.set(4, -1.0);
+    supply.set(5, 0.0);
+    supply.set(6, 0.0);
     for (const auto &[u, v, cost] :
          std::vector<std::tuple<node, node, double>>{{0, 1, 1.0},
                                                      {0, 2, 16.611621567311175},
@@ -787,10 +790,12 @@ TEST_F(SuccessiveShortestPathGTest, testTerminatesWithRoundedReducedCosts) {
                                                      {0, 4, 4.6393454586267033},
                                                      {1, 2, 1.0},
                                                      {1, 4, 13.945535056148762},
-                                                     {1, 2, 17.139797424378276},
+                                                     {1, 5, 17.139797424378276},
+                                                     {5, 2, 0.0},
                                                      {1, 3, 1.6929914307661804},
                                                      {2, 3, 1.0},
-                                                     {2, 3, 12.41353999079878},
+                                                     {2, 6, 12.41353999079878},
+                                                     {6, 3, 0.0},
                                                      {3, 4, 1.0},
                                                      {4, 0, 1.0}}) {
         G.addEdge(u, v, cost);
