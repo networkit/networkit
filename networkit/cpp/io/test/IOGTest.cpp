@@ -18,6 +18,7 @@
 #include <iostream>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <unordered_set>
 #include <vector>
 
@@ -1277,6 +1278,49 @@ TEST_F(IOGTest, testNetworkitBinaryKonectInMemory) {
             ASSERT_EQ(G.weight(u, v), G2.weight(u, v));
         });
     });
+}
+
+TEST_F(IOGTest, testNetworkitBinaryFormatVersions) {
+    const Graph expected = KONECTGraphReader{}.read("input/foodweb-baydry.konect");
+
+    for (std::string_view path : {"input/foodweb-baydry.nkbg002", "input/foodweb-baydry.nkbg003",
+                                  "input/foodweb-baydry.nkbg004"}) {
+        SCOPED_TRACE(path);
+        const Graph G = NetworkitBinaryReader{}.read(path);
+
+        EXPECT_TRUE(G.isDirected());
+        EXPECT_TRUE(G.isWeighted());
+        ASSERT_EQ(G.numberOfNodes(), expected.numberOfNodes());
+        ASSERT_EQ(G.numberOfEdges(), expected.numberOfEdges());
+        expected.forEdges([&](node u, node v, edgeweight weight) -> void {
+            ASSERT_TRUE(G.hasEdge(u, v));
+            EXPECT_EQ(G.weight(u, v), weight);
+        });
+    }
+}
+
+TEST_F(IOGTest, testNetworkitBinaryVersion3DeletedNode) {
+    Graph G(4);
+    G.addEdge(0, 1);
+    G.addEdge(1, 3);
+    G.removeNode(2);
+
+    // Turn the file into version 3, where the node flag is set for the nodes that exist.
+    std::vector<uint8_t> data = NetworkitBinaryWriter{}.writeToBuffer(G);
+    nkbg::Header header;
+    std::memcpy(&header, data.data(), sizeof(header));
+    std::memcpy(data.data(), "nkbg003", sizeof(header.magic));
+    for (node u = 0; u < G.upperNodeIdBound(); ++u) {
+        data[header.offsetBaseData + u] ^= nkbg::DELETED_BIT;
+    }
+
+    const Graph read = NetworkitBinaryReader{}.readFromBuffer(data);
+    EXPECT_EQ(read.upperNodeIdBound(), 4);
+    EXPECT_EQ(read.numberOfNodes(), 3);
+    EXPECT_FALSE(read.hasNode(2));
+    EXPECT_EQ(read.numberOfEdges(), 2);
+    EXPECT_TRUE(read.hasEdge(0, 1));
+    EXPECT_TRUE(read.hasEdge(1, 3));
 }
 
 TEST_F(IOGTest, testNetworkitBinaryKonectIndexed) {
