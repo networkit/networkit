@@ -1547,19 +1547,13 @@ TEST_F(CSRMatrixGTest, testCSRMatrixSort) {
     csr.sort();
 }
 
-} // namespace
-
-namespace {
-
-class DenseMatrixHardeningGTest : public testing::Test {};
-
-TEST_F(DenseMatrixHardeningGTest, testEntriesSizeMismatchThrows) {
+TEST_F(DenseMatricesGTest, testEntriesSizeMismatchThrows) {
     EXPECT_THAT(
         [&] { DenseMatrix(2, 2, std::vector<double>{1.0, 2.0}); },
         ThrowsMessage<std::invalid_argument>(HasSubstr("entries size does not match dimensions")));
 }
 
-TEST_F(DenseMatrixHardeningGTest, testArithmeticDimensionMismatchThrows) {
+TEST_F(DenseMatricesGTest, testArithmeticDimensionMismatchThrows) {
     DenseMatrix A(2, 2, 0.0);
     DenseMatrix B(3, 3, 0.0);
     DenseMatrix rowMismatch(3, 2, 0.0);
@@ -1581,7 +1575,7 @@ TEST_F(DenseMatrixHardeningGTest, testArithmeticDimensionMismatchThrows) {
         ThrowsMessage<std::invalid_argument>(HasSubstr("dimension mismatch")));
 }
 
-TEST_F(DenseMatrixHardeningGTest, testMatrixVectorDimensionMismatchThrows) {
+TEST_F(DenseMatricesGTest, testMatrixVectorDimensionMismatchThrows) {
     DenseMatrix A(2, 3, 0.0);
     Vector column(2);
     Vector row(3, 0.0, true);
@@ -1591,14 +1585,14 @@ TEST_F(DenseMatrixHardeningGTest, testMatrixVectorDimensionMismatchThrows) {
                 ThrowsMessage<std::invalid_argument>(HasSubstr("vector must not be transposed")));
 }
 
-TEST_F(DenseMatrixHardeningGTest, testMatrixMultiplicationDimensionMismatchThrows) {
+TEST_F(DenseMatricesGTest, testMatrixMultiplicationDimensionMismatchThrows) {
     DenseMatrix A(2, 3, 0.0);
     DenseMatrix B(2, 3, 0.0);
     EXPECT_THAT([&] { A.operator*(B); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("dimension mismatch")));
 }
 
-TEST_F(DenseMatrixHardeningGTest, testElementAccessRejectsInvalidIndices) {
+TEST_F(DenseMatricesGTest, testElementAccessRejectsInvalidIndices) {
     DenseMatrix A(2, 2, 0.0);
     const DenseMatrix &constA = A;
     EXPECT_THAT([&] { constA(2, 0); },
@@ -1615,7 +1609,7 @@ TEST_F(DenseMatrixHardeningGTest, testElementAccessRejectsInvalidIndices) {
                 ThrowsMessage<std::invalid_argument>(HasSubstr("index out of range")));
 }
 
-TEST_F(DenseMatrixHardeningGTest, testExtractAndAssignRejectInvalidIndices) {
+TEST_F(DenseMatricesGTest, testExtractAndAssignRejectInvalidIndices) {
     DenseMatrix A(2, 2, 0.0);
     DenseMatrix source(1, 1, std::vector<double>{1.0});
     EXPECT_THAT([&] { A.extract({2}, {0}); },
@@ -1632,7 +1626,7 @@ TEST_F(DenseMatrixHardeningGTest, testExtractAndAssignRejectInvalidIndices) {
                 ThrowsMessage<std::invalid_argument>(HasSubstr("dimension mismatch")));
 }
 
-TEST_F(DenseMatrixHardeningGTest, testNonSquareLUThrows) {
+TEST_F(DenseMatricesGTest, testNonSquareLUThrows) {
     DenseMatrix A(2, 3, 0.0);
     std::vector<index> permutation;
     EXPECT_THAT([&] { DenseMatrix::LUDecomposition(A); },
@@ -1645,7 +1639,7 @@ TEST_F(DenseMatrixHardeningGTest, testNonSquareLUThrows) {
                 ThrowsMessage<std::invalid_argument>(HasSubstr("matrix must be square")));
 }
 
-TEST_F(DenseMatrixHardeningGTest, testLUSolveValidatesDimensionsAndPermutation) {
+TEST_F(DenseMatricesGTest, testLUSolveValidatesDimensionsAndPermutation) {
     DenseMatrix lu(2, 2, 0.0);
     Vector smallRhs(1);
     Vector rhs(2);
@@ -1664,14 +1658,20 @@ TEST_F(DenseMatrixHardeningGTest, testLUSolveValidatesDimensionsAndPermutation) 
                 ThrowsMessage<std::invalid_argument>(HasSubstr("permutation index out of range")));
 }
 
-TEST_F(DenseMatrixHardeningGTest, testEmptyLUHandlesEmptyMatrix) {
+TEST_F(DenseMatricesGTest, testEmptyLUHandlesEmptyMatrix) {
     DenseMatrix matrix;
-    EXPECT_NO_THROW(DenseMatrix::LUDecomposition(matrix));
+    DenseMatrix::LUDecomposition(matrix);
     Vector x = DenseMatrix::LUSolve(matrix, Vector(0));
     EXPECT_EQ(x, Vector(0));
 }
 
-TEST_F(DenseMatrixHardeningGTest, testLUSolveZeroPivotThrows) {
+TEST_F(DenseMatricesGTest, testUnpivotedLUZeroPivotThrows) {
+    DenseMatrix matrix(2, 2, std::vector<double>{0.0, 1.0, 1.0, 0.0});
+    EXPECT_THAT([&] { DenseMatrix::LUDecomposition(matrix); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("singular")));
+}
+
+TEST_F(DenseMatricesGTest, testLUSolveZeroPivotThrows) {
     DenseMatrix lu(1, 1, std::vector<double>{0.0});
     std::vector<index> permutation{0};
     EXPECT_THAT([&] { DenseMatrix::LUSolve(lu, Vector(1)); },

@@ -351,6 +351,7 @@ void DenseMatrix::LUDecomposition(DenseMatrix &matrix) {
         return;
     }
     for (index k = 0; k < matrix.numberOfRows() - 1; ++k) {
+        validatePivot(matrix(k, k));
         for (index i = k + 1; i < matrix.numberOfRows(); ++i) {
             matrix.setValue(i, k, matrix(i, k) / matrix(k, k));
             for (index j = k + 1; j < matrix.numberOfRows(); ++j) {
@@ -390,14 +391,9 @@ void DenseMatrix::LUDecomposition(DenseMatrix &matrix, std::vector<index> &permu
 
 Vector DenseMatrix::LUSolve(const DenseMatrix &LU, std::span<const index> permutation,
                             const Vector &b) {
-    if (LU.numberOfRows() != LU.numberOfColumns()) {
-        throw std::invalid_argument("DenseMatrix::LUSolve: matrix must be square");
-    }
+    validateLUSolveDimensions(LU, b);
     if (permutation.size() != LU.numberOfRows()) {
         throw std::invalid_argument("DenseMatrix::LUSolve: permutation size mismatch");
-    }
-    if (b.getDimension() != LU.numberOfRows()) {
-        throw std::invalid_argument("DenseMatrix::LUSolve: right-hand side dimension mismatch");
     }
     for (index i = 0; i < permutation.size(); ++i) {
         if (permutation[i] >= b.getDimension()) {

@@ -351,6 +351,7 @@ public:
      * Decomposes the given @a matrix into lower L and upper U matrix (in-place).
      * @param matrix Square matrix to decompose.
      * @throws std::invalid_argument if @a matrix is not square.
+     * @throws std::runtime_error if a zero pivot is encountered.
      */
     [[deprecated("Use the pivoted overload")]] static void LUDecomposition(DenseMatrix &matrix);
 
