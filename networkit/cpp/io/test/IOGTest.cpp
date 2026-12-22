@@ -1847,7 +1847,8 @@ TEST_F(IOGTest, testRBMatrixReader) {
 }
 
 TEST_F(IOGTest, testRBMatrixReaderRejectsShortFormatToken) {
-    const std::string path = "output/RBMatrixReaderShortFormat.rb";
+    const TemporaryDirectory directory;
+    const std::string path = directory.path("matrix.rb");
     {
         std::ofstream file(path);
         file << "metadata\n"
@@ -1862,11 +1863,11 @@ TEST_F(IOGTest, testRBMatrixReaderRejectsShortFormatToken) {
     }
     EXPECT_THAT([&] { RBMatrixReader{}.read(path); },
                 ThrowsMessage<std::runtime_error>(HasSubstr("three characters")));
-    std::filesystem::remove(path);
 }
 
 TEST_F(IOGTest, testRBMatrixReaderRejectsMissingHeaderCounts) {
-    const std::string path = "output/RBMatrixReaderMissingCounts.rb";
+    const TemporaryDirectory directory;
+    const std::string path = directory.path("matrix.rb");
     {
         std::ofstream file(path);
         file << "metadata\n"
@@ -1881,7 +1882,6 @@ TEST_F(IOGTest, testRBMatrixReaderRejectsMissingHeaderCounts) {
     }
     EXPECT_THAT([&] { RBMatrixReader{}.read(path); },
                 ThrowsMessage<std::runtime_error>(HasSubstr("matrix dimensions")));
-    std::filesystem::remove(path);
 }
 
 TEST_F(IOGTest, testRBGraphReader) {

@@ -104,13 +104,11 @@ class TestRBGraphReader(unittest.TestCase):
         with open("input/tiny_05.rb") as stream:
             lines = stream.readlines()
         lines[2] = third_line + "\n"
-        with tempfile.NamedTemporaryFile(mode="w", suffix=".rb", delete=False) as stream:
-            stream.writelines(lines)
-            path = stream.name
-        try:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "graph.rb")
+            with open(path, "w") as stream:
+                stream.writelines(lines)
             return nk.graphio.RBGraphReader().read(path)
-        finally:
-            os.unlink(path)
 
     def testRejectsMalformedHeader(self):
         for third_line, message in (("RUA", "Invalid RB header"), ("r 5 5 11", "format token")):
