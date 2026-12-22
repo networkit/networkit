@@ -21,7 +21,7 @@
  */
 namespace GraphBLAS {
 
-namespace detail {
+namespace Impl {
 
 template <class SemiRing, class Matrix>
 void validateMxVInput(const Matrix &A, const NetworKit::Vector &v) {
@@ -43,7 +43,7 @@ void validateMxVOutput(const Matrix &A, const NetworKit::Vector &c) {
     }
 }
 
-} // namespace detail
+} // namespace Impl
 
 // ****************************************************
 // 						Operations
@@ -227,7 +227,7 @@ void MxM(const Matrix &A, const Matrix &B, Matrix &C, F accum) {
  */
 template <class SemiRing = ArithmeticSemiring, class Matrix>
 NetworKit::Vector MxV(const Matrix &A, const NetworKit::Vector &v) {
-    detail::validateMxVInput<SemiRing, Matrix>(A, v);
+    Impl::validateMxVInput<SemiRing, Matrix>(A, v);
     NetworKit::Vector result(A.numberOfRows(), A.getZero());
 
     A.parallelForNonZeroElementsInRowOrder(
@@ -251,8 +251,8 @@ NetworKit::Vector MxV(const Matrix &A, const NetworKit::Vector &v) {
  */
 template <class SemiRing = ArithmeticSemiring, class Matrix>
 void MxV(const Matrix &A, const NetworKit::Vector &v, NetworKit::Vector &c) {
-    detail::validateMxVInput<SemiRing, Matrix>(A, v);
-    detail::validateMxVOutput<Matrix>(A, c);
+    Impl::validateMxVInput<SemiRing, Matrix>(A, v);
+    Impl::validateMxVOutput<Matrix>(A, c);
 
     A.parallelForNonZeroElementsInRowOrder(
         [&](NetworKit::index i, NetworKit::index j, double value) {
@@ -273,8 +273,8 @@ void MxV(const Matrix &A, const NetworKit::Vector &v, NetworKit::Vector &c) {
  */
 template <class SemiRing = ArithmeticSemiring, typename F, class Matrix>
 void MxV(const Matrix &A, const NetworKit::Vector &v, NetworKit::Vector &c, F accum) {
-    detail::validateMxVInput<SemiRing, Matrix>(A, v);
-    detail::validateMxVOutput<Matrix>(A, c);
+    Impl::validateMxVInput<SemiRing, Matrix>(A, v);
+    Impl::validateMxVOutput<Matrix>(A, c);
 
     A.parallelForNonZeroElementsInRowOrder(
         [&](NetworKit::index i, NetworKit::index j, double value) {
