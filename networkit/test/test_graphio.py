@@ -320,13 +320,11 @@ class TestGraphIO(unittest.TestCase):
 
 class TestPartitionReader(unittest.TestCase):
     def read_text(self, text):
-        with tempfile.NamedTemporaryFile(mode="w", delete=False) as stream:
-            stream.write(text)
-            path = stream.name
-        try:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "partition.txt")
+            with open(path, "w") as stream:
+                stream.write(text)
             return nk.graphio.PartitionReader().read(path)
-        finally:
-            os.remove(path)
 
     def testMalformedClusterIdsRaise(self):
         for text in ("garbage\n", "-1\n", "-2\n", "2x\n", "18446744073709551616\n", "\n"):

@@ -390,28 +390,22 @@ TEST_F(IOGTest, testPartitionWriterAndReader) {
 }
 
 TEST_F(IOGTest, testPartitionReaderRejectsMalformedClusterIds) {
-    const std::string path = "output/PartitionReaderMalformedIds.txt";
+    const TemporaryDirectory directory;
     PartitionReader reader;
 
     for (const auto *text : {"garbage\n", "-1\n", "-2\n", "2x\n", "18446744073709551616\n", "\n"}) {
-        {
-            std::ofstream file(path);
-            file << text;
-        }
+        const std::string path = directory.writeFile("partition.txt", text);
         EXPECT_THAT([&] { reader.read(path); },
                     ThrowsMessage<std::runtime_error>(HasSubstr("invalid cluster id")));
     }
-    std::filesystem::remove(path);
 }
 
 TEST_F(IOGTest, testPartitionReaderValidClusterIds) {
-    const std::string path = "output/PartitionReaderValidIds.txt";
+    const TemporaryDirectory directory;
+    const std::string path =
+        directory.writeFile("partition.txt", "# comment\n0\n 2 \n+1\n18446744073709551615\n2\t5\n");
     PartitionReader reader;
 
-    {
-        std::ofstream file(path);
-        file << "# comment\n0\n 2 \n+1\n18446744073709551615\n2\t5\n";
-    }
     Partition P = reader.read(path);
     EXPECT_EQ(P.numberOfElements(), 5u);
     EXPECT_EQ(P[0], 0u);
@@ -420,7 +414,6 @@ TEST_F(IOGTest, testPartitionReaderValidClusterIds) {
     EXPECT_EQ(P[3], none);
     EXPECT_EQ(P[4], 2u);
     EXPECT_EQ(P.upperBound(), 3u);
-    std::filesystem::remove(path);
 }
 
 TEST_F(IOGTest, testDotGraphWriter) {
