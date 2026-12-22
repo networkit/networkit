@@ -328,13 +328,13 @@ class TestPartitionReader(unittest.TestCase):
         finally:
             os.remove(path)
 
-    def test_malformed_cluster_ids_raise(self):
+    def testMalformedClusterIdsRaise(self):
         for text in ("garbage\n", "-1\n", "-2\n", "2x\n", "18446744073709551616\n", "\n"):
             with self.subTest(text=text):
                 with self.assertRaisesRegex(RuntimeError, "cluster id"):
                     self.read_text(text)
 
-    def test_valid_cluster_ids_and_none(self):
+    def testValidClusterIdsAndNone(self):
         partition = self.read_text("# comment\n0\n 2 \n+1\n18446744073709551615\n2\t5\n")
         self.assertEqual(partition.numberOfElements(), 5)
         self.assertEqual(partition[0], 0)
@@ -344,7 +344,7 @@ class TestPartitionReader(unittest.TestCase):
         self.assertEqual(partition[4], 2)
         self.assertEqual(partition.upperBound(), 3)
 
-    def test_none_roundtrip(self):
+    def testNoneRoundtrip(self):
         partition = nk.Partition(2)
         partition.setUpperBound(3)
         partition.addToSubset(1, 1)
