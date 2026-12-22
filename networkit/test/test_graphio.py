@@ -102,13 +102,13 @@ class TestSNAPGraphReader(unittest.TestCase):
         finally:
             os.remove(path)
 
-    def test_malformed_node_ids_raise(self):
+    def testMalformedNodeIdsRaise(self):
         for text in ("-1 0\n", "9223372036854775808 0\n", "garbage 0\n"):
             with self.subTest(text=text):
                 with self.assertRaisesRegex(RuntimeError, "nodeId|node id"):
                     self.read_text(text)
 
-    def test_sparse_ids_without_remapping(self):
+    def testSparseIdsWithoutRemapping(self):
         for text in ("2 0\n", "+2 0\n"):
             with self.subTest(text=text):
                 graph = self.read_text(text)

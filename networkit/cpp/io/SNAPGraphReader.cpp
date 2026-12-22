@@ -65,14 +65,17 @@ Graph SNAPGraphReader::read(std::string_view path) {
     };
 
     auto scanId = [&]() -> node {
-        if (it != end && *it == '+')
+        if (it != end && *it == '+') {
             ++it;
+        }
         int64_t value = 0;
         auto result = std::from_chars(it, end, value);
-        if (result.ec == std::errc::result_out_of_range || value < 0)
+        if (result.ec == std::errc::result_out_of_range || value < 0) {
             throw std::runtime_error("Error in parsing file - invalid node id");
-        if (result.ptr == it || result.ec == std::errc::invalid_argument)
+        }
+        if (result.ptr == it || result.ec == std::errc::invalid_argument) {
             throw std::runtime_error("Error in parsing file - looking for nodeId failed");
+        }
         it = result.ptr;
         return static_cast<node>(value);
     };
