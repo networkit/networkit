@@ -4,7 +4,9 @@
  *  Created on: 05.01.2025
  *      Author: Andreas Scharf (andreas.b.scharf@gmail.com)
  */
+#include <initializer_list>
 #include <stdexcept>
+#include <utility>
 
 #include <gtest/gtest.h>
 
@@ -34,6 +36,14 @@ public:
 
     GraphType graphWithNodes(NodeT numNodes) {
         return GraphType(numNodes, TestT::weighted, false, true);
+    }
+
+    GraphType graphWithEdges(NodeT numNodes, std::initializer_list<std::pair<NodeT, NodeT>> edges) {
+        GraphType graph = graphWithNodes(numNodes);
+        for (const auto &[u, v] : edges) {
+            graph.addEdge(u, v);
+        }
+        return graph;
     }
 
     GraphType pathGraph(NodeT numNodes) {
@@ -481,6 +491,27 @@ TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testNonPlanarK3_3WithParallelEdg
     typename TestFixture::PlanarityCheck test(graph);
     test.run();
     EXPECT_FALSE(test.isPlanar());
+}
+
+TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testNonPlanarGraphContainingK3_3) {
+    // Contains K_{3,3} with the parts {0, 1, 4} and {2, 3, 5}. The order of the edges decides the
+    // DFS; in this order, the right intervals of two conflict pairs are merged.
+    typename TestFixture::GraphType graph = this->graphWithEdges(
+        6,
+        {{1, 5}, {4, 5}, {1, 4}, {2, 5}, {0, 2}, {1, 3}, {1, 2}, {0, 3}, {2, 4}, {0, 5}, {3, 4}});
+    typename TestFixture::PlanarityCheck test(graph);
+    test.run();
+    EXPECT_FALSE(test.isPlanar());
+}
+
+TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testPlanarGraphWithSelfLoop) {
+    // In this order of the edges, the right interval of a merged conflict pair is empty when
+    // applyConstraints updates ref for it.
+    typename TestFixture::GraphType graph =
+        this->graphWithEdges(5, {{3, 2}, {2, 1}, {3, 4}, {2, 0}, {4, 0}, {0, 1}, {4, 4}});
+    typename TestFixture::PlanarityCheck test(graph);
+    test.run();
+    EXPECT_TRUE(test.isPlanar());
 }
 
 TEST(LeftRightPlanarityCheckGTest, testPlanar4eltGraph) {

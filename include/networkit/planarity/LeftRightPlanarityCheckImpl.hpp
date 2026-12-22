@@ -171,10 +171,13 @@ bool GenericLeftRightPlanarityCheck<GraphT>::applyConstraints(const edgeid edgeI
             return false;
         }
 
-        ref[tmpConflictPair.right.low] = currentConflictPair.right.high;
+        if (tmpConflictPair.right.low != nullEdgeId) {
+            ref[tmpConflictPair.right.low] = currentConflictPair.right.high;
+        }
 
+        // Only the low end moves; the high end of the merged interval stays.
         if (currentConflictPair.right.low != nullEdgeId) {
-            tmpConflictPair.right = currentConflictPair.right;
+            tmpConflictPair.right.low = currentConflictPair.right.low;
         }
 
         if (tmpConflictPair.left.isEmpty()) {
