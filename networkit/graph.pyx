@@ -339,6 +339,11 @@ cdef class Graph:
 		----------
 		u : int
 			Id of node to be removed.
+
+		Raises
+		------
+		ValueError
+			If `u` is out of range or already deleted.
 		"""
 		self._this.removeNode(u)
 
@@ -352,6 +357,11 @@ cdef class Graph:
 		----------
 		u : int
 			The input node.
+
+		Raises
+		------
+		ValueError
+			If `u` is out of range or exists.
 		"""
 		self._this.restoreNode(u)
 
@@ -408,11 +418,11 @@ cdef class Graph:
 				raise RuntimeError("Cannot create edge ({0}, {1}) as at least one end point does not exist".format(u,v))
 
 			k = max(u, v)
-			previous_num_nodes = self._this.numberOfNodes()
-			if k >= self._this.upperNodeIdBound():
-				self._this.addNodes(k - self._this.upperNodeIdBound() + 1)
-				# removing the nodes that have not been added by this edge 
-				for node in range(previous_num_nodes, self._this.numberOfNodes()):
+			previous_bound = self._this.upperNodeIdBound()
+			if k >= previous_bound:
+				self._this.addNodes(k - previous_bound + 1)
+				# removing the nodes that have not been added by this edge
+				for node in range(previous_bound, self._this.upperNodeIdBound()):
 					if node != u and node != v:
 						self._this.removeNode(node)
 

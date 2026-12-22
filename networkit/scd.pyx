@@ -44,6 +44,11 @@ cdef class SelectiveCommunityDetector:
 		-------
 		dict(int `:` int)
 			A dict mapping from seed node to community (as a set of nodes).
+
+		Raises
+		------
+		ValueError
+			If a seed is not a node of the graph.
 		"""
 		return self._this.run(seeds)
 
@@ -67,6 +72,11 @@ cdef class SelectiveCommunityDetector:
 		-------
 		list(int)
 			The found community as a list of nodes.
+
+		Raises
+		------
+		ValueError
+			If a seed is not a node of the graph.
 		"""
 		try:
 			return self._this.expandOneCommunity(<set[node]?>seeds)
@@ -122,6 +132,11 @@ cdef class ApproximatePageRank:
 		-------
 		list(tuple(int, float))
 			List of pairs of nodes and scores with positive PageRank.
+
+		Raises
+		------
+		ValueError
+			If a seed is not a node of the graph.
 		"""
 		try:
 			return self._this.run(<set[node]?>seeds)

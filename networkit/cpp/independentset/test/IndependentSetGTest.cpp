@@ -5,6 +5,7 @@
  *      Author: Christian Staudt (christian.staudt@kit.edu)
  */
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/auxiliary/Log.hpp>
@@ -13,6 +14,8 @@
 #include <networkit/independentset/Luby.hpp>
 
 namespace NetworKit {
+
+using ::testing::SizeIs;
 
 class IndependentSetGTest : public testing::Test {};
 
@@ -69,6 +72,18 @@ TEST_F(IndependentSetGTest, debugLubyWithSelfLoops) {
         }
     }
     INFO("independent set size: ", size, "/", n);
+}
+
+TEST_F(IndependentSetGTest, testLubyWithDeletedNodes) {
+    Graph G(4);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.removeNode(0);
+    Luby luby;
+    const std::vector<bool> independentSet = luby.run(G);
+    ASSERT_THAT(independentSet, SizeIs(G.upperNodeIdBound()));
+    EXPECT_FALSE(independentSet[0]);
+    EXPECT_TRUE(luby.isIndependentSet(independentSet, G));
 }
 
 } /* namespace NetworKit */

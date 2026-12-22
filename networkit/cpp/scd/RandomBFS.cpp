@@ -9,6 +9,7 @@ RandomBFS::RandomBFS(const Graph &g, const Cover &c)
     : SelectiveCommunityDetector(g), c(&c), subsetSizes(c.subsetSizeMap()) {}
 
 std::set<node> RandomBFS::expandOneCommunity(const std::set<node> &s) {
+    checkSeeds(s);
     // allow as many nodes in the community as seeds are given
     count comSize = s.size();
 

@@ -42,6 +42,7 @@ public:
      *
      * @param seeds The list of seeds for which communities shall be detected.
      * @return a mapping from seed node to community (as a set of nodes)
+     * @throws std::invalid_argument If a seed is not a node of the graph.
      */
     virtual std::map<node, std::set<node>> run(const std::set<node> &seeds);
 
@@ -53,6 +54,7 @@ public:
      *
      * @param seed The seed to find the community for.
      * @return The found community as set of node.
+     * @throws std::invalid_argument If @a seed is not a node of the graph.
      */
     virtual std::set<node> expandOneCommunity(node seed);
 
@@ -65,11 +67,24 @@ public:
      *
      * @param seeds The seeds for the community.
      * @return The found community as set of nodes.
+     * @throws std::invalid_argument If a seed is not a node of the graph.
      */
     virtual std::set<node> expandOneCommunity(const std::set<node> &seeds) = 0;
 
 protected:
     const Graph *g;
+
+    /**
+     * Throws std::invalid_argument if @a seed is not a node of the graph.
+     * Derived classes should call this at the beginning of expandOneCommunity.
+     */
+    void checkSeed(node seed) const;
+
+    /**
+     * Throws std::invalid_argument if any seed is not a node of the graph.
+     * Derived classes should call this at the beginning of expandOneCommunity.
+     */
+    void checkSeeds(const std::set<node> &seeds) const;
 };
 
 } /* namespace NetworKit */

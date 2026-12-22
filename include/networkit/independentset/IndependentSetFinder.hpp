@@ -24,10 +24,10 @@ public:
     virtual ~IndependentSetFinder() = default;
 
     /**
-     * Returns a boolean vector of length n where vec[v] is @c true iff v is in the independent
-     * sets.
+     * Returns a boolean vector of length G.upperNodeIdBound() where vec[v] is @c true iff v is
+     * in the independent set.
      * @param[in]  G  The graph.
-     * @return A boolean vector of length n.
+     * @return A boolean vector of length G.upperNodeIdBound().
      */
     virtual std::vector<bool> run(const Graph &G) = 0;
 

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <map>
 #include <ranges>
 #include <tuple>
 #include <unordered_map>
@@ -28,6 +29,7 @@
 namespace NetworKit {
 
 using ::testing::ElementsAreArray;
+using ::testing::SizeIs;
 
 class GraphGTest : public testing::TestWithParam<std::tuple<bool, bool>> {
 public:
@@ -2013,6 +2015,37 @@ TEST_P(GraphGTest, testEdgeIndexGenerationUndirected) {
         EXPECT_FALSE(ids.erase(id));
         ids.insert(id);
     });
+}
+
+TEST_P(GraphGTest, testEdgeIndexParallelEdges) {
+    Graph G(3, isWeighted(), isDirected());
+    G.addEdge(0, 2, 9);
+    G.addEdge(0, 1, 1);
+    G.addEdge(0, 1, 5);
+    G.addEdge(0, 1, 7);
+    // This changes the order of the parallel edges at node 0, but not at node 1.
+    G.removeEdge(0, 2);
+    G.indexEdges();
+
+    std::map<edgeid, edgeweight> weightsAtSource, weightsAtTarget;
+    G.forNeighborsOf(
+        0, [&](node, node, edgeweight weight, edgeid id) -> void { weightsAtSource[id] = weight; });
+    G.forInNeighborsOf(
+        1, [&](node, node, edgeweight weight, edgeid id) -> void { weightsAtTarget[id] = weight; });
+    EXPECT_THAT(weightsAtSource, SizeIs(3));
+    EXPECT_EQ(weightsAtTarget, weightsAtSource);
+}
+
+TEST_P(GraphGTest, testEdgeIndexForceUpdatesBothEndpoints) {
+    Graph G(3, isWeighted(), isDirected());
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.indexEdges();
+    G.removeEdge(0, 1);
+    G.indexEdges(true);
+
+    G.forNeighborsOf(1, [](node, node, edgeweight, edgeid id) -> void { EXPECT_EQ(id, 0); });
+    G.forInNeighborsOf(2, [](node, node, edgeweight, edgeid id) -> void { EXPECT_EQ(id, 0); });
 }
 
 TEST_P(GraphGTest, testEdgeIndexResolver) {

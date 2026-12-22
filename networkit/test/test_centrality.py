@@ -388,6 +388,10 @@ class TestCentrality(unittest.TestCase):
         res = CP.getAdopters()
         self.assertListEqual(res, [0, 2])
 
+        resG = CP.getComplexGraph()
+        self.assertEqual(resG.numberOfNodes(), 8)
+        self.assertEqual(resG.numberOfEdges(), 4)
+
     def testDegreeCentrality(self):
         g = nk.Graph(8, False, False)
 

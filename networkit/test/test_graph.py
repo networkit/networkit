@@ -430,6 +430,25 @@ class TestGraph(unittest.TestCase):
         g.removeNode(nk.graphtools.randomNode(g))
         doTest(g)
 
+    def testRemoveRestoreDeletedNode(self):
+        G = nk.Graph(2)
+        G.removeNode(0)
+        self.assertRaises(ValueError, G.removeNode, 0)
+        self.assertEqual(G.numberOfNodes(), 1)
+        self.assertRaises(ValueError, G.removeNode, 5)
+        G.restoreNode(0)
+        self.assertRaises(ValueError, G.restoreNode, 0)
+        self.assertRaises(ValueError, G.restoreNode, 5)
+        self.assertEqual(G.numberOfNodes(), 2)
+
+    def testAddEdgeAddMissingWithDeletedNodes(self):
+        G = nk.Graph(5)
+        G.removeNode(1)
+        G.removeNode(3)
+        G.addEdge(0, 7, addMissing=True)
+        self.assertEqual(list(G.iterNodes()), [0, 2, 4, 7])
+        self.assertEqual(list(G.iterEdges()), [(0, 7)])
+
     def testNodeAttributes(self):
         G = nk.Graph(5)
 
