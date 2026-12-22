@@ -14,6 +14,11 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
 - Flow
   - `SuccessiveShortestPathMinCostFlow::run()` ignores edges with capacity 0 when it looks for a negative-cost cycle. Before, it threw `std::runtime_error` for a negative-cost cycle that no flow can use.
 
+- Numerics
+  - `GaussSeidelRelaxation::relax()` throws `std::invalid_argument` if the matrix is not square, or if the right-hand side or the initial guess is transposed or does not have the dimension of the matrix. Before, it read out of bounds.
+  - `GaussSeidelRelaxation::relax()` throws `std::runtime_error` if a row has a zero diagonal entry and a nonzero off-diagonal entry, or if a row is zero and its entry of the right-hand side is not. Before, it divided by zero and returned `inf` or `NaN`, and with the default `maxIterations` it could run without end. A zero row whose entry of the right-hand side is zero keeps the value of the initial guess; before, that entry of the result was `NaN`.
+  - `GaussSeidelRelaxation::relax()` compares the absolute residual with the tolerance if the right-hand side is zero. Before, the relative residual was `inf` or `NaN`, so the solver ran until `maxIterations` or until the iterate was exactly zero.
+
 ## Changes in NetworKit 11.0
 
 ### Function/Class removed
