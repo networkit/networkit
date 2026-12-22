@@ -92,6 +92,7 @@ private:
 
     bool applyConstraints(edgeid edgeId, edgeid parentEdgeId);
     void removeBackEdges(edgeid edgeId, NodeT parentNode);
+    count numberOfAdjacentNodePairs() const;
     void buildDfsGraph();
     void sortAdjacencyListByNestingDepth();
     bool conflicting(const Interval &interval, edgeid edgeId);

@@ -27,8 +27,12 @@ GenericLeftRightPlanarityCheck<GraphT>::GenericLeftRightPlanarityCheck(const Gra
 
 template <typename GraphT>
 void GenericLeftRightPlanarityCheck<GraphT>::run() {
-    // Euler-criterion: non-planar if m > 3n - 6 for n > 2
-    if (graph->numberOfNodes() > 2 && graph->numberOfEdges() > 3 * graph->numberOfNodes() - 6) {
+    // Euler criterion: a simple graph with n > 2 nodes and more than 3n - 6 edges is non-planar.
+    // Parallel edges and self-loops do not change planarity, so the criterion counts the pairs of
+    // adjacent nodes; this is needed only if the number of edges exceeds the bound.
+    const count numberOfNodes = graph->numberOfNodes();
+    if (numberOfNodes > 2 && graph->numberOfEdges() > 3 * numberOfNodes - 6
+        && numberOfAdjacentNodePairs() > 3 * numberOfNodes - 6) {
         hasRun = true;
         isGraphPlanar = false;
         return;
@@ -73,6 +77,24 @@ void GenericLeftRightPlanarityCheck<GraphT>::run() {
         std::ranges::all_of(roots, [this](NodeT rootNode) { return dfsTesting(rootNode); });
 
     hasRun = true;
+}
+
+template <typename GraphT>
+count GenericLeftRightPlanarityCheck<GraphT>::numberOfAdjacentNodePairs() const {
+    // lastSmallerNeighbor[v] is the last node u < v whose adjacency list listed v.
+    std::vector<NodeT> lastSmallerNeighbor(graph->upperNodeIdBound(), NullNodeId<NodeT>);
+    count pairs{0};
+    graph->forNodes([&](NodeT u) {
+        const count degree = graph->degree(u);
+        for (index i = 0; i < degree; ++i) {
+            const NodeT v = graph->getIthNeighbor(u, i);
+            if (u < v && lastSmallerNeighbor[v] != u) {
+                lastSmallerNeighbor[v] = u;
+                ++pairs;
+            }
+        }
+    });
+    return pairs;
 }
 
 template <typename GraphT>
@@ -345,6 +367,11 @@ void GenericLeftRightPlanarityCheck<GraphT>::dfsOrientation(NodeT startNode) {
         const count degree = graph->degree(currentNode);
         for (index &i = nextNeighborToOrient[currentNode]; i < degree; ++i) {
             const auto [neighbor, edgeId] = graph->getIthNeighborWithId(currentNode, i);
+
+            // A self-loop does not change planarity; the left-right test needs a graph without.
+            if (neighbor == currentNode) {
+                continue;
+            }
 
             if (preprocessedEdges[edgeId] == nullEdgeId) {
                 // The edge was already oriented from the neighbor.
