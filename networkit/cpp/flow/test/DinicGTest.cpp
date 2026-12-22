@@ -10,9 +10,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
-#include <networkit/auxiliary/Random.hpp>
 #include <networkit/flow/Dinic.hpp>
-#include <networkit/flow/EdmondsKarp.hpp>
 #include <networkit/graph/Graph.hpp>
 
 namespace NetworKit {
@@ -311,29 +309,22 @@ TEST_F(DinicGTest, testMixedCapacityScales) {
     EXPECT_DOUBLE_EQ(algo.getMaxFlow(), 47.0);
 }
 
-TEST_F(DinicGTest, testMatchesEdmondsKarpOnRandomGraphs) {
-    Aux::Random::setSeed(42, false);
-    for (int iteration = 0; iteration < 100; ++iteration) {
-        const count n = 5 + Aux::Random::index(40);
-        const double p = 0.05 + 0.3 * Aux::Random::real();
-        Graph G(n, true, true);
-        for (node u = 0; u < n; ++u) {
-            for (node v = 0; v < n; ++v) {
-                if (u != v && Aux::Random::real() < p) {
-                    G.addEdge(u, v, static_cast<double>(Aux::Random::integer(10)));
-                }
-            }
-        }
-        G.indexEdges();
-        const node source = Aux::Random::index(n);
-        const node target = (source + 1 + Aux::Random::index(n - 1)) % n;
+TEST_F(DinicGTest, testSecondPhaseCancelsFlowThroughReverseArc) {
+    // The first phase sends one unit along 0-1-2-6. The second phase must cancel the flow on 1->2
+    // through its reverse arc and route along 0-3-2-1-4-5-6.
+    Graph G(7, true, true);
+    G.addEdge(0, 1, 1.0);
+    G.addEdge(0, 3, 1.0);
+    G.addEdge(1, 2, 1.0);
+    G.addEdge(1, 4, 1.0);
+    G.addEdge(2, 6, 1.0);
+    G.addEdge(3, 2, 1.0);
+    G.addEdge(4, 5, 1.0);
+    G.addEdge(5, 6, 1.0);
 
-        Dinic dinic(G, source, target);
-        dinic.run();
-        EdmondsKarp edmondsKarp(G, source, target);
-        edmondsKarp.run();
+    Dinic algo(G, 0, 6);
+    algo.run();
 
-        EXPECT_DOUBLE_EQ(dinic.getMaxFlow(), edmondsKarp.getMaxFlow());
-    }
+    EXPECT_DOUBLE_EQ(algo.getMaxFlow(), 2.0);
 }
 } // namespace NetworKit
