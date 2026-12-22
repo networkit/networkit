@@ -53,7 +53,7 @@ count maxInDegree(const GraphT &G) {
  * Returns the maximum weighted out-degree of the graph.
  *
  * @param G The input graph.
- * @return Maximum weighted degree of the graph.
+ * @return Maximum weighted degree of the graph, or 0 if the graph has no nodes.
  */
 template <class GraphT>
 typename GraphT::EdgeWeightT maxWeightedDegree(const GraphT &G) {
@@ -64,7 +64,7 @@ typename GraphT::EdgeWeightT maxWeightedDegree(const GraphT &G) {
  * Returns the maximum weighted in-degree of the graph.
  *
  * @param G The input graph.
- * @return Maximum weighted in degree of the graph.
+ * @return Maximum weighted in degree of the graph, or 0 if the graph has no nodes.
  */
 template <class GraphT>
 typename GraphT::EdgeWeightT maxWeightedInDegree(const GraphT &G) {
@@ -569,7 +569,8 @@ getRandomContinuousNodeIds(const GraphT &graph);
  * Inverts a given mapping of node ids from a graph with deleted nodes to continuous node ids.
  * @param 	nodeIdMap	The mapping from node ids with gaps to continuous node ids (i.e. from
  * @getContinuousNodeIds)
- * @param 	G 			The compacted graph (currently only needed for the upper node id bound)
+ * @param 	G 			The original graph with the deleted nodes (currently only needed for the
+ * upper node id bound)
  * @return 				A vector of nodes id where the index is the node id of the compacted graph
  * and the value is the node id of the noncontinuous graph.
  */
@@ -691,6 +692,25 @@ void randomizeWeights(GraphT &G) {
  */
 template <class GraphT>
 bool isBipartite(const GraphT &graph);
+
+/**
+ * Computes a greedy edge coloring of an undirected graph.
+ *
+ * No two edges incident to the same node are assigned the same color.
+ * For a non-empty simple graph with maximum degree Delta, the algorithm uses at most 2 * Delta - 1
+ * colors. Edge weights are ignored.
+ *
+ * The algorithm runs in O(m * Delta) time, where m is the number of edges, and requires
+ * O(upperEdgeIdBound + Delta) memory.
+ *
+ * @param graph An undirected graph with indexed edges and no self-loops.
+ * @return A vector mapping edge IDs to zero-based colors. Entries for edge IDs that do not belong
+ *         to an existing edge (e.g., deleted edges) are set to none.
+ * @throws std::runtime_error If the graph is directed, contains self-loops or does not have
+ *         indexed edges.
+ */
+template <class GraphT>
+std::vector<index> greedyEdgeColoring(const GraphT &graph);
 
 } // namespace GraphTools
 

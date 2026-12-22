@@ -297,6 +297,7 @@ std::set<node> expandSeedSetInternal(const Graph &g, const std::set<node> &s, bo
 } // namespace
 
 std::set<node> TCE::expandOneCommunity(const std::set<node> &s) {
+    checkSeeds(s);
     if (g->isWeighted()) {
         return expandSeedSetInternal<true>(*g, s, refine, useJaccard);
     } else {

@@ -12,6 +12,7 @@
 
 #include <cassert>
 #include <queue>
+#include <stdexcept>
 
 namespace NetworKit {
 
@@ -23,7 +24,10 @@ struct ListEntry {
 ApproxCloseness::ApproxCloseness(const Graph &G, count nSamples, double epsilon, bool normalized,
                                  CLOSENESS_TYPE type)
     : Centrality(G, normalized), nSamples(nSamples), epsilon(epsilon), type(type) {
-    assert(nSamples > 0 && epsilon >= 0);
+    if (nSamples == 0 || epsilon < 0.0) {
+        throw std::invalid_argument(
+            "ApproxCloseness: at least one sample is required and epsilon must not be negative");
+    }
 }
 
 void ApproxCloseness::run() {

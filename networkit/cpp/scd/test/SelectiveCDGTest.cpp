@@ -1,6 +1,7 @@
 #include <cmath>
 #include <memory>
 #include <vector>
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/auxiliary/Log.hpp>
@@ -28,6 +29,9 @@
 #include <networkit/structures/Cover.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class SelectiveCDGTest : public testing::Test {};
 
@@ -402,6 +406,61 @@ TEST_F(SelectiveCDGTest, debugLTE) {
     auto community = combined.expandOneCommunity(718);
     EXPECT_LT(community.size(), 200);
     INFO(community);
+}
+
+TEST_F(SelectiveCDGTest, testInvalidSeedsAreRejected) {
+    Graph G(10);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 0);
+
+    const std::set<node> invalidSeeds{100};
+    const std::set<node> validSeeds{0};
+
+    Cover cover(G.upperNodeIdBound());
+
+    const auto notANode =
+        ThrowsMessage<std::invalid_argument>(HasSubstr("seed 100 is not a node of the graph"));
+    EXPECT_THAT([&]() -> void { ApproximatePageRank(G, 0.1, 0.01).run(invalidSeeds); }, notANode);
+    EXPECT_THAT([&]() -> void { ApproximatePageRank(G, 0.1, 0.01).run(100); }, notANode);
+
+    EXPECT_THAT([&]() -> void { LocalT(G).expandOneCommunity(invalidSeeds); }, notANode);
+    EXPECT_THAT([&]() -> void { TwoPhaseL(G).expandOneCommunity(invalidSeeds); }, notANode);
+    EXPECT_THAT([&]() -> void { LFMLocal(G).expandOneCommunity(invalidSeeds); }, notANode);
+    EXPECT_THAT([&]() -> void { TCE(G).expandOneCommunity(invalidSeeds); }, notANode);
+    EXPECT_THAT([&]() -> void { LocalTightnessExpansion(G).expandOneCommunity(invalidSeeds); },
+                notANode);
+    EXPECT_THAT([&]() -> void { GCE(G, "M").expandOneCommunity(invalidSeeds); }, notANode);
+    EXPECT_THAT([&]() -> void { PageRankNibble(G, 0.1, 0.01).expandOneCommunity(invalidSeeds); },
+                notANode);
+    EXPECT_THAT([&]() -> void { CliqueDetect(G).expandOneCommunity(invalidSeeds); }, notANode);
+    EXPECT_THAT([&]() -> void { CliqueDetect(G).expandOneCommunity(100); }, notANode);
+    EXPECT_THAT([&]() -> void { RandomBFS(G, cover).expandOneCommunity(invalidSeeds); }, notANode);
+    EXPECT_THAT([&]() -> void { TwoPhaseL(G).run(invalidSeeds); }, notANode);
+    TwoPhaseL first(G);
+    LocalT second(G);
+    EXPECT_THAT([&]() -> void { CombinedSCD(G, first, second).expandOneCommunity(invalidSeeds); },
+                notANode);
+
+    EXPECT_NO_THROW(ApproximatePageRank(G, 0.1, 0.01).run(validSeeds));
+    EXPECT_NO_THROW(TwoPhaseL(G).expandOneCommunity(validSeeds));
+    EXPECT_NO_THROW(CliqueDetect(G).expandOneCommunity(0));
+}
+
+TEST_F(SelectiveCDGTest, testDeletedSeedIsRejected) {
+    Graph G(4);
+    G.addEdge(0, 1);
+    G.addEdge(1, 3);
+    G.removeNode(2);
+    const std::set<node> deletedSeed{2};
+
+    const auto notANode =
+        ThrowsMessage<std::invalid_argument>(HasSubstr("seed 2 is not a node of the graph"));
+    EXPECT_THAT([&]() -> void { ApproximatePageRank(G, 0.1, 0.01).run(deletedSeed); }, notANode);
+    EXPECT_THAT([&]() -> void { LocalT(G).expandOneCommunity(deletedSeed); }, notANode);
+    EXPECT_THAT([&]() -> void { CliqueDetect(G).expandOneCommunity(2); }, notANode);
+    EXPECT_THAT([&]() -> void { TwoPhaseL(G).run(deletedSeed); }, notANode);
 }
 
 } /* namespace NetworKit */

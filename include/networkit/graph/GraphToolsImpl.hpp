@@ -2,6 +2,7 @@
 #define NETWORKIT_GRAPH_GRAPH_TOOLS_IMPL_HPP_
 
 #include <algorithm>
+#include <limits>
 #include <queue>
 #include <span>
 #include <stdexcept>
@@ -32,7 +33,14 @@ count computeMaxDegree(const GraphT &G, bool inDegree) {
 
 template <class GraphT>
 typename GraphT::EdgeWeightT computeMaxWeightedDegree(const GraphT &G, bool inDegree) {
-    typename GraphT::EdgeWeightT result = 0;
+    using EdgeWeightT = typename GraphT::EdgeWeightT;
+    if (G.numberOfNodes() == 0) {
+        return 0;
+    }
+    EdgeWeightT result = std::numeric_limits<EdgeWeightT>::lowest();
+    if constexpr (std::numeric_limits<EdgeWeightT>::has_infinity) {
+        result = -std::numeric_limits<EdgeWeightT>::infinity();
+    }
 #ifndef NETWORKIT_OMP2
 #pragma omp parallel for reduction(max : result)
     for (omp_index u = 0; u < static_cast<omp_index>(G.upperNodeIdBound()); ++u) {
@@ -105,6 +113,8 @@ std::pair<typename GraphT::NodeT, typename GraphT::NodeT> randomEdge(const Graph
     }
 
     if (uniformDistribution) {
+        const auto degree = [&G](NodeT u) -> count { return G.hasNode(u) ? G.degree(u) : 0; };
+
         /*
          * The simple idea here is to interpret all neighborhoods next to each other, resulting
          * in a virtual vector of size m. Then we draw a random index and return the edge.
@@ -128,16 +138,16 @@ std::pair<typename GraphT::NodeT, typename GraphT::NodeT> randomEdge(const Graph
                 // larger nodes for large indices. In this case we have to mirror the index:
                 idx = (upper - 1) - idx;
 
-                for (u = static_cast<NodeT>(G.upperNodeIdBound() - 1); idx >= G.degree(u); --u) {
-                    idx -= G.degree(u);
+                for (u = static_cast<NodeT>(G.upperNodeIdBound() - 1); idx >= degree(u); --u) {
+                    idx -= degree(u);
                 }
 
-                v = G.getIthNeighbor(u, G.degree(u) - 1 - idx);
+                v = G.getIthNeighbor(u, degree(u) - 1 - idx);
 
             } else {
-                for (u = 0; idx >= G.degree(u); ++u) {
+                for (u = 0; idx >= degree(u); ++u) {
                     assert(u < G.upperNodeIdBound());
-                    idx -= G.degree(u);
+                    idx -= degree(u);
                 }
 
                 v = G.getIthNeighbor(u, idx);
@@ -427,15 +437,21 @@ std::vector<typename GraphT::NodeT> invertContinuousNodeIds(
 template <class GraphT>
 GraphT restoreGraph(std::span<const typename GraphT::NodeT> invertedIdMap, const GraphT &G) {
     using NodeT = typename GraphT::NodeT;
+    using EdgeWeightT = typename GraphT::EdgeWeightT;
     GraphT Goriginal(invertedIdMap.back(), G.isWeighted(), G.isDirected());
-    index current = 0;
+
+    std::vector<bool> present(invertedIdMap.back(), false);
+    G.forNodes([&](NodeT u) {
+        assert(invertedIdMap[u] < invertedIdMap.back());
+        present[invertedIdMap[u]] = true;
+    });
     Goriginal.forNodes([&](NodeT u) {
-        if (invertedIdMap[current] == u) {
-            G.forNeighborsOf(current, [&](NodeT v) { Goriginal.addEdge(u, invertedIdMap[v]); });
-            ++current;
-        } else {
+        if (!present[u]) {
             Goriginal.removeNode(u);
         }
+    });
+    G.forEdges([&](NodeT u, NodeT v, EdgeWeightT w, edgeid) {
+        Goriginal.addEdge(invertedIdMap[u], invertedIdMap[v], w);
     });
     return Goriginal;
 }
@@ -584,6 +600,54 @@ void randomizeWeights(GraphT &G, Distribution distr) {
             });
         }
     }
+}
+
+template <class GraphT>
+std::vector<index> greedyEdgeColoring(const GraphT &graph) {
+    using NodeT = typename GraphT::NodeT;
+    using EdgeWeightT = typename GraphT::EdgeWeightT;
+
+    if (graph.isDirected()) {
+        throw std::runtime_error("The graph is not an undirected graph!");
+    }
+
+    if (graph.numberOfSelfLoops() != 0) {
+        throw std::runtime_error("The graph contains self loops!");
+    }
+
+    if (!graph.hasEdgeIds()) {
+        throw std::runtime_error("The graph has no edge IDs!");
+    }
+
+    std::vector<index> colors(graph.upperEdgeIdBound(), none);
+    // For each color, stores the edge ID for which it was last marked as forbidden.
+    std::vector<edgeid> colorForbiddenForEdge;
+
+    graph.forEdges([&](NodeT u, NodeT v, EdgeWeightT, edgeid eid) {
+        auto markForbidden = [&](NodeT, NodeT, EdgeWeightT, edgeid adjacentId) {
+            if (const index color = colors[adjacentId]; color != none) {
+                colorForbiddenForEdge[color] = eid;
+            }
+        };
+        // Mark colors already used by edge endpoints
+        graph.forEdgesOf(u, markForbidden);
+        graph.forEdgesOf(v, markForbidden);
+
+        // Find the smallest available color
+        index color = 0;
+        while (color < colorForbiddenForEdge.size() && colorForbiddenForEdge[color] == eid) {
+            ++color;
+        }
+
+        // We need more colors
+        if (color == colorForbiddenForEdge.size()) {
+            colorForbiddenForEdge.push_back(nullEdgeId);
+        }
+
+        colors[eid] = color;
+    });
+
+    return colors;
 }
 
 } // namespace NetworKit::GraphTools

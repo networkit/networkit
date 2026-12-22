@@ -85,6 +85,11 @@ cdef extern from "<networkit/graph/DFS.hpp>" namespace "NetworKit::Traversal":
 cdef extern from "<networkit/graph/Dijkstra.hpp>" namespace "NetworKit::Traversal":
 
 	void DijkstraFrom[InputIt, Callback](_Graph G, InputIt first, InputIt last, Callback c) except + nogil
+	void DijkstraEdgesFrom[Callback](_Graph G, node source, Callback c) except + nogil
+
+cdef extern from "<networkit/graph/ShortestPathTree.hpp>" namespace "NetworKit::Traversal":
+
+	void ShortestPathTreeFrom[Callback](_Graph G, node source, Callback c) except + nogil
 
 cdef class Traversal:
 	"""
@@ -218,5 +223,62 @@ cdef class Traversal:
 			except TypeError:
 				sources = [<node?>start]
 			DijkstraFrom[vector[node].iterator, TraversalNodeDistCallbackWrapper](graph._this, sources.begin(),sources.end(), dereference(wrapper))
+		finally:
+			del wrapper
+
+	@staticmethod
+	def DijkstraEdgesFrom(Graph graph, node start, object callback):
+		"""
+		DijkstraEdgesFrom(graph, start, callback)
+
+		Iterate over the edges of a shortest-path tree with Dijkstra starting from the given node.
+		An edge is passed when its target node is settled, so the targets come in order of
+		non-decreasing distance from the start node.
+
+		Parameters
+		----------
+		graph : networkit.Graph
+			The input graph. Its edge weights must not be negative.
+		start : int
+			The node from where Dijkstra will start.
+		callback : function
+			Takes four input parameters: (u, v, edgeweight, edgeid), where u precedes v on a
+			shortest path from the start node.
+		"""
+
+		cdef TraversalEdgeCallBackWrapper *wrapper
+
+		try:
+			wrapper = new TraversalEdgeCallBackWrapper(callback)
+			DijkstraEdgesFrom[TraversalEdgeCallBackWrapper](graph._this, start, dereference(wrapper))
+		finally:
+			del wrapper
+
+	@staticmethod
+	def ShortestPathTreeFrom(Graph graph, node start, object callback):
+		"""
+		ShortestPathTreeFrom(graph, start, callback)
+
+		Iterate over the edges of a shortest-path tree starting from the given node: with
+		breadth-first search if the graph is unweighted, where every edge has length one, and with
+		Dijkstra otherwise. In both cases the targets of the edges come in order of non-decreasing
+		distance from the start node.
+
+		Parameters
+		----------
+		graph : networkit.Graph
+			The input graph. Its edge weights must not be negative.
+		start : int
+			The root of the tree.
+		callback : function
+			Takes four input parameters: (u, v, edgeweight, edgeid), where u precedes v on a
+			shortest path from the start node.
+		"""
+
+		cdef TraversalEdgeCallBackWrapper *wrapper
+
+		try:
+			wrapper = new TraversalEdgeCallBackWrapper(callback)
+			ShortestPathTreeFrom[TraversalEdgeCallBackWrapper](graph._this, start, dereference(wrapper))
 		finally:
 			del wrapper

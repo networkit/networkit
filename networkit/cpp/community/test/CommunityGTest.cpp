@@ -53,6 +53,9 @@
 
 namespace NetworKit {
 
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
+
 class CommunityGTest : public testing::Test {};
 
 TEST_F(CommunityGTest, testLabelPropagationOnUniformGraph) {
@@ -130,6 +133,17 @@ TEST_F(CommunityGTest, testCommunicationGraph) {
     // only intra partition edges are (0,3, 2.5) and (1,2, 3.0) -> commGraph edgeweight=5.5
     EXPECT_EQ(cg.numberOfNodes(), parts);
     EXPECT_EQ(cg.totalEdgeWeight(), 5.5);
+}
+
+TEST_F(CommunityGTest, testGetImbalanceEmptyPartition) {
+    // A partition without subsets made getImbalance dereference std::max_element's
+    // end() iterator on an empty vector and crash.
+    const Partition zeta(4);
+    const Graph G(4);
+    const auto throwsNoSubsets =
+        testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("Partition has no subsets"));
+    EXPECT_THAT([&]() -> void { GraphClusteringTools::getImbalance(zeta); }, throwsNoSubsets);
+    EXPECT_THAT([&]() -> void { GraphClusteringTools::getImbalance(zeta, G); }, throwsNoSubsets);
 }
 
 TEST_F(CommunityGTest, testWeightedDegreeWithCluster) {
@@ -490,6 +504,42 @@ TEST_F(CommunityGTest, testCoverage) {
 
     EXPECT_EQ(1.0, covOne) << "1-clustering should have coverage of 1.0";
     EXPECT_GE(0.0, covSingleton) << "singleton clustering should have coverage of 0.0";
+}
+
+TEST_F(CommunityGTest, testCoverageUnassignedPartition) {
+    Graph G(5);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    Coverage coverage;
+
+    const auto throwsUnassigned = testing::ThrowsMessage<std::invalid_argument>(
+        testing::HasSubstr("do not assign all nodes"));
+
+    // Unassigned elements made the intra-cluster accumulation write far out of bounds
+    // (index::none == numeric_limits<index>::max()).
+    const Partition empty(G.upperNodeIdBound());
+    EXPECT_THAT([&]() -> void { coverage.getQuality(empty, G); }, throwsUnassigned);
+
+    Partition partial(G.upperNodeIdBound());
+    partial[0] = 0;
+    partial[1] = 0;
+    partial[2] = 0;
+    EXPECT_THAT([&]() -> void { coverage.getQuality(partial, G); }, throwsUnassigned);
+    // Modularity computes the coverage first, so it rejects the partition too.
+    Modularity modularity;
+    EXPECT_THAT([&]() -> void { modularity.getQuality(partial, G); }, throwsUnassigned);
+
+    // operator[] does not update the upper bound, so subset 3 is out of range.
+    Partition staleUpperBound(G.upperNodeIdBound());
+    staleUpperBound.allToOnePartition();
+    staleUpperBound[4] = 3;
+    EXPECT_THAT([&]() -> void { coverage.getQuality(staleUpperBound, G); },
+                testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("upper bound")));
+
+    // complete partitions still work
+    ClusteringGenerator clusteringGenerator;
+    EXPECT_DOUBLE_EQ(1.0, coverage.getQuality(clusteringGenerator.makeOneClustering(G), G));
 }
 
 // TODO necessary testcase? move equals to some class ?
@@ -879,6 +929,31 @@ TEST_F(CommunityGTest, testIntrapartitionDensity) {
     EXPECT_LT(0.0, den2.getGlobal());
 
     EXPECT_PRED_FORMAT2(::testing::DoubleLE, den.getMinimumValue(), den.getUnweightedAverage());
+}
+
+TEST_F(CommunityGTest, testIntrapartitionDensitySingletons) {
+    // No cluster has a possible intra-cluster edge, so every cluster counts as fully dense.
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    ClusteringGenerator clusteringGen;
+    Partition singletons = clusteringGen.makeSingletonClustering(G);
+    IntrapartitionDensity den(G, singletons);
+    den.run();
+    EXPECT_DOUBLE_EQ(1.0, den.getGlobal());
+    EXPECT_DOUBLE_EQ(1.0, den.getUnweightedAverage());
+}
+
+TEST_F(CommunityGTest, testIntrapartitionDensityRejectsUnassignedNodes) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    Partition P(3);
+    P.addToSubset(0, 0);
+    P.addToSubset(0, 2);
+    IntrapartitionDensity den(G, P);
+    EXPECT_THAT([&]() -> void { den.run(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("must assign all nodes")));
 }
 
 TEST_F(CommunityGTest, testPartitionFragmentation) {

@@ -128,6 +128,12 @@ class TestGraph(unittest.TestCase):
         self.assertEqual(g.generate().numberOfNodes(), 4)
         self.assertEqual(g.generate().numberOfEdges(), 4)
 
+    def testHavelHakimiGeneratorEmptySequence(self):
+        # An empty degree sequence used to crash in generate().
+        g = nk.generators.HavelHakimiGenerator([])
+        self.assertEqual(g.generate().numberOfNodes(), 0)
+        self.assertEqual(g.generate().numberOfEdges(), 0)
+        
     def testRegularRingLatticeGeneratorSmallGraphs(self):
         # nNodes / 2 - 1 underflowed for nNodes < 2: a 1-node lattice had a self-loop.
         one = nk.generators.RegularRingLatticeGenerator(1, 1).generate()
@@ -141,7 +147,7 @@ class TestGraph(unittest.TestCase):
         self.assertEqual(six.numberOfEdges(), 12)  # n * nNeighbors edges
         self.assertEqual([(u, v) for (u, v) in six.iterEdges() if u == v], [])
 
-    def testHavelHakimiGeneratorEmptySequence(self):
+    def testHavelHakimiGeneratorEmptySequenceIsRealizable(self):
         # An empty degree sequence made isRealizable() read out of bounds.
         g = nk.generators.HavelHakimiGenerator([])
         self.assertTrue(g.isRealizable())

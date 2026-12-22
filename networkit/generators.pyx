@@ -1443,7 +1443,9 @@ cdef class RmatGenerator(StaticGraphGenerator):
 	scale : int
 		Number of nodes = 2^scale
 	edgeFactor : int
-		Number of edges = number of nodes * edgeFactor
+		Number of edges = number of nodes * edgeFactor. Unweighted generation raises
+		RuntimeError if edgeFactor exceeds (n' - 1) / 2, or (n' + 1) / 2 when
+		self-loops are kept, where n' = 2^scale - reduceNodes.
 	a : float
 		Probability for quadrant upper left
 	b : float

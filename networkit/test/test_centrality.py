@@ -270,6 +270,30 @@ class TestCentrality(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     nk.centrality.PercolationCentrality(G, states)
 
+    def testBetweennessDegenerateGraphs(self):
+        # An empty graph or a graph whose node 0 is deleted used to abort the
+        # interpreter: the placeholder SSSP source 0 is validated and throws
+        # inside an OpenMP region.
+        bc = nk.centrality.Betweenness(nk.Graph(0))
+        bc.run()
+        self.assertEqual(bc.scores(), [])
+        abc = nk.centrality.ApproxBetweenness(nk.Graph(0), epsilon=0.1)
+        abc.run()
+        self.assertEqual(abc.scores(), [])
+
+        G = nk.Graph(5)
+        G.removeNode(0)
+        G.addEdge(1, 2)
+        G.addEdge(2, 3)
+        G.addEdge(3, 4)  # diameter 3, so ApproxBetweenness samples paths
+        bc = nk.centrality.Betweenness(G)
+        bc.run()
+        # Unnormalized scores count both (s, t) and (t, s) on undirected graphs.
+        self.assertEqual(bc.scores(), [0.0, 0.0, 4.0, 4.0, 0.0])
+        abc = nk.centrality.ApproxBetweenness(G, epsilon=0.1)
+        abc.run()
+        self.assertTrue(all(math.isfinite(s) for s in abc.scores()))
+
     def testCloseness(self):
         CL = nk.centrality.Closeness(
             self.L, True, nk.centrality.ClosenessVariant.GENERALIZED
@@ -363,6 +387,10 @@ class TestCentrality(unittest.TestCase):
 
         res = CP.getAdopters()
         self.assertListEqual(res, [0, 2])
+
+        resG = CP.getComplexGraph()
+        self.assertEqual(resG.numberOfNodes(), 8)
+        self.assertEqual(resG.numberOfEdges(), 4)
 
     def testDegreeCentrality(self):
         g = nk.Graph(8, False, False)
@@ -770,6 +798,26 @@ class TestCentrality(unittest.TestCase):
         CL = nk.centrality.LocalPartitionCoverage(self.L, part)
         CL.run()
 
+    def testVoteRank(self):
+        G = nk.Graph(5)
+        G.addEdge(0, 1)
+        G.addEdge(0, 2)
+        G.addEdge(0, 3)
+        G.addEdge(1, 4)
+
+        voteRank = nk.centrality.VoteRank(G)
+        voteRank.run()
+        self.assertEqual(voteRank.spreaders(), [0, 1])
+        self.assertEqual([u for u, _ in voteRank.ranking()[:2]], [0, 1])
+
+        voteRank = nk.centrality.VoteRank(G, 1)
+        voteRank.run()
+        self.assertEqual(voteRank.spreaders(), [0])
+        self.assertEqual(voteRank.scores(), [3, 0, 0, 0, 0])
+
+        with self.assertRaisesRegex(OverflowError, "negative"):
+            nk.centrality.VoteRank(G, -1)
+
     def testPageRank(self):
         CL = nk.centrality.PageRank(self.L)
         CL.run()
@@ -942,6 +990,26 @@ class TestCentrality(unittest.TestCase):
         testTopKRanking(False)
         testTopKRanking(True)
 
+    def testTopClosenessDegenerateInputs(self):
+        # Issue #1483: results were padded with default entries when fewer than k
+        # nodes were analyzed, returning duplicate node ids with closeness 0.
+        G1 = nk.Graph(5)
+        G1.addEdge(0, 1)
+        for G in (nk.Graph(3), G1):
+            for k in (1, 2, G.numberOfNodes()):
+                TC = nk.centrality.TopCloseness(G, k)
+                TC.run()
+                topk = TC.topkNodesList()
+                self.assertEqual(len(topk), k)
+                self.assertEqual(len(topk), len(TC.topkScoresList()))
+                self.assertEqual(len(topk), len(set(topk)))
+        self.assertEqual(nk.centrality.TopCloseness(nk.Graph(3), 2).run().topkNodesList(), [0, 1])
+
+        with self.assertRaises(RuntimeError):
+            nk.centrality.TopCloseness(nk.Graph(5), 6)
+        with self.assertRaises(RuntimeError):
+            nk.centrality.TopCloseness(nk.Graph(5), 0)
+
     def testTopHarmonicCloseness(self):
         CC = nk.centrality.HarmonicCloseness(self.L, False)
         CC.run()
@@ -981,6 +1049,29 @@ class TestApproxElectricalClosenessParameters(unittest.TestCase):
         apx = nk.centrality.ApproxElectricalCloseness(G, 0.5, 0.5)
         apx.run()
         self.assertEqual(len(apx.getDiagonal()), G.numberOfNodes())
+
+
+class TestCentralityParameterValidation(unittest.TestCase):
+    def testInvalidSamplingParameters(self):
+        # ApproxBetweenness/DynApproxBetweenness with epsilon == 0 sampled forever
+        # (the number of samples is proportional to 1/epsilon^2); EstimateBetweenness
+        # and ApproxCloseness with zero samples divided by zero.
+        G = nk.Graph(6)
+        for u, v in [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5)]:
+            G.addEdge(u, v)
+
+        with self.assertRaises(ValueError):
+            nk.centrality.ApproxBetweenness(G, 0.0, 0.1)
+        with self.assertRaises(ValueError):
+            nk.centrality.ApproxBetweenness(G, 0.01, 0.0)
+        with self.assertRaises(ValueError):
+            nk.centrality.DynApproxBetweenness(G, 0.0, 0.1)
+        with self.assertRaises(ValueError):
+            nk.centrality.EstimateBetweenness(G, 0)
+        with self.assertRaises(ValueError):
+            nk.centrality.ApproxCloseness(G, 0)
+        with self.assertRaises(ValueError):
+            nk.centrality.ApproxCloseness(G, 6, -1.0)
 
 
 if __name__ == "__main__":

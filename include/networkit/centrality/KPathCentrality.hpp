@@ -37,6 +37,7 @@ public:
      * @param G The graph.
      * @param alpha tradeoff between precision and runtime.
      * @param k maximum length of paths.
+     * @throws std::invalid_argument if an edge weight is not positive.
      * TODO running times
      */
     KPathCentrality(const Graph &G, double alpha = 0.2, count k = 0);

@@ -29,12 +29,11 @@ void EdgeScoreLinearizer::run() {
         G->forEdges([&](node, node, edgeid eid) { scoreData[eid] = 0.5; });
     } else {
         using edgeTuple = std::tuple<edgeweight, index, edgeid>;
-        std::vector<edgeTuple> sorted(G->upperEdgeIdBound(),
-                                      std::make_tuple(std::numeric_limits<edgeweight>::max(),
-                                                      std::numeric_limits<index>::max(), none));
-
-        G->parallelForEdges([&](node, node, edgeid eid) {
-            sorted[eid] = std::make_tuple((*attribute)[eid], Aux::Random::integer(), eid);
+        // Rank only existing edges: entries for deleted edge ids would shift the ranks.
+        std::vector<edgeTuple> sorted;
+        sorted.reserve(G->numberOfEdges());
+        G->forEdges([&](node, node, edgeid eid) -> void {
+            sorted.emplace_back((*attribute)[eid], Aux::Random::integer(), eid);
         });
 
         if (inverse) {
@@ -44,14 +43,11 @@ void EdgeScoreLinearizer::run() {
         }
 
 #pragma omp parallel for
-        for (omp_index pos = 0; pos < static_cast<omp_index>(G->upperEdgeIdBound()); ++pos) {
-            edgeid eid = std::get<2>(sorted[pos]);
-            if (eid != none) {
-                // TODO maybe writing back to sorted and then sorting again by eid could be faster
-                // (cache efficiency)?
-                scoreData[eid] =
-                    static_cast<double>(pos) * 1.0 / static_cast<double>(G->numberOfEdges() - 1);
-            }
+        for (omp_index pos = 0; pos < static_cast<omp_index>(sorted.size()); ++pos) {
+            // TODO maybe writing back to sorted and then sorting again by eid could be faster
+            // (cache efficiency)?
+            scoreData[std::get<2>(sorted[pos])] =
+                static_cast<double>(pos) / static_cast<double>(G->numberOfEdges() - 1);
         }
     }
 
