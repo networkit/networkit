@@ -26,10 +26,11 @@ public:
     /**
      * Read a clustering from a file. File format:
      *     line n contains cluster id of node (n - 1)
+     * A cluster id of -1 or none leaves the node unassigned.
      *
      * @param[in]  path  Path to file.
-     * @throws std::runtime_error if the file cannot be read or contains an invalid
-     * cluster ID.
+     * @throws std::runtime_error if the file cannot be read, or if a line does not start with
+     * a non-negative cluster id that fits into index, or -1.
      */
     Partition read(std::string_view path);
 };

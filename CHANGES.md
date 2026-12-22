@@ -12,7 +12,7 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
   - `GMLGraphWriter` now writes edge `weight` attributes for weighted graphs.
 
 - I/O
-  - `PartitionReader::read` throws `std::runtime_error` for a cluster id that is not a number, is negative or does not fit into `index`, and for an empty line. Before, it read such a line as `std::atoi` parsed it. A line `-1` was read as an unassigned node.
+  - `PartitionReader::read` throws `std::runtime_error` for a cluster id that is not a number, is negative but not `-1`, or does not fit into `index`, and for an empty line. Before, it read such a line as `std::atoi` parsed it. A line `-1` still leaves its node unassigned.
 
 - Flow
   - `SuccessiveShortestPathMinCostFlow::run()` ignores edges with capacity 0 when it looks for a negative-cost cycle. Before, it threw `std::runtime_error` for a negative-cost cycle that no flow can use.
