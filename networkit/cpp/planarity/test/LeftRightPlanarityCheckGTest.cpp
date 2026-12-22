@@ -525,6 +525,15 @@ TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testPlanarGraphWithRemovedEdge) 
     EXPECT_TRUE(test.isPlanar());
 }
 
+TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testPlanarGraphRunTwice) {
+    typename TestFixture::GraphType graph =
+        this->graphWithEdges(5, {{0, 2}, {1, 4}, {3, 4}, {1, 2}, {2, 4}, {0, 1}, {0, 3}, {1, 3}});
+    typename TestFixture::PlanarityCheck test(graph);
+    test.run();
+    test.run();
+    EXPECT_TRUE(test.isPlanar());
+}
+
 TEST(LeftRightPlanarityCheckGTest, testPlanar4eltGraph) {
     METISGraphReader reader;
     Graph graph = reader.read("input/4elt.graph");

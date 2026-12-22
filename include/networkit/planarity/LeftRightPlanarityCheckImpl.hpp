@@ -23,17 +23,6 @@ GenericLeftRightPlanarityCheck<GraphT>::GenericLeftRightPlanarityCheck(const Gra
     if (!G.hasEdgeIds()) {
         throw std::runtime_error("The graph has no edge IDs.");
     }
-
-    // The per-edge arrays are indexed by edge id, which can exceed numberOfEdges() - 1 after
-    // edges were removed.
-    upperEdgeIdBound = graph->upperEdgeIdBound();
-    nestingDepth.resize(upperEdgeIdBound, none);
-    lowestPointEdge.resize(upperEdgeIdBound, nullEdgeId);
-    secondLowestPoint.resize(upperEdgeIdBound, none);
-    ref.resize(upperEdgeIdBound, nullEdgeId);
-    stackBottom.resize(upperEdgeIdBound, {});
-
-    lowestPoint.resize(upperEdgeIdBound, none);
 }
 
 template <typename GraphT>
@@ -45,12 +34,25 @@ void GenericLeftRightPlanarityCheck<GraphT>::run() {
         return;
     }
 
+    // Initialize all state here, so that a second call of run() starts from scratch.
+    // The per-edge arrays are indexed by edge id, which can exceed numberOfEdges() - 1 after
+    // edges were removed.
+    upperEdgeIdBound = graph->upperEdgeIdBound();
+    nestingDepth.assign(upperEdgeIdBound, none);
+    lowestPointEdge.assign(upperEdgeIdBound, nullEdgeId);
+    secondLowestPoint.assign(upperEdgeIdBound, none);
+    ref.assign(upperEdgeIdBound, nullEdgeId);
+    stackBottom.assign(upperEdgeIdBound, {});
+    lowestPoint.assign(upperEdgeIdBound, none);
+
     heights.assign(graph->upperNodeIdBound(), noneHeight);
     parentEdgeIds.assign(graph->upperNodeIdBound(), nullEdgeId);
     parentNodes.assign(graph->upperNodeIdBound(), NullNodeId<NodeT>);
     edgeEndpoints.assign(graph->upperEdgeIdBound(), NullNodeId<NodeT>);
     nextNeighborToOrient.assign(graph->upperNodeIdBound(), 0);
     orientedEdges.clear();
+    roots.clear();
+    stack = {};
 
     // DFS orientation
     graph->forNodes([&](NodeT currentNode) {
