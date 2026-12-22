@@ -1,12 +1,6 @@
 
 # API Breaking Changes
 
-## Unreleased changes in behavior
-
-- `DibapGraphReader::read` now throws `std::runtime_error` with the message
-  `DibapGraphReader: invalid vertex count` when the file declares a negative vertex count,
-  before any allocation or indexing.
-
 API-breaking changes are extracted and filtered by using [ABI-compliance checker](https://lvc.github.io/abi-compliance-checker/) together with [ABI-dumper](https://github.com/lvc/abi-dumper) for C++ core-library and the Cython-interface. Native Python-code functions are covered by diffs.
 
 ## Unreleased
