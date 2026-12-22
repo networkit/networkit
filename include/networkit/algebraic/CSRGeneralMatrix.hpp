@@ -153,19 +153,22 @@ public:
                      bool isSorted = false)
         : rowIdx(nRows + 1), nRows(nRows), nCols(nCols), isSorted(isSorted), zero(zero) {
 
-        if (columnIdx.size() != nRows || values.size() != nRows)
+        if (columnIdx.size() != nRows || values.size() != nRows) {
             throw std::invalid_argument(
                 "CSRGeneralMatrix: columnIdx and values must have nRows rows");
+        }
 
         count nnz = 0;
         for (index i = 0; i < nRows; ++i) {
-            if (columnIdx[i].size() != values[i].size())
+            if (columnIdx[i].size() != values[i].size()) {
                 throw std::invalid_argument(
                     "CSRGeneralMatrix: columnIdx and values row sizes must match");
+            }
 
             for (index column : columnIdx[i]) {
-                if (column >= nCols)
+                if (column >= nCols) {
                     throw std::invalid_argument("CSRGeneralMatrix: column index out of range");
+                }
             }
 
             rowIdx[i] = nnz;
