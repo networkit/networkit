@@ -838,18 +838,25 @@ public:
 
     /**
      * Get the Edge (u,v) of the given id. (inverse to edgeId)
-     * @note Time complexity of this function is O(n).
+     * @return The endpoints of the edge, or (none, none) if no edge has this id.
+     * @throws std::runtime_error if the edges have not been indexed.
+     * @note Time complexity of this function is O(n + m).
      */
     std::pair<NodeT, NodeT> edgeById(index id) const {
+        if (!edgesIndexed) {
+            throw std::runtime_error("edges have not been indexed - call indexEdges first");
+        }
         std::pair<NodeT, NodeT> result{nullNodeId, nullNodeId};
         bool found = false;
 
+        // Compare the id of each edge, not edgeId(u, v): parallel edges have the same endpoints
+        // but different ids.
         forNodesWhile([&] { return !found; },
                       [&](NodeT u) {
-                          forNeighborsOf(u, [&](NodeT v) {
-                              if (!this->isDirected() && v < u)
+                          forEdgesOf(u, [&](NodeT, NodeT v, edgeid uvId) {
+                              if (found || (!this->isDirected() && v < u)) {
                                   return;
-                              auto uvId = edgeId(u, v);
+                              }
                               if (uvId == id) {
                                   found = true;
                                   result = std::make_pair(u, v);
