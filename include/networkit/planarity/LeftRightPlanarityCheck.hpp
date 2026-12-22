@@ -51,7 +51,6 @@ public:
     }
 
 private:
-    count upperEdgeIdBound;
     static constexpr count noneHeight{std::numeric_limits<count>::max()};
 
     struct Interval {

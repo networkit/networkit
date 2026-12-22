@@ -41,7 +41,7 @@ void GenericLeftRightPlanarityCheck<GraphT>::run() {
     // Initialize all state here, so that a second call of run() starts from scratch.
     // The per-edge arrays are indexed by edge id, which can exceed numberOfEdges() - 1 after
     // edges were removed.
-    upperEdgeIdBound = graph->upperEdgeIdBound();
+    const count upperEdgeIdBound = graph->upperEdgeIdBound();
     nestingDepth.assign(upperEdgeIdBound, none);
     lowestPointEdge.assign(upperEdgeIdBound, nullEdgeId);
     secondLowestPoint.assign(upperEdgeIdBound, none);
@@ -52,7 +52,7 @@ void GenericLeftRightPlanarityCheck<GraphT>::run() {
     heights.assign(graph->upperNodeIdBound(), noneHeight);
     parentEdgeIds.assign(graph->upperNodeIdBound(), nullEdgeId);
     parentNodes.assign(graph->upperNodeIdBound(), NullNodeId<NodeT>);
-    edgeEndpoints.assign(graph->upperEdgeIdBound(), NullNodeId<NodeT>);
+    edgeEndpoints.assign(upperEdgeIdBound, NullNodeId<NodeT>);
     nextNeighborToOrient.assign(graph->upperNodeIdBound(), 0);
     orientedEdges.clear();
     roots.clear();
@@ -289,7 +289,7 @@ bool GenericLeftRightPlanarityCheck<GraphT>::dfsTesting(NodeT startNode) {
 
     // Per-vertex number of processed arcs in the DFS graph
     std::vector<index> processedArcs(arcBegin.size() - 1, 0);
-    std::vector<edgeid> preprocessedEdges(upperEdgeIdBound, nullEdgeId);
+    std::vector<edgeid> preprocessedEdges(graph->upperEdgeIdBound(), nullEdgeId);
 
     auto processNeighborEdges = [&](NodeT currentNode, bool &callRemoveBackEdges) -> bool {
         const index firstArc = arcBegin[static_cast<index>(currentNode)];
@@ -354,7 +354,7 @@ void GenericLeftRightPlanarityCheck<GraphT>::dfsOrientation(NodeT startNode) {
     std::stack<NodeT> dfsStack;
     dfsStack.push(startNode);
 
-    std::vector<edgeid> preprocessedEdges(upperEdgeIdBound, nullEdgeId);
+    std::vector<edgeid> preprocessedEdges(graph->upperEdgeIdBound(), nullEdgeId);
     do {
         const NodeT currentNode = dfsStack.top();
         dfsStack.pop();
