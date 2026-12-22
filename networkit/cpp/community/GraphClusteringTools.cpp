@@ -14,6 +14,15 @@ float computeMaxClusterSize(const Partition &zeta) {
     std::vector<count> clusterSizes = zeta.subsetSizes();
     return (float)*std::max_element(clusterSizes.begin(), clusterSizes.end());
 }
+
+void checkCoversLiveNodes(const Graph &G, const Partition &zeta) {
+    for (node u = zeta.numberOfElements(); u < G.upperNodeIdBound(); ++u) {
+        if (G.hasNode(u)) {
+            throw std::invalid_argument("Node " + std::to_string(u)
+                                        + " is not inside the partition");
+        }
+    }
+}
 } // namespace
 
 float getImbalance(const Partition &zeta) {
@@ -34,49 +43,37 @@ float getImbalance(const Partition &zeta, const Graph &graph) {
     return computeMaxClusterSize(zeta) / avg;
 }
 
-// Current behaviour:
-// - Each subset of the partition that contains live nodes of G becomes one node of the
-// communication graph
-// - Partition subsets that only contain removed nodes or elements past G.upperNodeIdBound() have no
-// effect
-// - Edges with a 'none' endpoint are skipped silently, including edges between two 'none' nodes
-// - Edges inside one subset are skipped as well
 Graph communicationGraph(const Graph &graph, const Partition &zeta) {
-    // Quick reject
-    if (zeta.numberOfElements() < graph.numberOfNodes()) {
-        throw std::invalid_argument("Partition is shorter than the number of nodes in the graph");
-    }
+    checkCoversLiveNodes(graph, zeta);
 
-    // Number the subsets that contain a live node of G in ascending order of their old ids,
-    // the same numbering compact() produces. Subsets without live nodes get no id.
-    std::vector<index> newId(zeta.upperBound(), noneIndex);
+    std::vector<bool> used(zeta.upperBound(), false);
     graph.forNodes([&](node u) {
-        // Ensure that all live nodes are inside zeta
-        if (u >= zeta.numberOfElements()) {
-            throw std::invalid_argument("Node " + std::to_string(u)
-                                        + " is not inside the partition");
-        }
         if (zeta[u] != noneIndex) {
-            newId[zeta[u]] = 0; // mark as used
+            // operator[] does not update the upper bound
+            if (zeta[u] >= used.size()) {
+                throw std::invalid_argument("Subset id of node " + std::to_string(u)
+                                            + " is not below zeta.upperBound()");
+            }
+            used[zeta[u]] = true;
         }
     });
 
-    count n = 0;
+    Graph commGraph(zeta.upperBound(), true);
+
+    // Remove the subsets that contain no live node of G
     for (index s = 0; s < zeta.upperBound(); ++s) {
-        if (newId[s] != noneIndex) {
-            newId[s] = n++;
+        if (!used[s]) {
+            commGraph.removeNode(s);
         }
     }
-
-    Graph commGraph(n, true);
 
     if (graph.isWeighted()) {
         DEBUG("weighted");
 
         graph.forEdges([&](node u, node v, edgeweight w) {
             if (zeta[u] != noneIndex && zeta[v] != noneIndex && zeta[u] != zeta[v]) {
-                commGraph.increaseWeight(newId[zeta[u]], newId[zeta[v]], w);
-                TRACE("increase weight of ", newId[zeta[u]], " and ", newId[zeta[v]], " by ", w);
+                commGraph.increaseWeight(zeta[u], zeta[v], w);
+                TRACE("increase weight of ", zeta[u], " and ", zeta[v], " by ", w);
             }
         });
     } else {
@@ -84,8 +81,8 @@ Graph communicationGraph(const Graph &graph, const Partition &zeta) {
 
         graph.forEdges([&](node u, node v) {
             if (zeta[u] != noneIndex && zeta[v] != noneIndex && zeta[u] != zeta[v]) {
-                commGraph.increaseWeight(newId[zeta[u]], newId[zeta[v]], 1);
-                TRACE("increase weight of ", newId[zeta[u]], " and ", newId[zeta[v]], " by 1");
+                commGraph.increaseWeight(zeta[u], zeta[v], 1);
+                TRACE("increase weight of ", zeta[u], " and ", zeta[v], " by 1");
             }
         });
     }
@@ -93,29 +90,11 @@ Graph communicationGraph(const Graph &graph, const Partition &zeta) {
     return commGraph;
 }
 
-// Current behaviour:
-// - Neighbour v with zeta[v] == none is never counted for a real cid, so edges to unassigned
-//   nodes are silently ignored.
-// - If cid == none, the function sums the weights of the edges from u to unassigned nodes. That is
-//   not the degree of a cluster.
-// - u's own assignment is never read.
 edgeweight weightedDegreeWithCluster(const Graph &graph, const Partition &zeta, node u, index cid) {
     if (!graph.hasNode(u)) {
         throw std::invalid_argument("Node " + std::to_string(u) + " is not in the graph");
     }
-
-    // Quick reject
-    if (zeta.numberOfElements() < graph.numberOfNodes()) {
-        throw std::invalid_argument("Partition is shorter than the number of nodes in the graph");
-    }
-
-    // Ensure that all live nodes are inside zeta
-    for (node v = zeta.numberOfElements(); v < graph.upperNodeIdBound(); ++v) {
-        if (graph.hasNode(v)) {
-            throw std::invalid_argument("Node " + std::to_string(v)
-                                        + " is not inside the partition");
-        }
-    }
+    checkCoversLiveNodes(graph, zeta);
 
     edgeweight wdeg = 0;
 
@@ -149,10 +128,6 @@ bool isProperClustering(const Graph &G, const Partition &zeta) {
 }
 
 bool isOneClustering(const Graph &G, const Partition &zeta) {
-    // Quick reject
-    if (zeta.numberOfElements() < G.numberOfNodes()) {
-        return false;
-    }
     index first = noneIndex;
     for (const node u : G.nodeRange()) {
         if (!zeta.contains(u)) {
@@ -165,37 +140,18 @@ bool isOneClustering(const Graph &G, const Partition &zeta) {
         }
     }
     return true;
-
-    /*	index one = data[0];	// first subset id should be equal to all others
-        // TODO: use iterator forEntries and pair-wise comparison?
-        for (index e = 0; e < this->z; ++e) { // FIXME constructor initializes data with z+1, so <=
-       is necessary. if (data[e] != one) { return false;
-            }
-        }
-        return true;*/
 }
 
 bool isSingletonClustering(const Graph &G, const Partition &zeta) {
-    // Quick reject
-    if (zeta.numberOfElements() < G.numberOfNodes()) {
-        return false;
-    }
-    // Fast path, only valid if G has no removed nodes
-    if (G.numberOfNodes() == G.upperNodeIdBound() && G.numberOfNodes() == zeta.numberOfElements()) {
-        return (zeta.numberOfSubsets() == G.numberOfNodes());
-    }
-
-    Partition singletonClustering(zeta.numberOfElements());
-    singletonClustering.setUpperBound(zeta.upperBound());
-
+    std::vector<bool> seen(zeta.upperBound());
     for (const node u : G.nodeRange()) {
-        if (!zeta.contains(u)) {
+        // operator[] does not update the upper bound, so check the subset id before indexing
+        if (!zeta.contains(u) || zeta[u] >= seen.size() || seen[zeta[u]]) {
             return false;
         }
-        singletonClustering[u] = zeta[u];
+        seen[zeta[u]] = true;
     }
-
-    return (singletonClustering.numberOfSubsets() == G.numberOfNodes());
+    return true;
 }
 
 // Current behaviour:
@@ -204,24 +160,8 @@ bool isSingletonClustering(const Graph &G, const Partition &zeta) {
 //   as "same subset".
 // - Node pairs without an edge, including isolated nodes, are never compared
 bool equalClusterings(const Partition &zeta, const Partition &eta, const Graph &G) {
-    // Quick reject
-    if (zeta.numberOfElements() < G.numberOfNodes()) {
-        throw std::invalid_argument("Partition is shorter than the number of nodes in the graph");
-    }
-
-    // Ensure that all live nodes are inside zeta and eta
-    for (node u = zeta.numberOfElements(); u < G.upperNodeIdBound(); ++u) {
-        if (G.hasNode(u)) {
-            throw std::invalid_argument("Node " + std::to_string(u)
-                                        + " is not inside partition zeta");
-        }
-    }
-    for (node u = eta.numberOfElements(); u < G.upperNodeIdBound(); ++u) {
-        if (G.hasNode(u)) {
-            throw std::invalid_argument("Node " + std::to_string(u)
-                                        + " is not inside partition eta");
-        }
-    }
+    checkCoversLiveNodes(G, zeta);
+    checkCoversLiveNodes(G, eta);
 
     bool eq = true;
     G.parallelForEdges([&](node u, node v) {

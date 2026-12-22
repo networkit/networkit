@@ -34,27 +34,32 @@ float getImbalance(const Partition &zeta, const Graph &graph);
 
 /**
  * Get the communication graph for a given graph and its partition.
- * A communication graph consists of a number of nodes, which equal
- * the number of clusters in the partition. The edges between nodes
- * in the communication graph account for the total edge weight for all
- * edges between two clusters. For unweighted graphs, the edge weight in
- * the communication graph is equal to the number of edges between two
- * clusters.
+ * A communication graph consists of one node for each subset id of the partition, so node s is
+ * subset s. Subsets that contain no live node of the graph are removed nodes. The edges between
+ * nodes in the communication graph account for the total edge weight for all edges between two
+ * clusters. Edges with an unassigned endpoint are ignored. For unweighted graphs, the edge weight
+ * in the communication graph is equal to the number of edges between two clusters.
  *
  * @param graph The input graph
  * @param zeta Partition, which contains information about clusters in the graph
  * @return communication graph
+ * @throws std::invalid_argument if a node of graph has no entry in zeta or if the subset id
+ * of a node is not below zeta.upperBound()
  */
 Graph communicationGraph(const Graph &graph, const Partition &zeta);
 
 /**
  * Get weightedDegree of node u for a cluster (represented by a partition) of index cid.
- *
+ * Unassigned neighbors of u are ignored, unless cid is none. In that case, the
+ * weighted degree sums the weights of the edges from u to its unassigned neighbors.
+ * The assignment of u can be none.
  * @param graph The input graph
  * @param zeta Partition, which contains information about clusters in the graph
  * @param u node
  * @param cid index of cluster
  * @return weighted degree of node u for cluster index cid
+ * @throws std::invalid_argument if u is not a node of graph or if a node of graph has no
+ * entry in zeta
  */
 edgeweight weightedDegreeWithCluster(const Graph &graph, const Partition &zeta, node u, index cid);
 
@@ -92,6 +97,7 @@ bool isOneClustering(const Graph &G, const Partition &zeta);
  * @param zeta Partition, which contains information about clusters in the graph
  * @param eta Partition, which contains information about clusters in the graph
  * @return True if both partitions are the same, False if not
+ * @throws std::invalid_argument if a node of G has no entry in zeta or eta
  */
 bool equalClusterings(const Partition &zeta, const Partition &eta, const Graph &G);
 
