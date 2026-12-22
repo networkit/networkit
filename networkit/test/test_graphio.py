@@ -92,15 +92,13 @@ class TestMTXGraphReader(unittest.TestCase):
 
 class TestSNAPGraphReader(unittest.TestCase):
     def read_text(self, text):
-        with tempfile.NamedTemporaryFile(mode="w", delete=False) as stream:
-            stream.write(text)
-            path = stream.name
-        try:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "graph.txt")
+            with open(path, "w") as stream:
+                stream.write(text)
             return nk.graphio.SNAPGraphReader(
                 directed=False, remapNodes=False
             ).read(path)
-        finally:
-            os.remove(path)
 
     def testMalformedNodeIdsRaise(self):
         for text in ("-1 0\n", "9223372036854775808 0\n", "garbage 0\n"):

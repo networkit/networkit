@@ -660,48 +660,32 @@ TEST_F(IOGTest, testSNAPGraphReader) {
 }
 
 TEST_F(IOGTest, testSNAPGraphReaderRejectsMalformedNodeIds) {
-    const std::string path = "output/SNAPGraphReaderMalformedIds.txt";
+    const TemporaryDirectory directory;
     SNAPGraphReader reader(false, false);
 
-    {
-        std::ofstream file(path);
-        file << "-1 0\n";
-    }
+    std::string path = directory.writeFile("snap.txt", "-1 0\n");
     EXPECT_THAT([&] { reader.read(path); },
                 ThrowsMessage<std::runtime_error>(HasSubstr("invalid node id")));
 
-    {
-        std::ofstream file(path);
-        file << "9223372036854775808 0\n";
-    }
+    path = directory.writeFile("snap.txt", "9223372036854775808 0\n");
     EXPECT_THAT([&] { reader.read(path); },
                 ThrowsMessage<std::runtime_error>(HasSubstr("invalid node id")));
 
-    {
-        std::ofstream file(path);
-        file << "garbage 0\n";
-    }
+    path = directory.writeFile("snap.txt", "garbage 0\n");
     EXPECT_THAT([&] { reader.read(path); },
                 ThrowsMessage<std::runtime_error>(HasSubstr("looking for nodeId failed")));
 
-    {
-        std::ofstream file(path);
-        file << "2 0\n";
-    }
+    path = directory.writeFile("snap.txt", "2 0\n");
     Graph G = reader.read(path);
     EXPECT_EQ(G.numberOfNodes(), 3);
     EXPECT_EQ(G.numberOfEdges(), 1);
     EXPECT_TRUE(G.hasEdge(2, 0));
 
-    {
-        std::ofstream file(path);
-        file << "+2 0\n";
-    }
+    path = directory.writeFile("snap.txt", "+2 0\n");
     G = reader.read(path);
     EXPECT_EQ(G.numberOfNodes(), 3);
     EXPECT_EQ(G.numberOfEdges(), 1);
     EXPECT_TRUE(G.hasEdge(2, 0));
-    std::filesystem::remove(path);
 }
 
 TEST_F(IOGTest, testSNAPGraphWriter) {
