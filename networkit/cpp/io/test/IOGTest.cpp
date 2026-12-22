@@ -1842,25 +1842,12 @@ TEST_F(IOGTest, testNetworkitWriterNonContinuousNodesIds) {
 }
 
 TEST_F(IOGTest, testLineFileReaderEof) {
-    const std::string missingPath = "output/LineFileReaderMissing.txt";
-    std::filesystem::remove(missingPath);
-    EXPECT_THAT(LineFileReader{}.read(missingPath), IsEmpty());
+    const TemporaryDirectory directory;
+    EXPECT_THAT(LineFileReader{}.read(directory.path("missing.txt")), IsEmpty());
+    EXPECT_THAT(LineFileReader{}.read(directory.writeFile("empty.txt", "")), IsEmpty());
 
-    const std::string emptyPath = "output/LineFileReaderEmpty.txt";
-    {
-        std::ofstream file(emptyPath);
-    }
-    EXPECT_THAT(LineFileReader{}.read(emptyPath), IsEmpty());
-    std::filesystem::remove(emptyPath);
-
-    const std::string path = "output/LineFileReaderLines.txt";
-    {
-        std::ofstream file(path);
-        file << "first\n\nthird\n";
-    }
-    const auto lines = LineFileReader{}.read(path);
+    const auto lines = LineFileReader{}.read(directory.writeFile("lines.txt", "first\n\nthird\n"));
     EXPECT_THAT(lines, ElementsAre("first", "", "third"));
-    std::filesystem::remove(path);
 }
 
 TEST_F(IOGTest, testRBMatrixReader) {

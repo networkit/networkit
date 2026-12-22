@@ -103,13 +103,11 @@ class TestRBGraphReader(unittest.TestCase):
 
 class TestLineFileReader(unittest.TestCase):
     def read_text(self, text):
-        with tempfile.NamedTemporaryFile(mode="w", delete=False) as stream:
-            stream.write(text)
-            path = stream.name
-        try:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "lines.txt")
+            with open(path, "w") as stream:
+                stream.write(text)
             return nk.graphio.LineFileReader().read(path)
-        finally:
-            os.unlink(path)
 
     def testEmptyFile(self):
         self.assertEqual(self.read_text(""), [])
