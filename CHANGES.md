@@ -1,12 +1,6 @@
 
 # API Breaking Changes
 
-## Unreleased changes in behavior
-
-- `DynamicMatrix` arithmetic and multiplication now throw `std::invalid_argument` for incompatible
-  dimensions or vector orientation, and `extract`/`assign` reject invalid index counts and bounds
-  instead of relying on debug assertions.
-
 API-breaking changes are extracted and filtered by using [ABI-compliance checker](https://lvc.github.io/abi-compliance-checker/) together with [ABI-dumper](https://github.com/lvc/abi-dumper) for C++ core-library and the Cython-interface. Native Python-code functions are covered by diffs.
 
 ## Changes in NetworKit 11.0
