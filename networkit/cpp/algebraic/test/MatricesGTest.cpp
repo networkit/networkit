@@ -1374,17 +1374,13 @@ TYPED_TEST(MatricesGTest, testNormalizedLaplacianZeroDegreeEdges) {
         Matrix mat = Matrix::normalizedLaplacianMatrix(G);
         EXPECT_DOUBLE_EQ(mat(0, 0), 0.0);
         EXPECT_DOUBLE_EQ(mat(0, 1), 0.0);
+        EXPECT_DOUBLE_EQ(mat(0, 2), 0.0);
         EXPECT_DOUBLE_EQ(mat(1, 0), 0.0);
         EXPECT_DOUBLE_EQ(mat(1, 1), 1.0);
         EXPECT_DOUBLE_EQ(mat(1, 2), -1.0);
+        EXPECT_DOUBLE_EQ(mat(2, 0), 0.0);
         EXPECT_DOUBLE_EQ(mat(2, 1), -1.0);
         EXPECT_DOUBLE_EQ(mat(2, 2), 1.0);
-
-        for (node i = 0; i < 3; ++i) {
-            for (node j = 0; j < 3; ++j) {
-                EXPECT_TRUE(std::isfinite(mat(i, j)));
-            }
-        }
     }
 }
 

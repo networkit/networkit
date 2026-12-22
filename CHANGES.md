@@ -1,12 +1,6 @@
 
 # API Breaking Changes
 
-## Unreleased changes in behavior
-
-- `CSRGeneralMatrix` and `DynamicMatrix` `normalizedLaplacianMatrix` now skip
-  off-diagonal entries whose endpoints have zero weighted degree, avoiding NaNs
-  while preserving diagonal and valid-edge behavior.
-
 API-breaking changes are extracted and filtered by using [ABI-compliance checker](https://lvc.github.io/abi-compliance-checker/) together with [ABI-dumper](https://github.com/lvc/abi-dumper) for C++ core-library and the Cython-interface. Native Python-code functions are covered by diffs.
 
 ## Changes in NetworKit 11.0
