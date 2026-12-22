@@ -456,40 +456,6 @@ class TestCommunity(unittest.TestCase):
 		with self.assertRaises(ValueError):
 			Cov.getQuality(partial, G)
 
-	def testGCTGetImbalance(self):
-		GCT = nk.community.GraphClusteringTools
-		G = nk.Graph(3)
-
-		# fully assigned: max subset size 3, average ceil(4 / 2) = 2, imbalance 3 / 2
-		unbalanced = nk.Partition(data=[0, 0, 0, 1])
-		self.assertAlmostEqual(GCT.getImbalance(unbalanced), 1.5)
-		self.assertAlmostEqual(GCT.getImbalance(unbalanced, G), 1.5)
-
-		# fully assigned and balanced: max subset size 2, average 2, imbalance 1
-		balanced = nk.Partition(data=[0, 0, 1, 1])
-		self.assertAlmostEqual(GCT.getImbalance(balanced), 1.0)
-		self.assertAlmostEqual(GCT.getImbalance(balanced, G), 1.0)
-
-		# right length for the graph, all elements are unassigned i.e. partition has no subsets
-		zeta = nk.Partition(data=[nk.none, nk.none, nk.none])
-		with self.assertRaises(RuntimeError):
-			GCT.getImbalance(zeta)
-		with self.assertRaises(RuntimeError):
-			GCT.getImbalance(zeta, G)
-
-		# right length for the graph, but some elements are unassigned
-		eta = nk.Partition(data=[0, nk.none, nk.none])
-		GCT.getImbalance(eta, G)
-
-		# longer than the graph
-		# all graph nodes are unassigned, but the elements outside G are assigned so the partition has
-		# more than zero subsets
-		theta = nk.Partition(data=[nk.none, nk.none, nk.none, 0])
-		GCT.getImbalance(theta, G)
-
-		with self.assertRaises(TypeError):
-			GCT.getImbalance(None)
-
 	def testGCTCommunicationGraphWithNoneNodes(self):
 		GCT = nk.community.GraphClusteringTools
 

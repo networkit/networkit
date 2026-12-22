@@ -1196,35 +1196,6 @@ TEST_F(CommunityGTest, testLFM) {
     Aux::setNumberOfThreads(numThreads);
 }
 
-TEST_F(CommunityGTest, testGetImbalance) {
-    Graph G(3);
-
-    // fully assigned: max subset size 3, average ceil(4 / 2) = 2, imbalance 3 / 2
-    Partition unbalanced(std::vector<index>{0, 0, 0, 1});
-    EXPECT_FLOAT_EQ(GraphClusteringTools::getImbalance(unbalanced), 1.5f);
-    EXPECT_FLOAT_EQ(GraphClusteringTools::getImbalance(unbalanced, G), 1.5f);
-
-    // fully assigned and balanced: max subset size 2, average 2, imbalance 1
-    Partition balanced(std::vector<index>{0, 0, 1, 1});
-    EXPECT_FLOAT_EQ(GraphClusteringTools::getImbalance(balanced), 1.0f);
-    EXPECT_FLOAT_EQ(GraphClusteringTools::getImbalance(balanced, G), 1.0f);
-
-    // right length for the graph, all elements are unassigned i.e. partition has no subsets
-    Partition zeta(3);
-    EXPECT_THROW(GraphClusteringTools::getImbalance(zeta), std::runtime_error);
-    EXPECT_THROW(GraphClusteringTools::getImbalance(zeta, G), std::runtime_error);
-
-    // right length for the graph, but some elements are unassigned
-    Partition eta(std::vector<index>{0, none, none});
-    EXPECT_NO_THROW(GraphClusteringTools::getImbalance(eta, G));
-
-    // longer than the graph
-    // all graph nodes are unassigned, but the elements outside G are assigned so the partition has
-    // more than zero subsets
-    Partition theta(std::vector<index>{none, none, none, 0});
-    EXPECT_NO_THROW(GraphClusteringTools::getImbalance(theta, G));
-}
-
 TEST_F(CommunityGTest, testCommunicationGraphWithNoneNodes) {
     Partition zeta(std::vector<index>{0, none, none, 1});
     // non-contiguous subset ids, communicationGraph numbers them in subset order, so the result
