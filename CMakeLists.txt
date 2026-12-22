@@ -201,6 +201,14 @@ if(NOT NETWORKIT_BUILD_CORE)
 	find_library(EXTERNAL_NETWORKIT_CORE NAMES networkit DOC "External NetworKit core library")
 endif()
 
+# The C++ tests need the core targets. With an external core, NETWORKIT_BUILD_TESTS
+# only turns on Cython line tracing for the Python module.
+if(NETWORKIT_BUILD_TESTS AND NETWORKIT_BUILD_CORE)
+	set(NETWORKIT_BUILD_CXX_TESTS ON)
+else()
+	set(NETWORKIT_BUILD_CXX_TESTS OFF)
+endif()
+
 if(NETWORKIT_FLATINSTALL)
 	set(NETWORKIT_LIB_DEST ".")
 else()
@@ -463,7 +471,7 @@ endfunction()
 
 ################################################################################
 # TESTING and BENCHMARKING
-if (NETWORKIT_BUILD_TESTS)
+if (NETWORKIT_BUILD_CXX_TESTS)
 	enable_testing()
 
 	if(EXISTS "${PROJECT_SOURCE_DIR}/extlibs/googletest/CMakeLists.txt")
@@ -558,7 +566,7 @@ endif()
 # TESTNAME  Name of the CPP File (excluding its .cpp extension). Will
 #		   also be used to derive the test's name
 function(networkit_add_extra IS_TEST MOD NAME)
-	if (NETWORKIT_BUILD_TESTS)
+	if (NETWORKIT_BUILD_CXX_TESTS)
 		set(TEST_SOURCE ${CMAKE_CURRENT_LIST_DIR}/${NAME}.cpp)
 
 		if (NETWORKIT_MONOLITH)

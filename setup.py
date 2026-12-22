@@ -16,6 +16,8 @@ cmakeCompiler = None
 buildDirectory = "build/build_python"
 enable_osx_crossbuild = False
 build_tests = False
+# Must match the build type of an external core: some classes have extra members without NDEBUG.
+buildType = os.environ.get("NETWORKIT_BUILD_TYPE", "Release")
 
 if "CXX" in os.environ:
     cmakeCompiler = os.environ["CXX"]
@@ -92,7 +94,7 @@ def buildNetworKit(
         pass
     # Build cmake call
     abs_prefix = os.path.join(os.getcwd(), install_prefix)
-    comp_cmd = ["cmake", "-DCMAKE_BUILD_TYPE=Release"]
+    comp_cmd = ["cmake", "-DCMAKE_BUILD_TYPE=" + buildType]
     comp_cmd.append("-DCMAKE_INSTALL_PREFIX=" + abs_prefix)
     if cmakeCompiler:
         comp_cmd.append("-DCMAKE_CXX_COMPILER=" + cmakeCompiler)
