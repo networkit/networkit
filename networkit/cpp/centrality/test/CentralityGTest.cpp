@@ -514,7 +514,6 @@ TEST_F(CentralityGTest, testPercolationCentralityInvalidInput) {
 
 // TODO: replace by smaller graph
 TEST_F(CentralityGTest, testKatzCentralityDirected) {
-    Aux::Log::setLogLevel("QUIET");
     const auto G = SNAPGraphReader{}.read("input/wiki-Vote.txt");
     KatzCentrality kc(G, 5e-4);
     kc.run();
@@ -522,7 +521,6 @@ TEST_F(CentralityGTest, testKatzCentralityDirected) {
 }
 
 TEST_F(CentralityGTest, testKatzTopk) {
-    Aux::Log::setLogLevel("QUIET");
     const auto G = METISGraphReader{}.read("input/caidaRouterLevel.graph");
 
     KatzCentrality exactAlgo(G, 0, 1.0);
