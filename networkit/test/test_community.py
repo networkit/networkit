@@ -3,14 +3,14 @@ from contextlib import redirect_stdout
 from io import StringIO
 import unittest
 import os
-import networkit as nk 
+import networkit as nk
 
 
 class TestCommunity(unittest.TestCase):
 
 	def setUp(self):
 		self.L = nk.readGraph("input/looptest1.gml", nk.Format.GML) #without self-loops
-		self.LL = nk.readGraph("input/looptest2.gml", nk.Format.GML) #with self-loops	
+		self.LL = nk.readGraph("input/looptest2.gml", nk.Format.GML) #with self-loops
 
 	def testCutClustering(self):
 		CL = nk.community.CutClustering(self.L, 0.2)
@@ -144,6 +144,51 @@ class TestCommunity(unittest.TestCase):
 		self.assertIsInstance(GCT.isProperClustering(self.LL, PLMLLP), bool)
 		self.assertIsInstance(GCT.isSingletonClustering(self.LL, PLPLLP), bool)
 
+	def testGraphClusteringToolsRejectNone(self):
+		GCT = nk.community.GraphClusteringTools
+		G = nk.Graph(3)
+		P = nk.Partition(3)
+		P.allToSingletons()
+		# G is optional in getImbalance, so only zeta can be None there
+		with self.assertRaises(TypeError):
+			GCT.getImbalance(None)
+		with self.assertRaises(TypeError):
+			GCT.getImbalance(None, G)
+		for function in [GCT.communicationGraph, GCT.isProperClustering, GCT.isSingletonClustering,
+				GCT.isOneClustering]:
+			with self.assertRaises(TypeError):
+				function(None, P)
+			with self.assertRaises(TypeError):
+				function(G, None)
+		with self.assertRaises(TypeError):
+			GCT.weightedDegreeWithCluster(None, P, 0, 0)
+		with self.assertRaises(TypeError):
+			GCT.weightedDegreeWithCluster(G, None, 0, 0)
+		with self.assertRaises(TypeError):
+			GCT.equalClustering(None, P, G)
+		with self.assertRaises(TypeError):
+			GCT.equalClustering(P, None, G)
+		with self.assertRaises(TypeError):
+			GCT.equalClustering(P, P, None)
+
+	def testGraphClusteringToolsInvalidArgument(self):
+		# C++ std::invalid_argument is raised as ValueError
+		GCT = nk.community.GraphClusteringTools
+		G = nk.Graph(3)
+		P = nk.Partition(3)
+		P.allToSingletons()
+		shortPartition = nk.Partition(2)
+		with self.assertRaises(ValueError):
+			GCT.communicationGraph(G, shortPartition)
+		with self.assertRaises(ValueError):
+			GCT.weightedDegreeWithCluster(G, shortPartition, 0, 0)
+		with self.assertRaises(ValueError):
+			GCT.weightedDegreeWithCluster(G, P, 3, 0)
+		with self.assertRaises(ValueError):
+			GCT.equalClustering(shortPartition, P, G)
+		with self.assertRaises(ValueError):
+			GCT.equalClustering(P, shortPartition, G)
+
 	def testGetImbalanceEmptyPartition(self):
 		# A partition without subsets crashed in std::max_element(end()).
 		G = nk.Graph(4)
@@ -167,7 +212,16 @@ class TestCommunity(unittest.TestCase):
 		PLMLLP = PLMLL.getPartition()
 		GCT = nk.community.GraphClusteringTools()
 		wDC = GCT.weightedDegreeWithCluster(self.LL, PLMLLP, 0, 0)
-		self.assertEqual(wDC, 1)	
+		self.assertIsInstance(wDC, float)
+		self.assertEqual(wDC, 1.0)
+
+		# weights below 1 would be truncated to 0 if the result were an integer
+		G = nk.Graph(3, weighted=True)
+		G.addEdge(0, 1, 0.5)
+		G.addEdge(0, 2, 0.25)
+		wDC2 = GCT.weightedDegreeWithCluster(G, nk.Partition(data=[0, 1, 1]), 0, 1)
+		self.assertIsInstance(wDC2, float)
+		self.assertEqual(wDC2, 0.75)
 
 	def testGraphStructuralRandMeasure(self):
 		PLMLL = nk.community.PLM(self.LL)

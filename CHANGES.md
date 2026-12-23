@@ -17,6 +17,12 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
   - `GMLGraphReader` now reads edge `weight` attributes and returns a weighted graph when they are present. Previously all weights were dropped. Reading a GML file throws `std::runtime_error` if an edge `weight` is not a finite number: `nan`, `inf`, a value that does not parse (such as `abc`), or a value out of range (such as `1e400`).
   - `GMLGraphWriter` now writes edge `weight` attributes for weighted graphs.
 
+- Community
+  - `GraphClusteringTools::communicationGraph` no longer calls `compact()` on the partition of the caller and the parameter is now `const Partition &`. Node `s` of the result is subset `s` of the partition, so `zeta[u]` is still the node of `u`. Subsets without a node of the graph are removed nodes of the communication graph. The node ids are consecutive only if the subset ids are. Call `zeta.compact()` before `communicationGraph` if you need consecutive node ids.
+  - `GraphClusteringTools::communicationGraph`, `weightedDegreeWithCluster` and `equalClusterings` throw `std::invalid_argument` if the partition does not assign all live nodes of the graph. `communicationGraph` ignores edges with an unassigned endpoint.
+  - `GraphClusteringTools::isOneClustering` and `isSingletonClustering` only look at live nodes of the graph and return `false` if the partition does not assign all of them.
+  - The Python functions of `GraphClusteringTools` raise `TypeError` if a graph or partition argument is `None`. The optional graph `G` of `getImbalance` can still be `None`.
+
 ## Changes in NetworKit 11.0
 
 ### Function/Class removed
