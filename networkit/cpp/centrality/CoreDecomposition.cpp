@@ -305,15 +305,10 @@ Cover CoreDecomposition::getCover() const {
 Partition CoreDecomposition::getPartition() const {
     if (!hasRun)
         throw std::runtime_error("call run method first");
-    // initialize Partition
-    index z = G.upperNodeIdBound();
-    Partition shellData;
-    if (shellData.numberOfElements() != z) {
-        shellData = Partition(z);
-        shellData.allToSingletons();
-    }
-    // enter values from scoreData into shellData
-    G.forNodes([&](node u) { shellData.moveToSubset((index)scoreData[u], (index)u); });
+    // Deleted nodes stay unassigned.
+    Partition shellData(G.upperNodeIdBound());
+    shellData.setUpperBound(maxCore + 1);
+    G.forNodes([&](node u) { shellData.addToSubset(static_cast<index>(scoreData[u]), u); });
     return shellData;
 }
 

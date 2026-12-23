@@ -5,7 +5,11 @@
  *      Author: Lukas
  */
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
+
+#include <stdexcept>
+#include <vector>
 
 #include <networkit/algebraic/CSRMatrix.hpp>
 #include <networkit/algebraic/Vector.hpp>
@@ -14,8 +18,12 @@
 #include <networkit/numerics/GaussSeidelRelaxation.hpp>
 #include <networkit/numerics/LAMG/Lamg.hpp>
 #include <networkit/numerics/LAMG/SolverLamg.hpp>
+#include <networkit/numerics/Preconditioner/DiagonalPreconditioner.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 TEST(LAMGInitialGuessGTest, testAlreadyExactInitialGuess) {
     Graph graph(2);
@@ -311,6 +319,43 @@ void LAMGGTest::runTest() {
         throw std::logic_error("unhandled variant!");
 }
 
+TEST(LAMGGTest, disconnectedRelativeResidual) {
+    Graph graph(4);
+    graph.addEdge(0, 1);
+    graph.addEdge(2, 3);
+    Lamg<CSRMatrix> solver(1e-6);
+    solver.setup(CSRMatrix::laplacianMatrix(graph));
+
+    // With no iterations the residual is known exactly from the initial guess.
+    for (double scale : {1e-9, 1.0, 1e12}) {
+        const Vector rhs{scale, -scale, 0.0, 0.0};
+        Vector zero(4);
+        const auto far = solver.solve(rhs, zero, 10000, 0);
+        EXPECT_FALSE(far.converged);
+        EXPECT_NEAR(far.residual / scale, std::sqrt(2.0), 1e-12);
+
+        Vector close{scale * (1.0 - 1e-7), 0.0, 0.0, 0.0};
+        const auto near = solver.solve(rhs, close, 10000, 0);
+        EXPECT_TRUE(near.converged);
+        EXPECT_NEAR(near.residual / scale, std::sqrt(2.0) * 1e-7, 1e-12);
+    }
+}
+
+TEST(LAMGGTest, disconnectedZeroTolerance) {
+    Graph graph(4);
+    graph.addEdge(0, 1);
+    graph.addEdge(2, 3);
+    Lamg<CSRMatrix> solver(0.0);
+    solver.setup(CSRMatrix::laplacianMatrix(graph));
+
+    // The residual is tiny relative to the right-hand side, but the second component is not exact.
+    const Vector rhs{1e100, -1e100, 1e-100, -1e-100};
+    Vector result{1e100, 0.0, 0.0, 0.0};
+    const auto status = solver.solve(rhs, result, 10000, 0);
+    EXPECT_GT(status.residual, 0.0);
+    EXPECT_FALSE(status.converged);
+}
+
 TEST(LAMGGTest, starEliminatedToOneNode) {
     omp_set_num_threads(1);
 
@@ -393,6 +438,50 @@ TEST(LAMGGTest, starEliminatedToOneNodeInexactRhsNonzeroGuess) {
         << "Lamg result: " << result << "\nL * result: " << L * result << "\nrhs: " << rhs;
     EXPECT_LT(status.residual, 1e-6 * rhs.length());
     EXPECT_TRUE(status.converged);
+}
+
+TEST(DiagonalPreconditionerGTest, testConstructorRejectsRectangularMatrix) {
+    std::vector<Triplet> wideTriplets{{0, 0, 2.0}, {1, 1, 4.0}, {0, 2, 1.0}};
+    std::vector<Triplet> tallTriplets{{0, 0, 2.0}, {1, 1, 4.0}, {2, 1, 1.0}};
+    CSRMatrix wide(2, 3, wideTriplets);
+    CSRMatrix tall(3, 2, tallTriplets);
+
+    EXPECT_THAT([&] { DiagonalPreconditioner{wide}; },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("DiagonalPreconditioner: matrix must be square")));
+    EXPECT_THAT([&] { DiagonalPreconditioner{tall}; },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("DiagonalPreconditioner: matrix must be square")));
+}
+
+TEST(DiagonalPreconditionerGTest, testRhsRejectsMismatchedDimensions) {
+    CSRMatrix A(2, 2, std::vector<Triplet>{{0, 0, 2.0}, {1, 1, 4.0}});
+    DiagonalPreconditioner preconditioner(A);
+    Vector larger(3, 1.0);
+    Vector smaller(1, 1.0);
+    DiagonalPreconditioner defaultPreconditioner;
+    Vector defaultRhs(1, 1.0);
+
+    EXPECT_THAT([&] { preconditioner.rhs(larger); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("DiagonalPreconditioner::rhs: vector dimension mismatch")));
+    EXPECT_THAT([&] { preconditioner.rhs(smaller); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("DiagonalPreconditioner::rhs: vector dimension mismatch")));
+    EXPECT_THAT([&] { defaultPreconditioner.rhs(defaultRhs); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("DiagonalPreconditioner::rhs: vector dimension mismatch")));
+}
+
+TEST(DiagonalPreconditionerGTest, testRhsAppliesInverseDiagonal) {
+    CSRMatrix A(2, 2, std::vector<Triplet>{{0, 0, 2.0}, {1, 1, 4.0}});
+    DiagonalPreconditioner preconditioner(A);
+    Vector b{2.0, 4.0};
+
+    Vector out = preconditioner.rhs(b);
+    EXPECT_EQ(out.getDimension(), 2);
+    EXPECT_DOUBLE_EQ(out[0], 1.0);
+    EXPECT_DOUBLE_EQ(out[1], 1.0);
 }
 
 } /* namespace NetworKit */

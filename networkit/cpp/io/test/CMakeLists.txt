@@ -12,5 +12,6 @@ networkit_add_test(io METISParserGTest)
 
 networkit_add_test(io MemoryMappedFileGTest)
 
-networkit_add_benchmark(io IOBenchmark geometric)
+networkit_add_test(io ThrillGraphBinaryReaderGTest)
 
+networkit_add_benchmark(io IOBenchmark geometric)

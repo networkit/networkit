@@ -5,6 +5,8 @@
  *
  */
 #include <cmath>
+#include <tuple>
+#include <vector>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -43,11 +45,11 @@ protected:
         auto &G = solver.residualGraph;
         solver.flows = G.getEdgeDoubleAttribute(solver.FLOW);
         const auto capacities = G.getEdgeDoubleAttribute(capacityName);
-        auto potentials = solver.computeNodePotentials(G.numberOfNodes());
-        std::vector<double> distances(G.numberOfNodes());
-        std::vector<node> parentNode(G.numberOfNodes());
-        std::vector<edgeid> parentEdge(G.numberOfNodes());
-        std::vector<int> parentDirection(G.numberOfNodes());
+        auto potentials = solver.computeNodePotentials(G.upperNodeIdBound(), capacities);
+        std::vector<double> distances(G.upperNodeIdBound());
+        std::vector<node> parentNode(G.upperNodeIdBound());
+        std::vector<edgeid> parentEdge(G.upperNodeIdBound());
+        std::vector<int> parentDirection(G.upperNodeIdBound());
         solver.dijkstraOnResidualGraph(0, potentials, distances, parentNode, parentEdge,
                                        parentDirection, capacities);
         ASSERT_TRUE(std::isinf(distances[1]));
@@ -72,7 +74,7 @@ protected:
 
     // For every node: (outgoing flow − incoming flow) must equal its supply/demand.
     void checkFlowConservation(Graph &G, auto flow) {
-        std::vector<double> imbalance(G.numberOfNodes(), 0.0);
+        std::vector<double> imbalance(G.upperNodeIdBound(), 0.0);
         const auto supply = G.getNodeDoubleAttribute(supplyName);
         G.forEdges([&](node u, node v, edgeid eid) {
             const double f = flow.get(eid);
@@ -764,6 +766,90 @@ TEST_F(SuccessiveShortestPathGTest, testSwitchToUnreachableSupply) {
     EXPECT_DOUBLE_EQ(flow.get(G.edgeId(4, 3)), 1.0);
     EXPECT_DOUBLE_EQ(flow.get(G.edgeId(1, 3)), 0.0);
     checkFlowConservation(G, flow);
+}
+
+TEST_F(SuccessiveShortestPathGTest, testTerminatesWithRoundedReducedCosts) {
+    // With these real costs, rounding makes the reduced costs around the cycle of an arc and its
+    // reverse arc slightly negative. Dijkstra must not keep relaxing such a cycle. Nodes 5 and 6
+    // only pass the flow on, so the graph has no parallel edges.
+    Graph G(7, /*weighted=*/true, /*directed=*/true);
+    G.indexEdges();
+    auto capacities = G.attachEdgeDoubleAttribute(capacityName);
+    auto supply = G.attachNodeDoubleAttribute(supplyName);
+    supply.set(0, 1.0);
+    supply.set(1, 1.0);
+    supply.set(2, 0.0);
+    supply.set(3, -1.0);
+    supply.set(4, -1.0);
+    supply.set(5, 0.0);
+    supply.set(6, 0.0);
+    for (const auto &[u, v, cost] :
+         std::vector<std::tuple<node, node, double>>{{0, 1, 1.0},
+                                                     {0, 2, 16.611621567311175},
+                                                     {0, 3, 4.817568230236569},
+                                                     {0, 4, 4.6393454586267033},
+                                                     {1, 2, 1.0},
+                                                     {1, 4, 13.945535056148762},
+                                                     {1, 5, 17.139797424378276},
+                                                     {5, 2, 0.0},
+                                                     {1, 3, 1.6929914307661804},
+                                                     {2, 3, 1.0},
+                                                     {2, 6, 12.41353999079878},
+                                                     {6, 3, 0.0},
+                                                     {3, 4, 1.0},
+                                                     {4, 0, 1.0}}) {
+        G.addEdge(u, v, cost);
+    }
+    G.forEdges([&](node, node, edgeid eid) { capacities.set(eid, 2.0); });
+
+    SuccessiveShortestPathMinCostFlow solver(G, capacityName, supplyName);
+    solver.run();
+    EXPECT_DOUBLE_EQ(solver.getTotalCost(), 2.0 + 2.0 * 1.6929914307661804);
+    checkFlowConservation(G, solver.getFlow());
+}
+
+TEST_F(SuccessiveShortestPathGTest, testGraphWithRemovedNodes) {
+    Graph G(10, /*weighted=*/true, /*directed=*/true);
+    G.indexEdges();
+    auto capacities = G.attachEdgeDoubleAttribute(capacityName);
+    auto supply = G.attachNodeDoubleAttribute(supplyName);
+    for (node u = 1; u < 8; ++u) {
+        G.removeNode(u);
+    }
+    supply.set(0, 2.0);
+    supply.set(8, 0.0);
+    supply.set(9, -2.0);
+    addCostAndCapacity(G, capacities, 0, 9, /*cost*/ 5.0, /*capacity*/ 1.0);
+    addCostAndCapacity(G, capacities, 0, 8, /*cost*/ 1.0, /*capacity*/ 2.0);
+    addCostAndCapacity(G, capacities, 8, 9, /*cost*/ 1.0, /*capacity*/ 1.0);
+
+    SuccessiveShortestPathMinCostFlow solver(G, capacityName, supplyName);
+    solver.run();
+    EXPECT_DOUBLE_EQ(solver.getTotalCost(), 7.0);
+    const auto flow = solver.getFlow();
+    EXPECT_DOUBLE_EQ(flow.get(G.edgeId(0, 9)), 1.0);
+    EXPECT_DOUBLE_EQ(flow.get(G.edgeId(0, 8)), 1.0);
+    EXPECT_DOUBLE_EQ(flow.get(G.edgeId(8, 9)), 1.0);
+    checkFlowConservation(G, flow);
+}
+
+TEST_F(SuccessiveShortestPathGTest, testIgnoresNegativeCycleWithoutCapacity) {
+    Graph G(2, /*weighted=*/true, /*directed=*/true);
+    G.indexEdges();
+    auto capacities = G.attachEdgeDoubleAttribute(capacityName);
+    auto supply = G.attachNodeDoubleAttribute(supplyName);
+    supply.set(0, 1.0);
+    supply.set(1, -1.0);
+    addCostAndCapacity(G, capacities, 0, 1, /*cost*/ 1.0, /*capacity*/ 1.0);
+    // The cycle 0 -> 1 -> 0 has negative cost, but no flow can use this edge.
+    addCostAndCapacity(G, capacities, 1, 0, /*cost*/ -5.0, /*capacity*/ 0.0);
+
+    SuccessiveShortestPathMinCostFlow solver(G, capacityName, supplyName);
+    solver.run();
+    EXPECT_DOUBLE_EQ(solver.getTotalCost(), 1.0);
+    const auto flow = solver.getFlow();
+    EXPECT_DOUBLE_EQ(flow.get(G.edgeId(0, 1)), 1.0);
+    EXPECT_DOUBLE_EQ(flow.get(G.edgeId(1, 0)), 0.0);
 }
 
 } // namespace NetworKit

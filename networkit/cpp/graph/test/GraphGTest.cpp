@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <map>
 #include <ranges>
 #include <tuple>
 #include <unordered_map>
@@ -27,7 +28,9 @@
 
 namespace NetworKit {
 
+using ::testing::ElementsAre;
 using ::testing::ElementsAreArray;
+using ::testing::SizeIs;
 
 class GraphGTest : public testing::TestWithParam<std::tuple<bool, bool>> {
 public:
@@ -49,6 +52,9 @@ protected:
     bool isDirected() const;
     Graph createGraph(count n = 0) const;
     Graph createGraph(count n, count m) const;
+    // A star with center 0 and leaves 1, 2, 3 whose edges get the ids 0, 1, 2 and the leaf as
+    // weight. The edges point away from the center if centerIsSource, else towards it.
+    Graph createSortedStar(bool centerIsSource) const;
     count countSelfLoopsManually(const Graph &G);
 };
 
@@ -84,6 +90,19 @@ Graph GraphGTest::createGraph(count n, count m) const {
         const auto p = Aux::Random::probability();
         G.addEdge(u, v, p);
     }
+    return G;
+}
+
+Graph GraphGTest::createSortedStar(bool centerIsSource) const {
+    Graph G(4, isWeighted(), isDirected(), true);
+    for (node leaf = 1; leaf <= 3; ++leaf) {
+        if (centerIsSource) {
+            G.addEdge(0, leaf, static_cast<edgeweight>(leaf));
+        } else {
+            G.addEdge(leaf, 0, static_cast<edgeweight>(leaf));
+        }
+    }
+    G.setKeepEdgesSorted();
     return G;
 }
 
@@ -2015,6 +2034,37 @@ TEST_P(GraphGTest, testEdgeIndexGenerationUndirected) {
     });
 }
 
+TEST_P(GraphGTest, testEdgeIndexParallelEdges) {
+    Graph G(3, isWeighted(), isDirected());
+    G.addEdge(0, 2, 9);
+    G.addEdge(0, 1, 1);
+    G.addEdge(0, 1, 5);
+    G.addEdge(0, 1, 7);
+    // This changes the order of the parallel edges at node 0, but not at node 1.
+    G.removeEdge(0, 2);
+    G.indexEdges();
+
+    std::map<edgeid, edgeweight> weightsAtSource, weightsAtTarget;
+    G.forNeighborsOf(
+        0, [&](node, node, edgeweight weight, edgeid id) -> void { weightsAtSource[id] = weight; });
+    G.forInNeighborsOf(
+        1, [&](node, node, edgeweight weight, edgeid id) -> void { weightsAtTarget[id] = weight; });
+    EXPECT_THAT(weightsAtSource, SizeIs(3));
+    EXPECT_EQ(weightsAtTarget, weightsAtSource);
+}
+
+TEST_P(GraphGTest, testEdgeIndexForceUpdatesBothEndpoints) {
+    Graph G(3, isWeighted(), isDirected());
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.indexEdges();
+    G.removeEdge(0, 1);
+    G.indexEdges(true);
+
+    G.forNeighborsOf(1, [](node, node, edgeweight, edgeid id) -> void { EXPECT_EQ(id, 0); });
+    G.forInNeighborsOf(2, [](node, node, edgeweight, edgeid id) -> void { EXPECT_EQ(id, 0); });
+}
+
 TEST_P(GraphGTest, testEdgeIndexResolver) {
     Graph G = createGraph(10);
     G.indexEdges();
@@ -2395,6 +2445,29 @@ TEST_P(GraphGTest, testEdgeIdsSortingAfterRemove) {
             EXPECT_EQ(allInNeighborsOfG[i], allInNeighborsOfOriginal[i]);
         }
     });
+}
+
+TEST_P(GraphGTest, testRemoveEdgeKeepsWeightsAndIdsOfSortedEdges) {
+    const auto weightOf = [&](node leaf) -> edgeweight {
+        return isWeighted() ? static_cast<edgeweight>(leaf) : defaultEdgeWeight;
+    };
+    for (const bool centerIsSource : {true, false}) {
+        Graph G = createSortedStar(centerIsSource);
+        std::vector<std::tuple<node, edgeweight, edgeid>> edgesAtCenter;
+        const auto collect = [&](node, node leaf, edgeweight weight, edgeid id) -> void {
+            edgesAtCenter.emplace_back(leaf, weight, id);
+        };
+        if (centerIsSource) {
+            G.removeEdge(0, 1);
+            G.forNeighborsOf(0, collect);
+        } else {
+            G.removeEdge(1, 0);
+            G.forInNeighborsOf(0, collect);
+        }
+
+        EXPECT_THAT(edgesAtCenter, ElementsAre(std::tuple{node{2}, weightOf(2), edgeid{1}},
+                                               std::tuple{node{3}, weightOf(3), edgeid{2}}));
+    }
 }
 
 TEST_P(GraphGTest, testEdgeIdsConsistencyAfterRemove) {

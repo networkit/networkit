@@ -11,6 +11,7 @@ TwoPhaseL::TwoPhaseL(const Graph &g) : SelectiveCommunityDetector(g) {
 }
 
 std::set<node> TwoPhaseL::expandOneCommunity(const std::set<node> &seeds) {
+    checkSeeds(seeds);
     LocalCommunity<true, true, true> com(*g);
 
     for (node s : seeds) {

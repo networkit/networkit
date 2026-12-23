@@ -350,6 +350,16 @@ cdef extern from "<networkit/graph/SteinerTree.hpp>":
 cdef class SteinerTree(Algorithm):
 	cdef Graph _G
 
+cdef extern from "<networkit/graph/MinimumCycleBasis.hpp>":
+
+	cdef cppclass _MinimumCycleBasis "NetworKit::MinimumCycleBasis<NetworKit::Graph>"(_Algorithm):
+		_MinimumCycleBasis(_Graph) except +
+		vector[vector[node]] getCycles() except +
+		edgeweight getTotalWeight() except +
+
+cdef class MinimumCycleBasis(Algorithm):
+	cdef Graph _G
+
 cdef extern from "<networkit/graph/SpanningForest.hpp>":
 
 	cdef cppclass _SpanningForest "NetworKit::SpanningForest":

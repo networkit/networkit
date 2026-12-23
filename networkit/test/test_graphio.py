@@ -223,6 +223,49 @@ class TestGraphIO(unittest.TestCase):
             nkmagicbits = f.read(7)
             self.assertEqual(nkmagicbits, b"nkbg004")
 
+    def testNetworkitBinaryIndexedEdgeIdBound(self):
+        # The reader used to set upperEdgeIdBound to the largest edge id instead of
+        # one past it, so read graphs had an edge id bound that was too small by one.
+        fd, path = tempfile.mkstemp(suffix=".nkbg")
+        os.close(fd)
+        try:
+            for directed in (False, True):
+                G = nk.Graph(6, True, directed)
+                for (u, v, w) in [(0, 1, 1.5), (1, 2, 2.0), (2, 2, 3.0), (3, 4, 4.0)]:
+                    G.addEdge(u, v, w)
+                G.indexEdges()
+                nk.graphio.NetworkitBinaryWriter().write(G, path)
+                G2 = nk.graphio.NetworkitBinaryReader().read(path)
+                self.assertEqual(G2.upperEdgeIdBound(), G.upperEdgeIdBound())
+                self.assertEqual(G2.numberOfEdges(), G.numberOfEdges())
+                for (u, v) in G.iterEdges():
+                    self.assertEqual(G2.edgeId(u, v), G.edgeId(u, v))
+        finally:
+            os.unlink(path)
+
+    def testEdgeListPartitionReaderMalformedInput(self):
+        # Blank and comment lines used to index split[0] out of bounds; lines without
+        # the cluster column indexed split[1] out of bounds; a node id below firstNode
+        # wrapped the unsigned index and (essentially) looped forever.
+        fd, path = tempfile.mkstemp(suffix=".dat")
+        os.close(fd)
+        try:
+            with open(path, "w") as f:
+                f.write("# comment\n\n1\t2\n2\t3\n")
+            reader = nk.graphio.EdgeListPartitionReader(1, "\t")
+            P = reader.read(path)
+            self.assertEqual(P.numberOfElements(), 2)
+
+            with open(path, "w") as f:
+                f.write("1\t2\n1\n")
+            self.assertRaises(RuntimeError, reader.read, path)
+
+            with open(path, "w") as f:
+                f.write("1\t2\n0\t3\n")
+            self.assertRaises(RuntimeError, reader.read, path)
+        finally:
+            os.unlink(path)
+
     def testEdgeListPartitionReaderDefaultSepChar(self):
         # The default separator used to be an apostrophe, not a tab, so the default
         # constructor silently failed to parse tab-separated partition files.
@@ -237,6 +280,42 @@ class TestGraphIO(unittest.TestCase):
             self.assertEqual(P[1], 3)
         finally:
             os.unlink(path)
+
+    def testBinaryPartitionRoundTripWithHoles(self):
+        # Width 4 truncated index::none to 0xFFFFFFFF and the reader turned that
+        # into a regular cluster id (fake cluster 4294967295, upperBound 2^32).
+        none_value = 2**64 - 1
+        P = nk.Partition(4)
+        P.setUpperBound(10)
+        P.addToSubset(7, 0)
+        P.addToSubset(7, 2)  # elements 1 and 3 stay unassigned
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "partition.bin")
+            nk.graphio.BinaryPartitionWriter().write(P, path)
+            Q = nk.graphio.BinaryPartitionReader().read(path)
+        self.assertEqual(Q[0], 7)
+        self.assertEqual(Q[1], none_value)
+        self.assertEqual(Q[2], 7)
+        self.assertEqual(Q[3], none_value)
+        self.assertEqual(Q.upperBound(), 8)
+
+    def testBinaryEdgeListPartitionRoundTripWithHoles(self):
+        # Same truncation of index::none as BinaryPartitionWriter: the fake cluster
+        # 4294967295 and an upper bound of 2^32 after the round-trip.
+        none_value = 2**64 - 1
+        P = nk.Partition(4)
+        P.setUpperBound(10)
+        P.addToSubset(7, 0)
+        P.addToSubset(7, 2)  # elements 1 and 3 stay unassigned
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "partition.bin")
+            nk.graphio.BinaryEdgeListPartitionWriter().write(P, path)
+            Q = nk.graphio.BinaryEdgeListPartitionReader().read(path)
+        self.assertEqual(Q[0], 7)
+        self.assertEqual(Q[1], none_value)
+        self.assertEqual(Q[2], 7)
+        self.assertEqual(Q[3], none_value)
+        self.assertEqual(Q.upperBound(), 8)
 
 
 class TestMatIO(unittest.TestCase):
