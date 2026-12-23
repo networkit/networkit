@@ -90,6 +90,31 @@ class TestMTXGraphReader(unittest.TestCase):
         self.assertTrue(graph.hasEdge(16, 3))
 
 
+class TestSNAPGraphReader(unittest.TestCase):
+    def read_text(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "graph.txt")
+            with open(path, "w") as stream:
+                stream.write(text)
+            return nk.graphio.SNAPGraphReader(
+                directed=False, remapNodes=False
+            ).read(path)
+
+    def testMalformedNodeIdsRaise(self):
+        for text in ("-1 0\n", "9223372036854775808 0\n", "garbage 0\n"):
+            with self.subTest(text=text):
+                with self.assertRaisesRegex(RuntimeError, "nodeId|node id"):
+                    self.read_text(text)
+
+    def testSparseIdsWithoutRemapping(self):
+        for text in ("2 0\n", "+2 0\n"):
+            with self.subTest(text=text):
+                graph = self.read_text(text)
+                self.assertEqual(graph.numberOfNodes(), 3)
+                self.assertEqual(graph.numberOfEdges(), 1)
+                self.assertTrue(graph.hasEdge(2, 0))
+
+
 class TestRBGraphReader(unittest.TestCase):
     def testRead(self):
         reader = nk.graphio.RBGraphReader()

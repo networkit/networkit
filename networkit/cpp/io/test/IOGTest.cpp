@@ -17,6 +17,7 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <stdexcept>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -523,9 +524,8 @@ TEST_F(IOGTest, testEdgeListPartitionReaderMalformedInput) {
         file.close();
 
         EdgeListPartitionReader reader(1);
-        EXPECT_THAT(
-            [&]() -> void { reader.read(path); },
-            testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("malformed line")));
+        EXPECT_THAT([&]() -> void { reader.read(path); },
+                    ThrowsMessage<std::runtime_error>(HasSubstr("malformed line")));
         std::filesystem::remove(path);
     }
 
@@ -538,8 +538,7 @@ TEST_F(IOGTest, testEdgeListPartitionReaderMalformedInput) {
 
         EdgeListPartitionReader reader(1);
         EXPECT_THAT([&]() -> void { reader.read(path); },
-                    testing::ThrowsMessage<std::runtime_error>(
-                        testing::HasSubstr("node id below firstNode")));
+                    ThrowsMessage<std::runtime_error>(HasSubstr("node id below firstNode")));
         std::filesystem::remove(path);
     }
 }
@@ -658,6 +657,35 @@ TEST_F(IOGTest, testSNAPGraphReader) {
     EXPECT_TRUE(G.isDirected());
     EXPECT_EQ(G.numberOfNodes(), 7115);
     EXPECT_EQ(G.numberOfEdges(), 103689);
+}
+
+TEST_F(IOGTest, testSNAPGraphReaderRejectsMalformedNodeIds) {
+    const TemporaryDirectory directory;
+    SNAPGraphReader reader(false, false);
+
+    std::string path = directory.writeFile("snap.txt", "-1 0\n");
+    EXPECT_THAT([&] { reader.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("invalid node id")));
+
+    path = directory.writeFile("snap.txt", "9223372036854775808 0\n");
+    EXPECT_THAT([&] { reader.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("invalid node id")));
+
+    path = directory.writeFile("snap.txt", "garbage 0\n");
+    EXPECT_THAT([&] { reader.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("looking for nodeId failed")));
+
+    path = directory.writeFile("snap.txt", "2 0\n");
+    Graph G = reader.read(path);
+    EXPECT_EQ(G.numberOfNodes(), 3);
+    EXPECT_EQ(G.numberOfEdges(), 1);
+    EXPECT_TRUE(G.hasEdge(2, 0));
+
+    path = directory.writeFile("snap.txt", "+2 0\n");
+    G = reader.read(path);
+    EXPECT_EQ(G.numberOfNodes(), 3);
+    EXPECT_EQ(G.numberOfEdges(), 1);
+    EXPECT_TRUE(G.hasEdge(2, 0));
 }
 
 TEST_F(IOGTest, testSNAPGraphWriter) {
