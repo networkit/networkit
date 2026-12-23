@@ -5,7 +5,11 @@
  *      Author: Michael Wegner (michael.wegner@student.kit.edu)
  */
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
+
+#include <stdexcept>
+#include <vector>
 
 #include <networkit/algebraic/CSRMatrix.hpp>
 #include <networkit/algebraic/algorithms/AlgebraicTriangleCounting.hpp>
@@ -14,6 +18,9 @@
 #include <networkit/io/METISGraphReader.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class AlgebraicTriangleCountingGTest : public testing::Test {};
 
@@ -162,6 +169,21 @@ TEST(AlgebraicTriangleCountingGTest, testLocalClusteringCoefficient) {
     INFO("Graph theoretic local clustering coefficient took ", timer.elapsedTag());
 
     graph.forNodes([&](node u) { EXPECT_EQ(lccValues[u], lccAlgebraic[u]); });
+}
+
+TEST(AlgebraicTriangleCountingGTest, testScoreRejectsOutOfRangeNode) {
+    Graph graph(3);
+    graph.addEdge(0, 1);
+    graph.addEdge(1, 2);
+    graph.addEdge(2, 0);
+
+    AlgebraicTriangleCounting<CSRMatrix> atc(graph);
+    atc.run();
+
+    EXPECT_EQ(1u, atc.score(0));
+    EXPECT_THAT([&] { atc.score(graph.upperNodeIdBound()); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("AlgebraicTriangleCounting::score: node index out of range")));
 }
 
 } /* namespace NetworKit */
