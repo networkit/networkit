@@ -82,6 +82,28 @@ namespace {
 using ::testing::HasSubstr;
 using ::testing::ThrowsMessage;
 
+// Writes a little-endian graph-tool file from its raw fields, which need not be consistent.
+class GraphToolFile {
+    std::ofstream file;
+
+public:
+    explicit GraphToolFile(const std::string &path) : file(path, std::ios::binary) {
+        for (const int byte : {0xe2, 0x9b, 0xbe, 0x20, 0x67, 0x74, 0x01, 0x00})
+            put(byte);
+    }
+
+    GraphToolFile &put(int byte) {
+        file.put(static_cast<char>(byte));
+        return *this;
+    }
+
+    GraphToolFile &putU64(uint64_t value) {
+        for (size_t i = 0; i < sizeof(value); ++i)
+            put(static_cast<int>((value >> (8 * i)) & 0xff));
+        return *this;
+    }
+};
+
 nkbg::Header readBinaryHeader(const std::vector<uint8_t> &data) {
     nkbg::Header header{};
     if (data.size() < sizeof(header)) {
@@ -1041,6 +1063,68 @@ TEST_F(IOGTest, testGraphToolBinaryWriterWithDeletedNodesDirected) {
     EXPECT_EQ(G.numberOfEdges(), Gread.numberOfEdges());
     EXPECT_EQ(G.isDirected(), Gread.isDirected());
     EXPECT_EQ(G.isWeighted(), Gread.isWeighted());
+}
+
+TEST_F(IOGTest, testGraphToolBinaryReaderRejectsCommentLongerThanFile) {
+    const std::string path = "output/test_malformed_comment.gt";
+    GraphToolBinaryReader reader;
+    // The file holds two of the bytes of the comment.
+    for (const uint64_t length : {uint64_t{3}, std::numeric_limits<uint64_t>::max()}) {
+        GraphToolFile(path).putU64(length).put('a').put('b');
+        EXPECT_THAT([&]() -> void { reader.read(path); },
+                    ThrowsMessage<std::runtime_error>(HasSubstr("comment")));
+    }
+}
+
+TEST_F(IOGTest, testGraphToolBinaryReaderRejectsMoreNodesThanFile) {
+    const std::string path = "output/test_malformed_nodes.gt";
+    GraphToolBinaryReader reader;
+    for (const int directed : {0, 1}) {
+        // The file holds the out-degree of one node.
+        for (const uint64_t nodes : {uint64_t{2}, std::numeric_limits<uint64_t>::max()}) {
+            GraphToolFile(path).putU64(0).put(directed).putU64(nodes).putU64(0);
+            EXPECT_THAT([&]() -> void { reader.read(path); },
+                        ThrowsMessage<std::runtime_error>(HasSubstr("number of nodes")));
+        }
+    }
+}
+
+TEST_F(IOGTest, testGraphToolBinaryReaderRejectsMoreNeighborsThanFile) {
+    const std::string path = "output/test_malformed_neighbors.gt";
+    GraphToolBinaryReader reader;
+    for (const int directed : {0, 1}) {
+        // The file holds one neighbor of node 0. The eight bytes that follow it are the out-degree
+        // of node 1 and do not count as neighbors.
+        for (const uint64_t degree : {uint64_t{2}, std::numeric_limits<uint64_t>::max()}) {
+            GraphToolFile(path).putU64(0).put(directed).putU64(2).putU64(degree).put(1).putU64(0);
+            EXPECT_THAT([&]() -> void { reader.read(path); },
+                        ThrowsMessage<std::runtime_error>(HasSubstr("out-degree of node 0")));
+        }
+    }
+}
+
+TEST_F(IOGTest, testGraphToolBinaryReaderAcceptsLengthsThatFillFile) {
+    const std::string path = "output/test_exact.gt";
+    GraphToolBinaryReader reader;
+    for (const int directed : {0, 1}) {
+        GraphToolFile(path)
+            .putU64(2)
+            .put('a')
+            .put('b')
+            .put(directed)
+            .putU64(2)
+            .putU64(1)
+            .put(1)
+            .putU64(0);
+        const Graph G = reader.read(path);
+        EXPECT_EQ(G.isDirected(), directed == 1);
+        EXPECT_EQ(G.numberOfNodes(), 2);
+        EXPECT_EQ(G.numberOfEdges(), 1);
+        EXPECT_TRUE(G.hasEdge(0, 1));
+
+        GraphToolFile(path).putU64(0).put(directed).putU64(0);
+        EXPECT_TRUE(reader.read(path).isEmpty());
+    }
 }
 
 TEST_F(IOGTest, testThrillGraphBinaryWriterAndReader) {

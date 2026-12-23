@@ -17,6 +17,9 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
   - `GMLGraphReader` now reads edge `weight` attributes and returns a weighted graph when they are present. Previously all weights were dropped. Reading a GML file throws `std::runtime_error` if an edge `weight` is not a finite number: `nan`, `inf`, a value that does not parse (such as `abc`), or a value out of range (such as `1e400`).
   - `GMLGraphWriter` now writes edge `weight` attributes for weighted graphs.
 
+- graph-tool I/O
+  - `GraphToolBinaryReader` throws `std::runtime_error` (Python: `RuntimeError`) if the length of the comment, the number of nodes or an out-degree is larger than the rest of the file allows, or if the size of the file is unknown, for example for a pipe. Before, it could allocate too much memory for such a file.
+
 ## Changes in NetworKit 11.0
 
 ### Function/Class removed
