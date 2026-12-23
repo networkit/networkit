@@ -6,10 +6,17 @@
  */
 
 #include <iostream>
+#include <stdexcept>
+#include <vector>
+
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <networkit/algebraic/AlgebraicGlobals.hpp>
 #include <networkit/algebraic/CSRMatrix.hpp>
 #include <networkit/algebraic/GraphBLAS.hpp>
+#include <networkit/algebraic/Semirings.hpp>
+#include <networkit/algebraic/Vector.hpp>
 
 namespace NetworKit {
 
@@ -227,6 +234,106 @@ TEST_F(GraphBLASGTest, testMxV) {
     EXPECT_EQ(4, res[2]);
     EXPECT_EQ(2, res[3]);
 }
+
+namespace {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
+
+class GraphBLASHardeningGTest : public testing::Test {};
+
+CSRMatrix makeMxVHardeningMatrix(double zero) {
+    std::vector<Triplet> triplets = {{0, 0, 1}, {0, 1, 2}, {1, 0, 3}, {1, 1, 4}};
+    return CSRMatrix(2, triplets, zero);
+}
+
+double addValues(double a, double b) {
+    return a + b;
+}
+
+TEST_F(GraphBLASHardeningGTest, testMxVRejectsInvalidInput) {
+    CSRMatrix mat = makeMxVHardeningMatrix(ArithmeticSemiring::zero());
+    Vector column({1.0, 2.0});
+    Vector row({1.0, 2.0}, true);
+    Vector shortColumn({1.0});
+
+    EXPECT_THAT([&] { GraphBLAS::MxV(mat, row); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("GraphBLAS::MxV: vector must not be transposed")));
+    EXPECT_THAT([&] { GraphBLAS::MxV(mat, shortColumn); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("GraphBLAS::MxV: matrix/vector dimension mismatch")));
+
+    CSRMatrix minPlusMat = makeMxVHardeningMatrix(MinPlusSemiring::zero());
+    EXPECT_THAT([&] { GraphBLAS::MxV(minPlusMat, column); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("GraphBLAS::MxV: incompatible semiring zero")));
+}
+
+TEST_F(GraphBLASHardeningGTest, testMxVOutputRejectsInvalidOperands) {
+    CSRMatrix mat = makeMxVHardeningMatrix(ArithmeticSemiring::zero());
+    Vector column({1.0, 2.0});
+    Vector row({1.0, 2.0}, true);
+    Vector shortColumn({1.0});
+    Vector output(2, 0.0);
+    Vector shortOutput(1, 0.0);
+
+    EXPECT_THAT([&] { GraphBLAS::MxV(mat, row, output); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("GraphBLAS::MxV: vector must not be transposed")));
+    EXPECT_THAT([&] { GraphBLAS::MxV(mat, shortColumn, output); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("GraphBLAS::MxV: matrix/vector dimension mismatch")));
+    EXPECT_THAT([&] { GraphBLAS::MxV(mat, column, shortOutput); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("GraphBLAS::MxV: output vector is too small")));
+    EXPECT_THAT([&] { GraphBLAS::MxV(mat, row, output, addValues); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("GraphBLAS::MxV: vector must not be transposed")));
+    EXPECT_THAT([&] { GraphBLAS::MxV(mat, shortColumn, output, addValues); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("GraphBLAS::MxV: matrix/vector dimension mismatch")));
+    EXPECT_THAT([&] { GraphBLAS::MxV(mat, column, shortOutput, addValues); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("GraphBLAS::MxV: output vector is too small")));
+
+    CSRMatrix minPlusMat = makeMxVHardeningMatrix(MinPlusSemiring::zero());
+    EXPECT_THAT([&] { GraphBLAS::MxV(minPlusMat, column, output); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("GraphBLAS::MxV: incompatible semiring zero")));
+    EXPECT_THAT([&] { GraphBLAS::MxV(minPlusMat, column, output, addValues); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("GraphBLAS::MxV: incompatible semiring zero")));
+}
+
+TEST_F(GraphBLASHardeningGTest, testMxVOutputValidOperands) {
+    CSRMatrix mat = makeMxVHardeningMatrix(ArithmeticSemiring::zero());
+    Vector column({1.0, 2.0});
+
+    Vector output(2, 0.0);
+    GraphBLAS::MxV(mat, column, output);
+    EXPECT_EQ(5.0, output[0]);
+    EXPECT_EQ(11.0, output[1]);
+
+    Vector accumulated(2, 1.0);
+    GraphBLAS::MxV(mat, column, accumulated, addValues);
+    EXPECT_EQ(6.0, accumulated[0]);
+    EXPECT_EQ(12.0, accumulated[1]);
+
+    Vector largerOutput(3, 0.0);
+    GraphBLAS::MxV(mat, column, largerOutput);
+    EXPECT_EQ(5.0, largerOutput[0]);
+    EXPECT_EQ(11.0, largerOutput[1]);
+    EXPECT_EQ(0.0, largerOutput[2]);
+
+    Vector largerAccumulated(3, 1.0);
+    GraphBLAS::MxV(mat, column, largerAccumulated, addValues);
+    EXPECT_EQ(6.0, largerAccumulated[0]);
+    EXPECT_EQ(12.0, largerAccumulated[1]);
+    EXPECT_EQ(1.0, largerAccumulated[2]);
+}
+
+} // namespace
 
 TEST_F(GraphBLASGTest, testEWiseAdd) {
     std::vector<Triplet> triplets1;
