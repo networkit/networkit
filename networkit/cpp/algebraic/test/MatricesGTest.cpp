@@ -5,7 +5,9 @@
  *      Author: Michael Wegner (michael.wegner@student.kit.edu)
  */
 
+#include <stdexcept>
 #include <type_traits>
+#include <vector>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -23,6 +25,10 @@
 namespace NetworKit {
 
 namespace {
+
+using ::testing::HasSubstr;
+using ::testing::IsEmpty;
+using ::testing::ThrowsMessage;
 
 template <class Type>
 class MatricesGTest : public testing::Test {
@@ -60,7 +66,7 @@ TEST_F(DenseMatricesGTest, testEmptyLU) {
     DenseMatrix matrix;
     std::vector<index> permutation{0};
     DenseMatrix::LUDecomposition(matrix, permutation);
-    EXPECT_THAT(permutation, testing::IsEmpty());
+    EXPECT_THAT(permutation, IsEmpty());
     const Vector x = DenseMatrix::LUSolve(matrix, permutation, Vector(0));
     EXPECT_EQ(x.getDimension(), 0);
 }
@@ -69,7 +75,7 @@ TEST_F(DenseMatricesGTest, testSingularLU) {
     DenseMatrix matrix(2, 2, std::vector<double>{1, 2, 2, 4});
     std::vector<index> permutation;
     EXPECT_THAT([&] { DenseMatrix::LUDecomposition(matrix, permutation); },
-                testing::ThrowsMessage<std::runtime_error>(testing::HasSubstr("singular")));
+                ThrowsMessage<std::runtime_error>(HasSubstr("singular")));
 }
 
 TYPED_TEST(MatricesGTest, testDimension) {
@@ -1539,6 +1545,139 @@ TEST_F(CSRMatrixGTest, testCSRMatrixSort) {
 
     CSRGeneralMatrix<double> csr(4, 4, triplets);
     csr.sort();
+}
+
+TEST_F(DenseMatricesGTest, testEntriesSizeMismatchThrows) {
+    EXPECT_THAT(
+        [&] { DenseMatrix(2, 2, std::vector<double>{1.0, 2.0}); },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("entries size does not match dimensions")));
+}
+
+TEST_F(DenseMatricesGTest, testArithmeticDimensionMismatchThrows) {
+    DenseMatrix A(2, 2, 0.0);
+    DenseMatrix B(3, 3, 0.0);
+    DenseMatrix rowMismatch(3, 2, 0.0);
+    DenseMatrix columnMismatch(2, 3, 0.0);
+    EXPECT_THAT([&] { A + B; },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("dimension mismatch")));
+    EXPECT_THAT([&] { A += B; },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("dimension mismatch")));
+    EXPECT_THAT([&] { A - B; },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("dimension mismatch")));
+    EXPECT_THAT([&] { A -= B; },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("dimension mismatch")));
+    EXPECT_THAT([&] { A + rowMismatch; },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("dimension mismatch")));
+    EXPECT_THAT([&] { A + columnMismatch; },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("dimension mismatch")));
+    EXPECT_THAT(
+        [&] { DenseMatrix::binaryOperator(A, B, [](double x, double y) { return x + y; }); },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("dimension mismatch")));
+}
+
+TEST_F(DenseMatricesGTest, testMatrixVectorDimensionMismatchThrows) {
+    DenseMatrix A(2, 3, 0.0);
+    Vector column(2);
+    Vector row(3, 0.0, true);
+    EXPECT_THAT([&] { A.operator*(column); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("dimension mismatch")));
+    EXPECT_THAT([&] { A.operator*(row); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("vector must not be transposed")));
+}
+
+TEST_F(DenseMatricesGTest, testMatrixMultiplicationDimensionMismatchThrows) {
+    DenseMatrix A(2, 3, 0.0);
+    DenseMatrix B(2, 3, 0.0);
+    EXPECT_THAT([&] { A.operator*(B); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("dimension mismatch")));
+}
+
+TEST_F(DenseMatricesGTest, testElementAccessRejectsInvalidIndices) {
+    DenseMatrix A(2, 2, 0.0);
+    const DenseMatrix &constA = A;
+    EXPECT_THAT([&] { constA(2, 0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("index out of range")));
+    EXPECT_THAT([&] { constA(0, 2); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("index out of range")));
+    EXPECT_THAT([&] { A(2, 0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("index out of range")));
+    EXPECT_THAT([&] { A(0, 2); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("index out of range")));
+    EXPECT_THAT([&] { A.setValue(2, 0, 1.0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("index out of range")));
+    EXPECT_THAT([&] { A.setValue(0, 2, 1.0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("index out of range")));
+}
+
+TEST_F(DenseMatricesGTest, testExtractAndAssignRejectInvalidIndices) {
+    DenseMatrix A(2, 2, 0.0);
+    DenseMatrix source(1, 1, std::vector<double>{1.0});
+    EXPECT_THAT([&] { A.extract({2}, {0}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("index out of range")));
+    EXPECT_THAT([&] { A.extract({0}, {2}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("index out of range")));
+    EXPECT_THAT([&] { A.assign({2}, {0}, source); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("index out of range")));
+    EXPECT_THAT([&] { A.assign({0}, {2}, source); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("index out of range")));
+    EXPECT_THAT([&] { A.assign({0, 1}, {0}, source); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("dimension mismatch")));
+    EXPECT_THAT([&] { A.assign({0}, {0, 1}, source); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("dimension mismatch")));
+}
+
+TEST_F(DenseMatricesGTest, testNonSquareLUThrows) {
+    DenseMatrix A(2, 3, 0.0);
+    std::vector<index> permutation;
+    EXPECT_THAT([&] { DenseMatrix::LUDecomposition(A); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("matrix must be square")));
+    EXPECT_THAT([&] { DenseMatrix::LUDecomposition(A, permutation); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("matrix must be square")));
+    EXPECT_THAT([&] { DenseMatrix::LUSolve(A, Vector(2)); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("matrix must be square")));
+    EXPECT_THAT([&] { DenseMatrix::LUSolve(A, permutation, Vector(2)); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("matrix must be square")));
+}
+
+TEST_F(DenseMatricesGTest, testLUSolveValidatesDimensionsAndPermutation) {
+    DenseMatrix lu(2, 2, 0.0);
+    Vector smallRhs(1);
+    Vector rhs(2);
+    std::vector<index> wrongSize;
+    std::vector<index> outOfRange{0, 2};
+    std::vector<index> valid{0, 1};
+    EXPECT_THAT(
+        [&] { DenseMatrix::LUSolve(lu, smallRhs); },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("right-hand side dimension mismatch")));
+    EXPECT_THAT(
+        [&] { DenseMatrix::LUSolve(lu, valid, smallRhs); },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("right-hand side dimension mismatch")));
+    EXPECT_THAT([&] { DenseMatrix::LUSolve(lu, wrongSize, rhs); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("permutation size mismatch")));
+    EXPECT_THAT([&] { DenseMatrix::LUSolve(lu, outOfRange, rhs); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("permutation index out of range")));
+}
+
+TEST_F(DenseMatricesGTest, testEmptyLUHandlesEmptyMatrix) {
+    DenseMatrix matrix;
+    DenseMatrix::LUDecomposition(matrix);
+    Vector x = DenseMatrix::LUSolve(matrix, Vector(0));
+    EXPECT_EQ(x, Vector(0));
+}
+
+TEST_F(DenseMatricesGTest, testUnpivotedLUZeroPivotThrows) {
+    DenseMatrix matrix(2, 2, std::vector<double>{0.0, 1.0, 1.0, 0.0});
+    EXPECT_THAT([&] { DenseMatrix::LUDecomposition(matrix); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("singular")));
+}
+
+TEST_F(DenseMatricesGTest, testLUSolveZeroPivotThrows) {
+    DenseMatrix lu(1, 1, std::vector<double>{0.0});
+    std::vector<index> permutation{0};
+    EXPECT_THAT([&] { DenseMatrix::LUSolve(lu, Vector(1)); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("singular")));
+    EXPECT_THAT([&] { DenseMatrix::LUSolve(lu, permutation, Vector(1)); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("singular")));
 }
 
 } // namespace
