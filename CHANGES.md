@@ -20,6 +20,7 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
 - I/O
   - `PartitionReader::read` throws `std::runtime_error` for a cluster id that is not a number, is negative but not `-1`, or does not fit into `index`, and for an empty line. Before, it read such a line as `std::atoi` parsed it. A line `-1` still leaves its node unassigned.
   - `LineFileReader::read` no longer appends an empty line after the last line break of a file, and returns an empty list for an empty file. Blank lines inside the file are kept.
+  - `GraphToolBinaryReader` throws `std::runtime_error` (Python: `RuntimeError`) if the length of the comment, the number of nodes or an out-degree is larger than the rest of the file allows, or if the size of the file is unknown, for example for a pipe. Before, it could allocate too much memory for such a file.
 
 - Profiling
   - `Stat` returns NaN as the interquartile mean of a sample that contains NaN. Before, the result depended on where sorting left the NaN values.

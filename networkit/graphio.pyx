@@ -241,6 +241,9 @@ cdef class GraphToolBinaryReader(GraphReader):
 	GraphToolsBinaryReader()
 
 	Reads the binary file format defined by graph-tool: http://graph-tool.skewed.de/static/doc/gt_format.html
+
+	Reading raises a RuntimeError if the length of the comment, the number of nodes or an out-degree
+	is larger than the rest of the file allows, or if the size of the file is unknown.
 	"""
 	def __cinit__(self):
 		self._this = new _GraphToolBinaryReader()

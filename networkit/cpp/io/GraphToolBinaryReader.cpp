@@ -5,6 +5,13 @@
  *      Author: Maximilian Vogel
  */
 
+#include <cstdint>
+#include <fstream>
+#include <ios>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
 #include <networkit/auxiliary/Enforce.hpp>
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/io/GraphToolBinaryReader.hpp>
@@ -56,9 +63,21 @@ bool GraphToolBinaryReader::checkHeader(std::ifstream &file) {
     return true;
 }
 
+uint64_t GraphToolBinaryReader::getRemainingBytes(std::ifstream &file) {
+    const std::streamoff position = file.tellg();
+    file.seekg(0, std::ios::end);
+    const std::streamoff end = file.tellg();
+    file.seekg(position);
+    if (!file || position < 0 || end < position)
+        throw std::runtime_error("Cannot determine the size of the graph-tool file");
+    return static_cast<uint64_t>(end - position);
+}
+
 std::string GraphToolBinaryReader::readComment(std::ifstream &file) {
     // get length of comment
     auto length = readType<uint64_t>(file, 8);
+    if (length > getRemainingBytes(file))
+        throw std::runtime_error("The comment of the graph-tool file is longer than the file");
     std::vector<char> comment(length);
     // read comment
     file.read(comment.data(), static_cast<std::streamsize>(length));
@@ -83,7 +102,21 @@ bool GraphToolBinaryReader::getDirected(std::ifstream &file) {
 }
 
 uint64_t GraphToolBinaryReader::getNumNodes(std::ifstream &file) {
-    return readType<uint64_t>(file, 8);
+    const auto numNodes = readType<uint64_t>(file, 8);
+    // Each node has at least its out-degree in the file.
+    if (numNodes > getRemainingBytes(file) / sizeof(uint64_t))
+        throw std::runtime_error("The number of nodes is too large for the graph-tool file");
+    return numNodes;
+}
+
+uint64_t GraphToolBinaryReader::getOutDegree(std::ifstream &file, uint64_t u, int width,
+                                             uint64_t &neighborBytes) {
+    const auto degree = readType<uint64_t>(file, sizeof(uint64_t));
+    if (degree > neighborBytes / width)
+        throw std::runtime_error("The out-degree of node " + std::to_string(u)
+                                 + " is too large for the graph-tool file");
+    neighborBytes -= degree * width;
+    return degree;
 }
 
 uint8_t GraphToolBinaryReader::getAdjacencyWidth(uint64_t n) {
@@ -103,10 +136,12 @@ std::vector<std::vector<uint64_t>> GraphToolBinaryReader::getOutNeighbours(std::
     std::vector<std::vector<uint64_t>> adjacencies(numNodes);
     // value of numNodes determines the size of the unsigned integer type storing the node ids
     int width = (int)getAdjacencyWidth(numNodes);
+    // getNumNodes has checked that the out-degrees of all nodes fit into the file
+    uint64_t neighborBytes = getRemainingBytes(file) - numNodes * sizeof(uint64_t);
     // iterate over each node
     for (uint64_t u = 0; u < numNodes; ++u) {
         // get number of adjacencies for the current node
-        uint64_t numOutNeighbours = readType<uint64_t>(file, 8);
+        uint64_t numOutNeighbours = getOutDegree(file, u, width, neighborBytes);
         // iterate over adjacencies of a noede
         for (uint64_t v = 0; v < numOutNeighbours; ++v) {
             // read current adjacency and add it to the adjacency list
@@ -125,10 +160,12 @@ std::vector<std::vector<uint64_t>> GraphToolBinaryReader::getOutNeighbours(std::
 void GraphToolBinaryReader::addOutNeighbours(std::ifstream &file, uint64_t numNodes, Graph &G) {
     // value of numNodes determines the size of the unsigned integer type storing the node ids
     int width = (int)getAdjacencyWidth(numNodes);
+    // getNumNodes has checked that the out-degrees of all nodes fit into the file
+    uint64_t neighborBytes = getRemainingBytes(file) - numNodes * sizeof(uint64_t);
     // iterate over each node
     for (uint64_t u = 0; u < numNodes; ++u) {
         // get number of adjacencies for the current node
-        uint64_t numOutNeighbours = readType<uint64_t>(file, 8);
+        uint64_t numOutNeighbours = getOutDegree(file, u, width, neighborBytes);
         for (uint64_t v = 0; v < numOutNeighbours; ++v) {
             // read current adjacency and add edge
             uint64_t node = readType<uint64_t>(file, width);
