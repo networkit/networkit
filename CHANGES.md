@@ -14,6 +14,12 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
 - Flow
   - `SuccessiveShortestPathMinCostFlow::run()` ignores edges with capacity 0 when it looks for a negative-cost cycle. Before, it threw `std::runtime_error` for a negative-cost cycle that no flow can use.
 
+- Community
+  - `GraphClusteringTools::communicationGraph` no longer calls `compact()` on the partition of the caller and the parameter is now `const Partition &`. Node `s` of the result is subset `s` of the partition, so `zeta[u]` is still the node of `u`. Subsets without a node of the graph are removed nodes of the communication graph. The node ids are consecutive only if the subset ids are. Call `zeta.compact()` before `communicationGraph` if you need consecutive node ids.
+  - `GraphClusteringTools::communicationGraph`, `weightedDegreeWithCluster` and `equalClusterings` throw `std::invalid_argument` if the partition does not assign all live nodes of the graph. `communicationGraph` ignores edges with an unassigned endpoint.
+  - `GraphClusteringTools::isOneClustering` and `isSingletonClustering` only look at live nodes of the graph and return `false` if the partition does not assign all of them.
+  - The Python functions of `GraphClusteringTools` raise `TypeError` if a graph or partition argument is `None`. The optional graph `G` of `getImbalance` can still be `None`.
+
 ## Changes in NetworKit 11.0
 
 ### Function/Class removed

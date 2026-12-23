@@ -19,7 +19,8 @@ void checkCoversLiveNodes(const Graph &G, const Partition &zeta) {
     for (node u = zeta.numberOfElements(); u < G.upperNodeIdBound(); ++u) {
         if (G.hasNode(u)) {
             throw std::invalid_argument("Node " + std::to_string(u)
-                                        + " is not inside the partition");
+                                        + " is not inside the partition. The partition only has "
+                                        + std::to_string(zeta.numberOfElements()) + " elements.");
         }
     }
 }
@@ -60,7 +61,7 @@ Graph communicationGraph(const Graph &graph, const Partition &zeta) {
 
     Graph commGraph(zeta.upperBound(), true);
 
-    // Remove the subsets that contain no live node of G
+    // Remove the subsets that contain no live node of the graph
     for (index s = 0; s < zeta.upperBound(); ++s) {
         if (!used[s]) {
             commGraph.removeNode(s);
@@ -154,28 +155,21 @@ bool isSingletonClustering(const Graph &G, const Partition &zeta) {
     return true;
 }
 
-// Current behaviour:
-// - Debug build: an edge with a 'none' endpoint hits an assert in inSameSubset and aborts.
-// - Release build: 'none' is compared like an ordinary subset id, so two 'none' endpoints count
-//   as "same subset".
-// - Node pairs without an edge, including isolated nodes, are never compared
 bool equalClusterings(const Partition &zeta, const Partition &eta, const Graph &G) {
-    checkCoversLiveNodes(G, zeta);
-    checkCoversLiveNodes(G, eta);
-
-    bool eq = true;
-    G.parallelForEdges([&](node u, node v) {
-        if (zeta.inSameSubset(u, v)) {
-            if (!eta.inSameSubset(u, v)) {
-                eq = false;
-            }
-        } else {
-            if (eta.inSameSubset(u, v)) {
-                eq = false;
-            }
+    for (const node u : G.nodeRange()) {
+        if (!zeta.contains(u)) {
+            throw std::invalid_argument("Zeta does not contain node " + std::to_string(u));
         }
+        if (!eta.contains(u)) {
+            throw std::invalid_argument("Eta does not contain node " + std::to_string(u));
+        }
+    }
+
+    // number of edges on which the two partitions disagree
+    count disagreeing = G.parallelSumForEdges([&](node u, node v) -> count {
+        return zeta.inSameSubset(u, v) != eta.inSameSubset(u, v) ? 1 : 0;
     });
-    return eq;
+    return disagreeing == 0;
 }
 
 } // namespace GraphClusteringTools

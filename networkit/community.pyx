@@ -254,6 +254,11 @@ cdef class GraphClusteringTools:
 		-------
 		float
 			Imbalance of the partition.
+
+		Raises
+		------
+		RuntimeError
+			If the partition has no subsets.
 		"""
 		if G is not None:
 			return getImbalance(zeta._this, G._this)
@@ -265,12 +270,13 @@ cdef class GraphClusteringTools:
 		"""  
 		communicationGraph(graph, zeta)
 
-		Get the communication graph for a given graph and its partition.
-		A communication graph consists of one node for each subset id of the partition, so node s is
-		subset s. Subsets that contain no live node of the graph are removed nodes. The edges between
-		nodes in the communication graph account for the total edge weight for all edges between two
-		clusters. Edges with an unassigned endpoint are ignored. For unweighted graphs, the edge weight
-		in the communication graph is equal to the number of edges between two clusters.
+		Get the communication graph for a given graph and a partition zeta. Entries of zeta beyond the
+		node ids of the graph are ignored. A communication graph consists of one node for each subset id
+		of the partition, so node s is subset s. Subsets that contain no live node of the graph are
+		removed nodes. To get consecutive node ids, call zeta.compact() before communicationGraph. The
+		edges between nodes in the communication graph account for the total edge weight for all edges
+		between two clusters. Edges with an unassigned endpoint are ignored. For unweighted graphs, the
+		edge weight in the communication graph is equal to the number of edges between two clusters.
 
 		Parameters
 		----------
@@ -287,7 +293,7 @@ cdef class GraphClusteringTools:
 		Raises
 		------
 		ValueError
-			If a node of graph has no entry in zeta or if the subset id of a node is not below zeta.upperBound().
+			If a node of the graph has no entry in zeta or if the subset id of a node is not below zeta.upperBound().
 		"""
 		return Graph().setThis(communicationGraph(graph._this, zeta._this))
 	@staticmethod
@@ -295,10 +301,10 @@ cdef class GraphClusteringTools:
 		"""  
 		weightedDegreeWithCluster(graph, zeta, u, cid)
 
-		Get weightedDegree of node u for a cluster (represented by a partition) of index cid.
-		Unassigned neighbors of u are ignored, unless cid is none. In that case, the
- 		weighted degree sums the weights of the edges from u to its unassigned neighbors.
-		The assignment of u can be none.
+		Get weightedDegree of node u for a cluster (represented by a partition zeta) of index cid.
+		Entries of zeta beyond the node ids of the graph are ignored. Unassigned neighbors of u are
+		ignored, unless cid is none. In that case, the weighted degree sums the weights of the edges from
+		u to its unassigned neighbors. The assignment of u can be none.
 
 		Parameters
 		----------
@@ -319,7 +325,7 @@ cdef class GraphClusteringTools:
 		Raises
 		------
 		ValueError
-			If u is not a node of graph or if a node of graph has no entry in zeta.
+			If u is not a node of the graph or if a node of the graph has no entry in zeta.
 		"""
 		return weightedDegreeWithCluster(graph._this, zeta._this, u, cid)
 	@staticmethod
@@ -327,7 +333,8 @@ cdef class GraphClusteringTools:
 		"""  
 		isProperClustering(G, zeta)
 
-		Check whether a partition is a proper clustering for a given graph.
+		Check whether a partition zeta is a proper clustering for a given graph G. Entries of zeta beyond
+		the node ids of G are ignored.
 
 		Parameters
 		----------
@@ -347,7 +354,8 @@ cdef class GraphClusteringTools:
 		"""  
 		isSingletonClustering(G, zeta)
 
-		Check whether a partition is a singleton clustering for a given graph.
+		Check whether a partition zeta is a proper singleton clustering for a given graph G. Entries of
+		zeta beyond the node ids of G are ignored.
 
 		Parameters
 		----------
@@ -367,7 +375,8 @@ cdef class GraphClusteringTools:
 		"""  
 		isOneClustering(G, zeta)
 
-		Check whether a partition is a one clustering for a given graph.
+		Check whether a partition zeta is a proper one clustering for a given graph G. Entries of zeta
+		beyond the node ids of G are ignored.
 
 		Parameters
 		----------
@@ -387,7 +396,10 @@ cdef class GraphClusteringTools:
 		"""  
 		equalClustering(zeta, eta, G)
 
-		Check whether two partitions are equal for a given graph.
+		Check whether two partitions zeta and eta agree on every edge of a given graph G. All live nodes
+		of G must have an entry in both partitions and the entries cannot be none, i.e. zeta and eta must
+		be proper clusterings for G. Entries of zeta and eta beyond the node ids of G are ignored.
+		Disclaimer: Node pairs without an edge, including isolated nodes, are never compared.
 
 		Parameters
 		----------
@@ -401,12 +413,12 @@ cdef class GraphClusteringTools:
 		Returns
 		-------
 		bool
-			True if both partitions are the same, False if not.
+			True if the partitions agree on every edge of G, False if not.
 
 		Raises
 		------
-			If a node of G has no entry in zeta or eta.
 		ValueError
+			If zeta or eta are not proper clusterings for G.
 		"""
 		return equalClusterings(zeta._this, eta._this, G._this)
 
