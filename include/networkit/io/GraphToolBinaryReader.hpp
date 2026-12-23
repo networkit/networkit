@@ -8,6 +8,7 @@
 #ifndef NETWORKIT_IO_GRAPH_TOOL_BINARY_READER_HPP_
 #define NETWORKIT_IO_GRAPH_TOOL_BINARY_READER_HPP_
 
+#include <cstdint>
 #include <fstream>
 #include <stdexcept>
 #include <string>
@@ -30,11 +31,20 @@ public:
      * Given the path of an input file, read the graph contained.
      *
      * @param[in]  path  input file path
+     * @throws std::runtime_error if the length of the comment, the number of nodes or an out-degree
+     * is larger than the rest of the file allows, or if the size of the file is unknown.
      */
     Graph read(std::string_view path) override;
 
 private:
     bool littleEndianness;
+
+    // Returns the number of bytes between the read position and the end of the file.
+    uint64_t getRemainingBytes(std::ifstream &file);
+
+    // Reads the out-degree of node u and subtracts the size of its neighbor ids from
+    // neighborBytes, the number of bytes that are left for neighbor ids.
+    uint64_t getOutDegree(std::ifstream &file, uint64_t u, int width, uint64_t &neighborBytes);
 
     void addOutNeighbours(std::ifstream &file, uint64_t numNodes, Graph &G);
 
