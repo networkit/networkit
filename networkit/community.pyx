@@ -1859,7 +1859,7 @@ def kCoreCommunityDetection(G, k, algo=None, inspect=True):
 
 	kCore = []
 	partition = coreDec.getPartition()
-	for i in range(k, partition.numberOfSubsets() + 1):
+	for i in range(k, coreDec.maxCoreNumber() + 1):
 		kCore.extend(partition.getMembers(i))
 
 	if len(kCore) == 0:
