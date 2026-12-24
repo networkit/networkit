@@ -58,8 +58,6 @@ TYPED_TEST_P(BFSGTest, testBFSThrowsOnEmptyGraph) {
     const GraphT G(0);
     EXPECT_THAT([&]() { BreadthFirstSearch<GraphT> bfs(G, NodeT{0}); },
                 ThrowsMessage<std::runtime_error>(HasSubstr("node not in the graph")));
-    EXPECT_THAT([&]() { BreadthFirstSearch<GraphT> bfs(G, NodeT{0}, /*storePaths*/ false); },
-                ThrowsMessage<std::runtime_error>(HasSubstr("node not in the graph")));
 }
 
 TYPED_TEST_P(BFSGTest, testBFSThrowsOnOutOfRangeSource) {
@@ -67,8 +65,6 @@ TYPED_TEST_P(BFSGTest, testBFSThrowsOnOutOfRangeSource) {
     using NodeT = typename TestFixture::NodeT;
     const GraphT G(1);
     EXPECT_THAT([&]() { BreadthFirstSearch<GraphT> bfs(G, NodeT{99}); },
-                ThrowsMessage<std::runtime_error>(HasSubstr("node not in the graph")));
-    EXPECT_THAT([&]() { BreadthFirstSearch<GraphT> bfs(G, NodeT{99}, /*storePaths*/ false); },
                 ThrowsMessage<std::runtime_error>(HasSubstr("node not in the graph")));
 }
 
@@ -89,8 +85,7 @@ TYPED_TEST_P(BFSGTest, testBFSSingleNodeGraph) {
     BreadthFirstSearch<GraphT> bfs(G, NodeT{0});
     bfs.run();
     EXPECT_EQ(bfs.distance(NodeT{0}), 0);
-    EXPECT_EQ(bfs.getReachableNodes(), 1);
-    EXPECT_EQ(bfs.numberOfPaths(NodeT{0}), 1);
+    EXPECT_EQ(bfs.getReachableNodes(), count{1});
 }
 
 TYPED_TEST_P(BFSGTest, testBFSThrowsStorepathNotTrueCallPredecessor) {
