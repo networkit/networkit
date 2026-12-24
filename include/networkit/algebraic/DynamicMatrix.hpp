@@ -8,6 +8,12 @@
 #ifndef NETWORKIT_ALGEBRAIC_DYNAMIC_MATRIX_HPP_
 #define NETWORKIT_ALGEBRAIC_DYNAMIC_MATRIX_HPP_
 
+#include <cmath>
+#include <ostream>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
 #include <networkit/algebraic/AlgebraicGlobals.hpp>
 #include <networkit/algebraic/SparseAccumulator.hpp>
 #include <networkit/algebraic/Vector.hpp>
@@ -186,25 +192,28 @@ public:
     /**
      * Adds this matrix to @a other and returns the result.
      * @return The sum of this matrix and @a other.
+     * @throws std::invalid_argument if this matrix and @a other have different dimensions.
      */
     DynamicMatrix operator+(const DynamicMatrix &other) const;
 
     /**
      * Adds @a other to this matrix.
      * @return Reference to this matrix.
+     * @throws std::invalid_argument if this matrix and @a other have different dimensions.
      */
     DynamicMatrix &operator+=(const DynamicMatrix &other);
 
     /**
      * Subtracts @a other from this matrix and returns the result.
      * @return The difference of this matrix and @a other.
-     *
+     * @throws std::invalid_argument if this matrix and @a other have different dimensions.
      */
     DynamicMatrix operator-(const DynamicMatrix &other) const;
 
     /**
      * Subtracts @a other from this matrix.
      * @return Reference to this matrix.
+     * @throws std::invalid_argument if this matrix and @a other have different dimensions.
      */
     DynamicMatrix &operator-=(const DynamicMatrix &other);
 
@@ -223,12 +232,15 @@ public:
     /**
      * Multiplies this matrix with @a vector and returns the result.
      * @return The result of multiplying this matrix with @a vector.
+     * @throws std::invalid_argument if @a vector is transposed or its dimension differs from the
+     * matrix column count.
      */
     Vector operator*(const Vector &vector) const;
 
     /**
      * Multiplies this matrix with @a other and returns the result in a new matrix.
      * @return The result of multiplying this matrix with @a other.
+     * @throws std::invalid_argument if the matrix column count differs from @a other's row count.
      */
     DynamicMatrix operator*(const DynamicMatrix &other) const;
 
@@ -249,6 +261,7 @@ public:
      * Computes A^T * B.
      * @param A
      * @param B
+     * @throws std::invalid_argument if @a A and @a B have different row counts.
      */
     static DynamicMatrix mTmMultiply(const DynamicMatrix &A, const DynamicMatrix &B);
 
@@ -256,6 +269,7 @@ public:
      * Computes A * B^T.
      * @param A
      * @param B
+     * @throws std::invalid_argument if @a A and @a B have different column counts.
      */
     static DynamicMatrix mmTMultiply(const DynamicMatrix &A, const DynamicMatrix &B);
 
@@ -263,6 +277,7 @@ public:
      * Computes matrix^T * vector
      * @param matrix
      * @param vector
+     * @throws std::invalid_argument if @a matrix's row count differs from @a vector's dimension.
      */
     static Vector mTvMultiply(const DynamicMatrix &matrix, const Vector &vector);
 
@@ -278,6 +293,7 @@ public:
      * duplicates.
      * @param rowIndices
      * @param columnIndices
+     * @throws std::invalid_argument if any row or column index is out of range.
      */
     DynamicMatrix extract(const std::vector<index> &rowIndices,
                           const std::vector<index> &columnIndices) const;
@@ -291,6 +307,8 @@ public:
      * @param rowIndices
      * @param columnIndices
      * @param source
+     * @throws std::invalid_argument if the index counts differ from @a source's dimensions or any
+     * index is out of range.
      */
     void assign(const std::vector<index> &rowIndices, const std::vector<index> &columnIndices,
                 const DynamicMatrix &source);

@@ -1680,5 +1680,91 @@ TEST_F(DenseMatricesGTest, testLUSolveZeroPivotThrows) {
                 ThrowsMessage<std::runtime_error>(HasSubstr("singular")));
 }
 
+class DynamicMatrixHardeningGTest : public testing::Test {};
+
+TEST_F(DynamicMatrixHardeningGTest, testArithmeticDimensionMismatchThrows) {
+    DynamicMatrix a(2, 3, 0.0);
+    DynamicMatrix b(3, 2, 0.0);
+
+    EXPECT_THAT([&] { a + b; }, ThrowsMessage<std::invalid_argument>(
+                                    HasSubstr("DynamicMatrix::operator+=: dimension mismatch")));
+    EXPECT_THAT([&] { a += b; }, ThrowsMessage<std::invalid_argument>(
+                                     HasSubstr("DynamicMatrix::operator+=: dimension mismatch")));
+    EXPECT_THAT([&] { a - b; }, ThrowsMessage<std::invalid_argument>(
+                                    HasSubstr("DynamicMatrix::operator-=: dimension mismatch")));
+    EXPECT_THAT([&] { a -= b; }, ThrowsMessage<std::invalid_argument>(
+                                     HasSubstr("DynamicMatrix::operator-=: dimension mismatch")));
+}
+
+TEST_F(DynamicMatrixHardeningGTest, testMatrixVectorValidationThrows) {
+    DynamicMatrix a(2, 3, 0.0);
+    Vector row({1.0, 2.0, 3.0}, true);
+    Vector shortVector(2, 1.0);
+
+    EXPECT_THAT([&] { a *row; }, ThrowsMessage<std::invalid_argument>(HasSubstr(
+                                     "DynamicMatrix::operator*: vector must not be transposed")));
+    EXPECT_THAT([&] { a *shortVector; },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("DynamicMatrix::operator*: matrix/vector dimension mismatch")));
+}
+
+TEST_F(DynamicMatrixHardeningGTest, testMatrixMultiplicationDimensionMismatchThrows) {
+    DynamicMatrix a(2, 3, 0.0);
+    DynamicMatrix b(3, 2, 0.0);
+    DynamicMatrix c(2, 4, 0.0);
+    Vector threeElements(3, 1.0);
+
+    EXPECT_THAT([&] { a *c; }, ThrowsMessage<std::invalid_argument>(HasSubstr(
+                                   "DynamicMatrix::operator*: matrix dimension mismatch")));
+    EXPECT_THAT([&] { DynamicMatrix::mTmMultiply(a, b); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("DynamicMatrix::mTmMultiply: matrix dimension mismatch")));
+    EXPECT_THAT([&] { DynamicMatrix::mmTMultiply(a, b); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("DynamicMatrix::mmTMultiply: matrix dimension mismatch")));
+    EXPECT_THAT([&] { DynamicMatrix::mTvMultiply(a, threeElements); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("DynamicMatrix::mTvMultiply: matrix/vector dimension mismatch")));
+}
+
+TEST_F(DynamicMatrixHardeningGTest, testExtractRejectsInvalidIndices) {
+    DynamicMatrix mat(2, 3, 0.0);
+    std::vector<index> validRows{0, 1};
+    std::vector<index> validColumns{0, 1};
+    std::vector<index> invalidRows{0, 2};
+    std::vector<index> invalidColumns{0, 3};
+
+    EXPECT_THAT([&] { mat.extract(validRows, invalidColumns); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("DynamicMatrix::extract: column index out of range")));
+    EXPECT_THAT([&] { mat.extract(invalidRows, validColumns); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("DynamicMatrix::extract: row index out of range")));
+}
+
+TEST_F(DynamicMatrixHardeningGTest, testAssignRejectsInvalidIndices) {
+    DynamicMatrix target(2, 3, 0.0);
+    DynamicMatrix source(2, 3, 0.0);
+    std::vector<index> validRows{0, 1};
+    std::vector<index> validColumns{0, 1, 2};
+    std::vector<index> invalidRows{0, 2};
+    std::vector<index> invalidColumns{0, 1, 3};
+    std::vector<index> wrongRows{0};
+    std::vector<index> wrongColumns{0, 1};
+
+    EXPECT_THAT([&] { target.assign(invalidRows, validColumns, source); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("DynamicMatrix::assign: row index out of range")));
+    EXPECT_THAT([&] { target.assign(validRows, invalidColumns, source); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("DynamicMatrix::assign: column index out of range")));
+    EXPECT_THAT([&] { target.assign(wrongRows, validColumns, source); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("DynamicMatrix::assign: row index count mismatch")));
+    EXPECT_THAT([&] { target.assign(validRows, wrongColumns, source); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("DynamicMatrix::assign: column index count mismatch")));
+}
+
 } // namespace
 } // namespace NetworKit
