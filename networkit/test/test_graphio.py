@@ -142,6 +142,45 @@ class TestRBGraphReader(unittest.TestCase):
                     self.read_with_third_line(third_line)
 
 
+class TestLineFileReader(unittest.TestCase):
+    def read_text(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "lines.txt")
+            with open(path, "w") as stream:
+                stream.write(text)
+            return nk.graphio.LineFileReader().read(path)
+
+    def testEmptyFile(self):
+        self.assertEqual(self.read_text(""), [])
+
+    def testTrailingNewlineAndBlankLine(self):
+        self.assertEqual(self.read_text("first\n\nthird\n"), [b"first", b"", b"third"])
+
+    def testExistingFixture(self):
+        lines = nk.graphio.LineFileReader().read("input/example2.dgs")
+        expected = [
+            b"DGS004",
+            b"authorGraph 0 0",
+            b"an 1",
+            b"an 2",
+            b"ae 1-2 1 2 weight=1",
+            b"st 1",
+            b"ce 1-2 weight=2",
+            b"de 1-2",
+            b"dn 1",
+            b"dn 2",
+            b"an 3",
+            b"an 4",
+            b"ae 3-4 3 4 weight=5",
+            b"an 5",
+            b"ae 5-3 5 3 weight=2",
+            b"an 6",
+            b"dn 6",
+            b"rn 6",
+        ]
+        self.assertEqual(lines, expected)
+
+
 class TestGraphIO(unittest.TestCase):
 
     def checkStatic(self, graph, graph2):

@@ -530,7 +530,8 @@ cdef class LineFileReader:
 	"""
 	LineFileReader()
 	
-	Reads a file and puts each line in a list of strings.
+	Reads a file and puts each line in a list of strings. Empty or unreadable files return an empty list.
+	A final newline does not add an empty line; blank lines within the file are preserved.
 	"""
 	cdef _LineFileReader _this
 
@@ -538,7 +539,8 @@ cdef class LineFileReader:
 		"""
 		read(path)
 		
-		Reads a file and returns list of strings.
+		Reads a file and returns list of strings. Empty or unreadable files return an empty list.
+		A final newline does not add an empty line; blank lines within the file are preserved.
 		
 		Parameters
 		----------

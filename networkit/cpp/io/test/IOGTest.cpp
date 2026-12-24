@@ -44,6 +44,7 @@
 #include <networkit/io/GraphToolBinaryReader.hpp>
 #include <networkit/io/GraphToolBinaryWriter.hpp>
 #include <networkit/io/KONECTGraphReader.hpp>
+#include <networkit/io/LineFileReader.hpp>
 #include <networkit/io/METISGraphReader.hpp>
 #include <networkit/io/METISGraphWriter.hpp>
 #include <networkit/io/MTXGraphReader.hpp>
@@ -75,6 +76,7 @@ namespace NetworKit {
 
 using ::testing::ElementsAre;
 using ::testing::HasSubstr;
+using ::testing::IsEmpty;
 using ::testing::ThrowsMessage;
 using TestUtils::TemporaryDirectory;
 
@@ -1911,6 +1913,15 @@ TEST_F(IOGTest, testNetworkitWriterNonContinuousNodesIds) {
             EXPECT_DOUBLE_EQ(G.weight(u, v), GRead.weight(u, v));
         });
     });
+}
+
+TEST_F(IOGTest, testLineFileReaderEof) {
+    const TemporaryDirectory directory;
+    EXPECT_THAT(LineFileReader{}.read(directory.path("missing.txt")), IsEmpty());
+    EXPECT_THAT(LineFileReader{}.read(directory.writeFile("empty.txt", "")), IsEmpty());
+
+    const auto lines = LineFileReader{}.read(directory.writeFile("lines.txt", "first\n\nthird\n"));
+    EXPECT_THAT(lines, ElementsAre("first", "", "third"));
 }
 
 TEST_F(IOGTest, testRBMatrixReader) {
