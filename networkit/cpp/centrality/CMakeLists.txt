@@ -52,6 +52,7 @@ networkit_module_link_modules(centrality
         dynamics
         graph
         linkprediction
+        numerics
         reachability
         structures
     )

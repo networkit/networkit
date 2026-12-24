@@ -21,6 +21,11 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
   - `PartitionReader::read` throws `std::runtime_error` for a cluster id that is not a number, is negative but not `-1`, or does not fit into `index`, and for an empty line. Before, it read such a line as `std::atoi` parsed it. A line `-1` still leaves its node unassigned.
   - `LineFileReader::read` no longer appends an empty line after the last line break of a file, and returns an empty list for an empty file. Blank lines inside the file are kept.
 
+- Numerics
+  - `GaussSeidelRelaxation::relax()` throws `std::invalid_argument` if the matrix is not square, or if the right-hand side or the initial guess is transposed or does not have the dimension of the matrix. Before, it read out of bounds.
+  - `GaussSeidelRelaxation::relax()` throws `std::runtime_error` if a row has a zero diagonal entry and a nonzero off-diagonal entry, or if a row is zero and its entry of the right-hand side is not. Before, it divided by zero and returned `inf` or `NaN`, and with the default `maxIterations` it could run without end. A zero row whose entry of the right-hand side is zero keeps the value of the initial guess; before, that entry of the result was `NaN`.
+  - `GaussSeidelRelaxation::relax()` compares the absolute residual with the tolerance if the right-hand side is zero. Before, the relative residual was `inf` or `NaN`, so the solver ran until `maxIterations` or until the iterate was exactly zero.
+
 ## Changes in NetworKit 11.0
 
 ### Function/Class removed

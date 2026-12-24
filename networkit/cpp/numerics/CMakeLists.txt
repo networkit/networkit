@@ -6,7 +6,10 @@ networkit_add_module(numerics
 )
 
 networkit_module_link_modules(numerics
-    algebraic)
+    algebraic
+    auxiliary
+    components
+    graph)
 
 add_subdirectory(test)
 
