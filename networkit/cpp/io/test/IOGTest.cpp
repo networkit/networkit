@@ -1875,6 +1875,44 @@ TEST_F(IOGTest, testRBMatrixReader) {
     EXPECT_EQ(csrRB, csrMM);
 }
 
+TEST_F(IOGTest, testRBMatrixReaderRejectsShortFormatToken) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.path("matrix.rb");
+    {
+        std::ofstream file(path);
+        file << "metadata\n"
+             << "5 1 1 3 0\n"
+             << "r 5 5 11\n"
+             << "(3I6) (11I3) (5E15.8)\n"
+             << "1 4 6 8 10 12\n"
+             << "1 3 5 1 4 2 5 1 4 2 5\n"
+             << "1.0 2.0 3.0 -4.0 5.0\n"
+             << "-6.0 -7.0 -8.0 -9.0 10.0\n"
+             << "11.0\n";
+    }
+    EXPECT_THAT([&] { RBMatrixReader{}.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("three characters")));
+}
+
+TEST_F(IOGTest, testRBMatrixReaderRejectsMissingHeaderCounts) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.path("matrix.rb");
+    {
+        std::ofstream file(path);
+        file << "metadata\n"
+             << "5 1 1 3 0\n"
+             << "RUA\n"
+             << "(3I6) (11I3) (5E15.8)\n"
+             << "1 4 6 8 10 12\n"
+             << "1 3 5 1 4 2 5 1 4 2 5\n"
+             << "1.0 2.0 3.0 -4.0 5.0\n"
+             << "-6.0 -7.0 -8.0 -9.0 10.0\n"
+             << "11.0\n";
+    }
+    EXPECT_THAT([&] { RBMatrixReader{}.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("matrix dimensions")));
+}
+
 TEST_F(IOGTest, testRBGraphReader) {
     RBGraphReader reader;
     auto graphRB = reader.read("input/tiny_05.rb");

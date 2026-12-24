@@ -125,6 +125,22 @@ class TestRBGraphReader(unittest.TestCase):
         self.assertTrue(graph.hasEdge(0, 0))
         self.assertEqual(graph.weight(1, 4), 10)
 
+    def read_with_third_line(self, third_line):
+        with open("input/tiny_05.rb") as stream:
+            lines = stream.readlines()
+        lines[2] = third_line + "\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "graph.rb")
+            with open(path, "w") as stream:
+                stream.writelines(lines)
+            return nk.graphio.RBGraphReader().read(path)
+
+    def testRejectsMalformedHeader(self):
+        for third_line, message in (("RUA", "Invalid RB header"), ("r 5 5 11", "format token")):
+            with self.subTest(third_line=third_line):
+                with self.assertRaisesRegex(RuntimeError, message):
+                    self.read_with_third_line(third_line)
+
 
 class TestGraphIO(unittest.TestCase):
 
