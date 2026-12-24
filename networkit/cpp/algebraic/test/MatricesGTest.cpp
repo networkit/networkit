@@ -6,6 +6,8 @@
  */
 
 #include <stdexcept>
+
+#include <cmath>
 #include <type_traits>
 #include <vector>
 
@@ -32,6 +34,10 @@ using ::testing::IsEmpty;
 using ::testing::ThrowsMessage;
 
 using ::testing::ElementsAre;
+using ::testing::HasSubstr;
+using ::testing::IsEmpty;
+using ::testing::ThrowsMessage;
+
 using ::testing::HasSubstr;
 using ::testing::IsEmpty;
 using ::testing::ThrowsMessage;
@@ -1369,6 +1375,28 @@ TYPED_TEST(MatricesGTest, testNormalizedLaplacianOfGraph) {
     EXPECT_TRUE(MatrixTools::isSymmetric(DynMat));
     for (node u = 0; u < G.numberOfNodes(); ++u) {
         EXPECT_EQ(DynMat(u, u), 1);
+    }
+}
+
+TYPED_TEST(MatricesGTest, testNormalizedLaplacianZeroDegreeEdges) {
+    using Matrix = typename TestFixture::Matrix;
+    if constexpr (std::is_same_v<Matrix, DenseMatrix>) {
+        GTEST_SKIP() << "Skipping normalizedLaplacian test for DenseMatrix";
+    } else {
+        Graph G(3, true);
+        G.addEdge(0, 1, 0.0);
+        G.addEdge(1, 2, 2.0);
+
+        Matrix mat = Matrix::normalizedLaplacianMatrix(G);
+        EXPECT_DOUBLE_EQ(mat(0, 0), 0.0);
+        EXPECT_DOUBLE_EQ(mat(0, 1), 0.0);
+        EXPECT_DOUBLE_EQ(mat(0, 2), 0.0);
+        EXPECT_DOUBLE_EQ(mat(1, 0), 0.0);
+        EXPECT_DOUBLE_EQ(mat(1, 1), 1.0);
+        EXPECT_DOUBLE_EQ(mat(1, 2), -1.0);
+        EXPECT_DOUBLE_EQ(mat(2, 0), 0.0);
+        EXPECT_DOUBLE_EQ(mat(2, 1), -1.0);
+        EXPECT_DOUBLE_EQ(mat(2, 2), 1.0);
     }
 }
 
