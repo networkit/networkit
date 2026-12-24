@@ -514,6 +514,53 @@ TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testPlanarGraphWithSelfLoop) {
     EXPECT_TRUE(test.isPlanar());
 }
 
+TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testPlanarGraphWithRemovedEdge) {
+    using NodeT = typename TestFixture::NodeT;
+    // After the removal, the graph has 3 edges, but the edge ids go up to 3.
+    typename TestFixture::GraphType graph =
+        this->graphWithEdges(4, {{0, 1}, {1, 2}, {2, 3}, {3, 1}});
+    graph.removeEdge(NodeT{0}, NodeT{1});
+    typename TestFixture::PlanarityCheck test(graph);
+    test.run();
+    EXPECT_TRUE(test.isPlanar());
+}
+
+TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testPlanarGraphRunTwice) {
+    typename TestFixture::GraphType graph =
+        this->graphWithEdges(5, {{0, 2}, {1, 4}, {3, 4}, {1, 2}, {2, 4}, {0, 1}, {0, 3}, {1, 3}});
+    typename TestFixture::PlanarityCheck test(graph);
+    test.run();
+    test.run();
+    EXPECT_TRUE(test.isPlanar());
+}
+
+TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testPlanarTriangleWithParallelEdge) {
+    // 4 edges exceed the Euler bound 3n - 6 = 3, but only 3 pairs of nodes are adjacent.
+    typename TestFixture::GraphType graph =
+        this->graphWithEdges(3, {{0, 1}, {1, 2}, {2, 0}, {0, 1}});
+    typename TestFixture::PlanarityCheck test(graph);
+    test.run();
+    EXPECT_TRUE(test.isPlanar());
+}
+
+TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testPlanarTriangleWithSelfLoop) {
+    // 4 edges exceed the Euler bound 3n - 6 = 3, but only 3 pairs of nodes are adjacent.
+    typename TestFixture::GraphType graph =
+        this->graphWithEdges(3, {{0, 1}, {1, 2}, {2, 0}, {1, 1}});
+    typename TestFixture::PlanarityCheck test(graph);
+    test.run();
+    EXPECT_TRUE(test.isPlanar());
+}
+
+TYPED_TEST(GenericLeftRightPlanarityCheckGTest, testPlanarGraphWithSelfLoopBelowEulerBound) {
+    // The Euler criterion does not decide this graph, so the self-loop reaches the left-right test.
+    typename TestFixture::GraphType graph = this->graphWithEdges(
+        6, {{4, 5}, {3, 2}, {3, 5}, {2, 0}, {1, 1}, {4, 1}, {1, 0}, {5, 2}, {3, 4}});
+    typename TestFixture::PlanarityCheck test(graph);
+    test.run();
+    EXPECT_TRUE(test.isPlanar());
+}
+
 TEST(LeftRightPlanarityCheckGTest, testPlanar4eltGraph) {
     METISGraphReader reader;
     Graph graph = reader.read("input/4elt.graph");

@@ -51,7 +51,6 @@ public:
     }
 
 private:
-    count numberOfEdges;
     static constexpr count noneHeight{std::numeric_limits<count>::max()};
 
     struct Interval {
@@ -92,6 +91,7 @@ private:
 
     bool applyConstraints(edgeid edgeId, edgeid parentEdgeId);
     void removeBackEdges(edgeid edgeId, NodeT parentNode);
+    count numberOfAdjacentNodePairs() const;
     void buildDfsGraph();
     void sortAdjacencyListByNestingDepth();
     bool conflicting(const Interval &interval, edgeid edgeId);
