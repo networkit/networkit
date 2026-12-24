@@ -359,6 +359,37 @@ class TestGraphIO(unittest.TestCase):
         self.assertEqual(Q.upperBound(), 8)
 
 
+class TestPartitionReader(unittest.TestCase):
+    def read_text(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "partition.txt")
+            with open(path, "w") as stream:
+                stream.write(text)
+            return nk.graphio.PartitionReader().read(path)
+
+    def testMalformedClusterIdsRaise(self):
+        for text in ("garbage\n", "-2\n", "+-1\n", "2x\n", "18446744073709551616\n", "\n"):
+            with self.subTest(text=text):
+                with self.assertRaisesRegex(RuntimeError, "cluster id"):
+                    self.read_text(text)
+
+    def testValidClusterIdsAndNone(self):
+        partition = self.read_text("# comment\n0\n 2 \n+1\n18446744073709551615\n2\t5\n-1\n")
+        self.assertEqual(partition.getVector(), [0, 2, 1, nk.none, 2, nk.none])
+        self.assertEqual(partition.upperBound(), 3)
+
+    def testNoneRoundtrip(self):
+        partition = nk.Partition(2)
+        partition.setUpperBound(3)
+        partition.addToSubset(1, 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "partition.clust")
+            nk.graphio.PartitionWriter().write(partition, path)
+            read = nk.graphio.PartitionReader().read(path)
+        self.assertEqual(read.getVector(), [nk.none, 1])
+        self.assertEqual(read.upperBound(), 2)
+
+
 class TestMatIO(unittest.TestCase):
     def testWeightedRoundtrip(self):
         G = nk.Graph(4, weighted=True)

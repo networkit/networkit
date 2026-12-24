@@ -73,6 +73,7 @@
 
 namespace NetworKit {
 
+using ::testing::ElementsAre;
 using ::testing::HasSubstr;
 using ::testing::ThrowsMessage;
 using TestUtils::TemporaryDirectory;
@@ -385,6 +386,29 @@ TEST_F(IOGTest, testPartitionWriterAndReader) {
         << "read clustering should be proper clustering of G";
     EXPECT_TRUE(GraphClusteringTools::equalClusterings(read, zeta, G))
         << "read clustering should be identical to created clustering";
+}
+
+TEST_F(IOGTest, testPartitionReaderRejectsMalformedClusterIds) {
+    const TemporaryDirectory directory;
+    PartitionReader reader;
+
+    for (const auto *text :
+         {"garbage\n", "-2\n", "+-1\n", "2x\n", "18446744073709551616\n", "\n"}) {
+        const std::string path = directory.writeFile("partition.txt", text);
+        EXPECT_THAT([&] { reader.read(path); },
+                    ThrowsMessage<std::runtime_error>(HasSubstr("invalid cluster id")));
+    }
+}
+
+TEST_F(IOGTest, testPartitionReaderValidClusterIds) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.writeFile(
+        "partition.txt", "# comment\n0\n 2 \n+1\n18446744073709551615\n2\t5\n-1\n");
+    PartitionReader reader;
+
+    const Partition P = reader.read(path);
+    EXPECT_THAT(P.getVector(), ElementsAre(0u, 2u, 1u, none, 2u, none));
+    EXPECT_EQ(P.upperBound(), 3u);
 }
 
 TEST_F(IOGTest, testDotGraphWriter) {
