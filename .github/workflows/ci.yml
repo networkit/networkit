@@ -75,8 +75,9 @@
 #               documentation
 #
 # 2. macOS:
-# - Latest version (apple-clang): full, full (native)
-# - Latest version (gcc/Python, clang/Python): core
+# - Latest version (apple-clang): full
+# - Previous version (apple-clang): full (native)
+# - Previous version (gcc): core
 #
 # 3. Windows
 # - Latest version (msvc): core, core (release), core (native)
@@ -118,8 +119,13 @@ jobs:
       CXX: c++
     strategy:
       matrix:
-        os: ['15', 'latest']
-        build-configuration: ['full', 'full (native)']
+        # Few macOS jobs can run at once, so split the configurations across OS versions
+        # instead of running every combination.
+        include:
+          - os: 'latest'
+            build-configuration: 'full'
+          - os: '15'
+            build-configuration: 'full (native)'
     steps:
       - name: Install prerequisites
         run: |
@@ -154,23 +160,13 @@ jobs:
         # Temporary: GCC 15 failed to compile macOS 26 SDK Mach headers included by
         # GoogleTest, so keep GCC on the newest known-good macOS image.
         include:
-          - os: 'latest'
-            compiler: 'clang-23'
           - os: '15'
             compiler: 'gcc-16'
     steps:
       - name: Install prerequisites
         run: |
           brew install ninja
-      - name: Install compiler clang
-        if: matrix.compiler == 'clang-23'
-        run: |
-          brew update
-          brew install libomp
-          brew reinstall llvm@23
-          brew link --overwrite llvm@23
       - name: Install compiler gcc
-        if: matrix.compiler == 'gcc-16'
         run: |
           brew install gcc@16
       - name: Checkout networkit
@@ -181,8 +177,8 @@ jobs:
         run:  ${{ github.workspace }}/.github/workflows/scripts/cpp_only.sh
         shell: bash
         env:
-          CC: ${{ matrix.compiler == 'clang-23' && '/opt/homebrew/opt/llvm@23/bin/clang' || 'gcc-16' }}
-          CXX: ${{ matrix.compiler == 'clang-23' && '/opt/homebrew/opt/llvm@23/bin/clang++' || 'g++-16' }}
+          CC: gcc-16
+          CXX: g++-16
 
   linux-build-latest:
     name: "Linux (gcc-14${{ startsWith(matrix.build-configuration, 'full') && ', CPython 3.15' || '' }}): ${{ matrix.build-configuration }}"
