@@ -29,7 +29,8 @@ protected:
 public:
     /**
      * Constructs the SpanningEdgeCentrality class for the given Graph @a G.
-     * @param G The graph.
+     * @param G Undirected graph with compact node IDs and indexed edges. The graph may be
+     * disconnected.
      * @param tol constant used for the approximation: with probability at least 1-1/n, the
      * approximated scores are within a factor 1+tol from the exact scores
      */

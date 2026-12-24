@@ -19,6 +19,13 @@ mentioned technical report or the specific algorithm. A list of
 publications is available on the
 `website <https://networkit.github.io/publications.html>`__.
 
+The rules of this guide carry an identifier: ``P`` for pull requests,
+``S`` for style, ``I`` for input and results and ``T`` for tests. A
+review can cite a rule by its identifier and link to it. The anchor is
+the identifier in lower case, for example ``DevGuide.html#s12``. A new
+rule gets the next free number, and the number of a removed rule is not
+used again.
+
 Contribution Workflow
 ---------------------
 
@@ -34,6 +41,9 @@ In order to successfully contribute to the project and add your feature to the m
 
 In the following part we will take a closer look at each step of the workflow outlined above.
 To make it more tangible, let's assume you want to contribute to NetworKit by adding a new algorithm to the existing suite.
+
+-  _`P1` Before you start, make sure that nobody else works on the same
+   issue: look at its assignee and at the open pull requests.
 
 1. Fork the NetworKit repository
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -116,6 +126,9 @@ Here the ``base fork`` at the top should point to ``networkit/networkit`` and th
 
 Once you've reviewed all changes, click the green **Create pull request** button and your pull request will be created.
 
+-  _`P2` State every change in behavior in the description of the pull
+   request, also one that is a side effect of the change.
+
 
 5. Participate in the Pull Request Discussion
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -141,21 +154,42 @@ Style guide
 
 We want to ensure that code across NetworKit is easy to understand for existing as well as new developers. This is why new code added to the project should adhere to the existing code style. At this point in time, there is no comprehensive documentation about the code style being used in NetworKit but there are a few things to look out for:
 
--  Compiler warnings are likely to turn into future errors. Try to fix
+-  _`S1` Compiler warnings are likely to turn into future errors. Try to fix
    them as soon as they appear. Use the ``-Wall`` flag when compiling C++ code.
--  Read some code to get used to the code style and try to adopt it.
--  Document classes, methods and attributes in Doxygen style.
--  Use the ``count`` and ``index`` integer types for non-negative
+-  _`S2` Read some code to get used to the code style and try to adopt it.
+-  _`S3` Document classes, methods and attributes in Doxygen style.
+-  _`S4` Use the ``count`` and ``index`` integer types for non-negative
    integer quantities and indices.
--  All member variables should be pointers and not references.
--  In most cases, objects are passed by reference. New objects are
+-  _`S5` All member variables should be pointers and not references.
+-  _`S6` In most cases, objects are passed by reference. New objects are
    stack-allocated and returned by value. Avoid ``new``
    where possible.
--  Use the ``override`` keyword to indicate that a method overrides a
+-  _`S7` Use the ``override`` keyword to indicate that a method overrides a
    virtual method in the superclass.
--  A class should be declared ``final`` unless it is a superclass.
--  ``virtual`` methods should only be declared in superclasses.
--  In Python, indent using tabs, not spaces.
+-  _`S8` A class should be declared ``final`` unless it is a superclass.
+-  _`S9` ``virtual`` methods should only be declared in superclasses.
+-  _`S10` In Python, indent using tabs, not spaces.
+-  _`S11` In new files, open namespaces as one nested definition:
+   ``namespace NetworKit::Traversal {``.
+-  _`S12` Do not duplicate code. Search for an existing type alias or helper
+   before you add one, move a shared one to a common header, and put a
+   block that occurs twice into one helper.
+-  _`S13` Give constants a name (``std::numeric_limits<uint64_t>::digits``, not
+   ``64``), put repeated bit arithmetic into a helper, and use the
+   utilities of ``tlx``, for example ``tlx::div_ceil``.
+-  _`S14` Use structured bindings for pairs and tuples:
+   ``const auto [u, v] = endpoints[id];``. Do not capture them in a
+   lambda, clang-14 does not support it.
+-  _`S15` Split a long function such as ``run()`` along its phases, so that its
+   main loop reads like the algorithm.
+-  _`S16` Put a comment on its own line above the code that it explains. A
+   comment describes the case that the code handles, not the history of
+   a bug, and it must agree with the code.
+-  _`S17` Throw ``std::invalid_argument`` for an invalid argument. Python then
+   raises ``ValueError``.
+-  _`S18` Include the header of every name that a file uses, for example
+   ``<stdexcept>`` for ``std::invalid_argument``. Do not rely on the
+   includes of another header.
 
 In order to maintain the same standard of code across the entire NetworKit code base, some coding standards are enforced. However, there is some automation to help developers with this. Below is a list of these standards and instructions on how to use the available automation tools that ensure your code adheres to them.
 
@@ -177,6 +211,31 @@ In order to run the ``clang-tidy`` checks while building NetworKit, set the ``CM
 To use a specific ``clang-tidy`` executable, set ``-DNETWORKIT_CLANG_TIDY_EXECUTABLE``, e.g. ``-DNETWORKIT_CLANG_TIDY_EXECUTABLE=clang-tidy-22``.
 
 In a nutshell, new developers should familiarise themselves with the existing code base and adapt the existing style in the C++ as well as Python code base when contributing to NetworKit. Always ensure your code is easy to understand and properly documented.
+
+Input and results
+-----------------
+
+An algorithm must be correct for every input that its interface accepts:
+
+-  _`I1` Enforce each precondition on the input with an exception whose
+   message names it, or state it in the documentation of the C++ code
+   and of the Python binding.
+-  _`I2` Reject NaN, and reject infinite values unless the algorithm gives
+   them a meaning, for example an unlimited capacity.
+-  _`I3` Do not let a sentinel value (``none``,
+   ``std::numeric_limits<T>::max()``) reach an index or a sum.
+-  _`I4` Return early if the result is trivial but the general path would
+   allocate much memory or do much work, for example a cycle basis of a
+   forest.
+-  _`I5` Encode a result so that it identifies each element without
+   ambiguity, for example edges by edge id if the graph can have
+   parallel edges. Reject an input that allows no such encoding.
+-  _`I6` Check a length, a count or an id that is read from a file before it
+   becomes an index or the size of an allocation.
+-  _`I7` State a new exception or a changed result in the documentation of the
+   C++ code (``@throws``, the valid range of a parameter) and of the
+   Python binding. Add an entry to ``CHANGES.md`` if a call that worked
+   before now behaves differently.
 
 Report bugs
 -----------
@@ -253,20 +312,49 @@ library. For more information read the `googletest
 primer <https://google.github.io/googletest/primer.html>`__. The Python
 test framework currently relies on ``nose`` to collect the tests.
 
--  Each source folder contains a ``test`` folder with ``googletest``
+-  _`T1` Each source folder contains a ``test`` folder with ``googletest``
    classes. Create the unit tests for each feature in the appropriate
    ``test/*GTest`` class by adding a ``TEST_F`` function.
--  Prefix standard unit tests with ``test`` and experimental feature
+-  _`T2` Prefix standard unit tests with ``test`` and experimental feature
    tests with ``try``. A ``test*`` must pass when pushed to the main
    repository, a ``try*`` is allowed to fail.
--  Keep the running time of test functions to the minimum needed for
+-  _`T3` Keep the running time of test functions to the minimum needed for
    testing functionality. Testing should be fast, long-running unit
    tests look like infinite loops.
--  If the unit test requires a data set, add the file to the ``input/``
+-  _`T4` If the unit test requires a data set, add the file to the ``input/``
    folder. Only small data sets (a few kilobytes maximum) are acceptable
    in the repository.
--  Any output files produced by unit tests must be written to the
+-  _`T5` Any output files produced by unit tests must be written to the
    ``output/`` folder.
+-  _`T6` Check the message of an expected exception, not only its type:
+   ``EXPECT_THAT(callable, ThrowsMessage<std::runtime_error>(HasSubstr("...")))``
+   in C++, ``assertRaisesRegex`` in Python.
+-  _`T7` Declare the GoogleMock matchers once per file
+   (``using ::testing::HasSubstr;``, sorted) and use them without the
+   ``testing::`` prefix.
+-  _`T8` Compare containers with matchers (``SizeIs``, ``IsEmpty``,
+   ``ElementsAre``, ``UnorderedElementsAre``), not through their size or
+   a boolean.
+-  _`T9` Cover the inputs that the interface accepts or rejects: graphs with
+   removed nodes, invalid arguments (also through the Python binding),
+   infinite edge weights, sums that overflow, parallel edges, and input
+   with an empty result.
+-  _`T10` Reach every path that the change touches. Where the code
+   handles them, this includes the directed and the undirected case, the
+   weighted and the unweighted case, a graph with a removed node and the
+   empty graph.
+-  _`T11` Compare a deterministic result with its expected value, not
+   only with a size, a sign or a finite value.
+-  _`T12` A regression test must fail on the code before the fix, also in a
+   release build, where ``assert`` does nothing.
+-  _`T13` Each behavior that the description of the pull request claims has a
+   test.
+-  _`T14` Use the smallest handmade graph that reaches the changed code, leave
+   out an assertion that another assertion implies, and put the shared
+   part of similar tests into a helper.
+-  _`T15` In Python tests, put the imports at the top of the file and name
+   tests in camelCase (``testMalformedFilesRaise``). Follow the
+   conventions of the file that you change.
 
 To build and run the tests you need the `gtest
 library <https://github.com/google/googletest>`__. Assuming, gtest is
@@ -508,7 +596,7 @@ compiler - coming from C++, its error messages are in general pleasantly
 human-readable.
 
 Adding new C++ Modules to Python
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 After having added a new C++ module to NetwoKit, you need to do the same
 in Cython before the new code is available in Python.

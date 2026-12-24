@@ -427,6 +427,9 @@ cdef class GMLGraphReader(GraphReader):
 	GMLGraphReader()
 
 	Reader for the GML graph format, which is documented here: http://www.fim.uni-passau.de/fileadmin/files/lehrstuhl/brandenburg/projekte/gml/gml-technical-report.pdf
+
+	The graph is weighted if any edge has a `weight` attribute; edges without one get weight 1.
+	Reading raises a RuntimeError if an edge weight is not a finite number.
  	"""
 	def __cinit__(self):
 		self._this = new _GMLGraphReader()

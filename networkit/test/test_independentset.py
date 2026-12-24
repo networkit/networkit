@@ -34,5 +34,18 @@ class TestGraphTools(unittest.TestCase):
 		#Set {1,2} is independent
 		self.assertTrue(luby.isIndependentSet([False,True,True], G))	
 
+	def testLubyWithDeletedNodes(self):
+		# A deleted id below live ones: node ids go up to upperNodeIdBound(), not numberOfNodes().
+		G = nk.Graph(4)
+		G.addEdge(1, 2)
+		G.addEdge(2, 3)
+		G.removeNode(0)
+		luby = nk.independentset.Luby()
+		res = luby.run(G)
+		self.assertEqual(len(res), G.upperNodeIdBound())
+		self.assertFalse(res[0])
+		self.assertTrue(luby.isIndependentSet(res, G))
+		self.assertGreaterEqual(sum(res), 1)
+
 if __name__ == "__main__":
 	unittest.main()

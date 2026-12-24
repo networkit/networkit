@@ -57,6 +57,7 @@ public:
      * false)
      * @param[in] normalized Set to normalize Page-Rank values in order to decouple it from the
      * network size. (default = false)
+     * @throws std::invalid_argument if @a damp is not in [0, 1) or @a tol is not positive.
      */
     PageRank(const Graph &G, double damp = 0.85, double tol = 1e-8, bool normalized = false,
              SinkHandling distributeSinks = SinkHandling::NO_SINK_HANDLING);

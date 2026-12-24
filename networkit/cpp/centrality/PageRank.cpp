@@ -7,6 +7,7 @@
  */
 
 #include <algorithm>
+#include <stdexcept>
 
 #include <networkit/auxiliary/NumericTools.hpp>
 #include <networkit/auxiliary/Parallel.hpp>
@@ -18,7 +19,16 @@ namespace NetworKit {
 PageRank::PageRank(const Graph &G, double damp, double tol, bool normalized,
                    SinkHandling distributeSinks)
     : Centrality(G, true), damp(damp), tol(tol), normalized(normalized),
-      distributeSinks(distributeSinks) {}
+      distributeSinks(distributeSinks) {
+    // Without a teleport term the power iteration oscillates on periodic
+    // graphs, so it never meets the stopping criterion and runs forever
+    if (!(damp >= 0.0 && damp < 1.0)) {
+        throw std::invalid_argument("The damping factor must be in [0, 1)");
+    }
+    if (!(tol > 0.0)) {
+        throw std::invalid_argument("The tolerance must be positive");
+    }
+}
 
 void PageRank::run() {
     Aux::SignalHandler handler;

@@ -11,6 +11,7 @@
 #include <networkit/io/DibapGraphReader.hpp>
 
 #include <cstdio>
+#include <stdexcept>
 #include <netinet/in.h>
 
 // codes in file headers to distinguish type
@@ -66,6 +67,10 @@ Graph DibapGraphReader::read(std::string_view path) {
     if (n != 1) {
         throw std::runtime_error("bad file structure ");
         return 0;
+    }
+    if (V < 0) {
+        fclose(file);
+        throw std::runtime_error("DibapGraphReader: invalid vertex count");
     }
 
     // read vertex weight dimension

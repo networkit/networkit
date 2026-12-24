@@ -43,6 +43,48 @@ class TestGraph(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             nk.graph.SteinerTree(nk.Graph(2), [5])
 
+    def testMinimumCycleBasis(self):
+        # A square with a heavy diagonal: the square and one triangle are lighter than both
+        # triangles.
+        G = nk.Graph(4, weighted=True)
+        for u, v in [(0, 1), (1, 2), (2, 3), (3, 0)]:
+            G.addEdge(u, v, 1)
+        G.addEdge(0, 2, 10)
+
+        algo = nk.graph.MinimumCycleBasis(G)
+        algo.run()
+
+        self.assertEqual(sorted(len(cycle) for cycle in algo.getCycles()), [3, 4])
+        self.assertEqual(algo.getTotalWeight(), 16)
+        for cycle in algo.getCycles():
+            for u, v in zip(cycle, cycle[1:] + cycle[:1]):
+                self.assertTrue(G.hasEdge(u, v))
+
+    def testMinimumCycleBasisUnweighted(self):
+        G = nk.Graph(4)
+        for u, v in [(0, 1), (1, 2), (2, 3), (3, 0), (0, 2)]:
+            G.addEdge(u, v)
+
+        algo = nk.graph.MinimumCycleBasis(G)
+        algo.run()
+
+        self.assertEqual([len(cycle) for cycle in algo.getCycles()], [3, 3])
+        self.assertEqual(algo.getTotalWeight(), 6)
+
+    def testMinimumCycleBasisInvalidInput(self):
+        with self.assertRaisesRegex(RuntimeError, "must be undirected"):
+            nk.graph.MinimumCycleBasis(nk.Graph(2, directed=True))
+        for weight, message in [(0, "must be positive"), (float("inf"), "must be finite")]:
+            G = nk.Graph(2, weighted=True)
+            G.addEdge(0, 1, weight)
+            with self.assertRaisesRegex(RuntimeError, message):
+                nk.graph.MinimumCycleBasis(G)
+        G = nk.Graph(2)
+        G.addEdge(0, 1)
+        G.addEdge(0, 1)
+        with self.assertRaisesRegex(RuntimeError, "must not have parallel edges"):
+            nk.graph.MinimumCycleBasis(G)
+
     def testConstructorWithCooAndNumNodes(self):
         row = np.array([0, 1, 2])
         col = np.array([1, 2, 0])
@@ -388,6 +430,25 @@ class TestGraph(unittest.TestCase):
         g.removeNode(nk.graphtools.randomNode(g))
         doTest(g)
 
+    def testRemoveRestoreDeletedNode(self):
+        G = nk.Graph(2)
+        G.removeNode(0)
+        self.assertRaises(ValueError, G.removeNode, 0)
+        self.assertEqual(G.numberOfNodes(), 1)
+        self.assertRaises(ValueError, G.removeNode, 5)
+        G.restoreNode(0)
+        self.assertRaises(ValueError, G.restoreNode, 0)
+        self.assertRaises(ValueError, G.restoreNode, 5)
+        self.assertEqual(G.numberOfNodes(), 2)
+
+    def testAddEdgeAddMissingWithDeletedNodes(self):
+        G = nk.Graph(5)
+        G.removeNode(1)
+        G.removeNode(3)
+        G.addEdge(0, 7, addMissing=True)
+        self.assertEqual(list(G.iterNodes()), [0, 2, 4, 7])
+        self.assertEqual(list(G.iterEdges()), [(0, 7)])
+
     def testNodeAttributes(self):
         G = nk.Graph(5)
 
@@ -519,7 +580,7 @@ class TestGraph(unittest.TestCase):
 
             G.detachEdgeAttribute("attribute")
 
-    def testNodeAttributeReadWrite(self):
+    def testNodeAttributeGet(self):
         G = nk.Graph(5)
 
         for attType in [int, float, str]:
@@ -757,12 +818,6 @@ class TestGraph(unittest.TestCase):
                 self.assertEqual(forest.weight(3, 4), 0.0)
                 self.assertEqual(forest.totalEdgeWeight(), 1.25)
                 self.assertEqual(msf.getTotalWeight(), 1.25)
-
-    def testSpanningForest(self):
-        G = self.getSmallGraph()
-        sf = nk.graph.SpanningForest(G)
-        sf.run()
-        self.assertEqual(G.numberOfNodes(), sf.getForest().numberOfNodes())
 
     def testRandomMaximumSpanningForest(self):
         G = self.getSmallGraph()

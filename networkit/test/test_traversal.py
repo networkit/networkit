@@ -135,5 +135,42 @@ class TestTraversal(unittest.TestCase):
 						sources = randNodes[:nSources]
 						nk.graph.Traversal.DijkstraFrom(G, sources, exploreNode)
 
+	def testDijkstraEdgesFrom(self):
+		# Nodes 1 and 3 are first reached over heavier edges, which must be replaced.
+		G = nk.Graph(4, weighted=True)
+		G.addEdge(0, 1, 10)
+		G.addEdge(0, 2, 1)
+		G.addEdge(2, 1, 1)
+		G.addEdge(1, 3, 1)
+		G.addEdge(2, 3, 20)
+
+		result = []
+		nk.graph.Traversal.DijkstraEdgesFrom(
+			G, 0, lambda u, v, w, eid: result.append((u, v, w)))
+		self.assertListEqual(result, [(0, 2, 1), (2, 1, 1), (1, 3, 1)])
+
+	def testShortestPathTreeFrom(self):
+		# The lightest path from node 0 to node 3 has the most edges.
+		for weighted, expected in [(True, [(0, 2), (2, 1), (1, 3)]), (False, [(0, 1), (0, 2), (1, 3)])]:
+			G = nk.Graph(4, weighted=weighted)
+			G.addEdge(0, 1, 10)
+			G.addEdge(0, 2, 1)
+			G.addEdge(2, 1, 1)
+			G.addEdge(1, 3, 1)
+			G.addEdge(2, 3, 20)
+
+			result = []
+			nk.graph.Traversal.ShortestPathTreeFrom(
+				G, 0, lambda u, v, w, eid: result.append((u, v)))
+			self.assertListEqual(result, expected)
+
+	def testShortestPathTreeInvalidSource(self):
+		for weighted in [True, False]:
+			G = nk.Graph(2, weighted=weighted)
+			G.addEdge(0, 1)
+			for traversal in [nk.graph.Traversal.DijkstraEdgesFrom, nk.graph.Traversal.ShortestPathTreeFrom]:
+				with self.assertRaisesRegex(RuntimeError, "source node not in the graph"):
+					traversal(G, 2, lambda u, v, w, eid: None)
+
 if __name__ == "__main__":
 	unittest.main()
