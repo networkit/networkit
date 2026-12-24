@@ -2,13 +2,13 @@
 #define NETWORKIT_GRAPH_STEINER_TREE_HPP_
 
 #include <compare>
-#include <cstdint>
 #include <span>
 #include <type_traits>
 #include <vector>
 
 #include <networkit/base/Algorithm.hpp>
 #include <networkit/graph/AdjListGraph.hpp>
+#include <networkit/graph/GraphConcepts.hpp>
 
 namespace NetworKit {
 
@@ -37,10 +37,7 @@ public:
     using NodeT = typename GraphT::NodeT;
     using EdgeWeightT = typename GraphT::EdgeWeightT;
     // The type of sums of edge weights, such as path lengths and the total weight of the tree.
-    using WeightSumT =
-        std::conditional_t<std::is_floating_point_v<EdgeWeightT>,
-                           std::common_type_t<EdgeWeightT, double>,
-                           std::conditional_t<std::is_signed_v<EdgeWeightT>, int64_t, uint64_t>>;
+    using WeightSumT = NetworKit::WeightSumT<EdgeWeightT>;
 
     static_assert(std::is_same_v<typename TreeT::NodeT, NodeT>,
                   "SteinerTree: the tree must have the same node type as the graph.");

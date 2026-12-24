@@ -16,6 +16,8 @@ public:
 
     /**
      * Execute the algorithm. The algorithm is not parallel.
+     *
+     * @throws std::invalid_argument If the partition does not assign every node of the graph.
      */
     void run() override;
 

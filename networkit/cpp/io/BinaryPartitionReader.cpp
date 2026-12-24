@@ -1,4 +1,5 @@
 #include <fstream>
+#include <limits>
 
 #include <networkit/io/BinaryPartitionReader.hpp>
 
@@ -36,6 +37,11 @@ Partition BinaryPartitionReader::read(std::string_view path) {
         for (size_t i = 0; i < width; ++i) {
             uint64_t t = is.get();
             p |= (t << (i * 8));
+        }
+
+        if (width == 4 && p == std::numeric_limits<uint32_t>::max()) {
+            // Reserved marker written by BinaryPartitionWriter for index::none.
+            p = none;
         }
 
         if (p != none && p >= zeta.upperBound()) {

@@ -8,6 +8,12 @@
 #ifndef NETWORKIT_CENTRALITY_CENTRALITY_HPP_
 #define NETWORKIT_CENTRALITY_CENTRALITY_HPP_
 
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+#include <networkit/auxiliary/Log.hpp>
+#include <networkit/auxiliary/Parallel.hpp>
 #include <networkit/base/Algorithm.hpp>
 #include <networkit/graph/Graph.hpp>
 
@@ -15,9 +21,12 @@ namespace NetworKit {
 
 /**
  * @ingroup centrality
- * Abstract base class for centrality measures.
+ * Abstract base class for centrality measures, templated on the graph type.
  */
-class Centrality : public Algorithm {
+template <class GraphT>
+class GenericCentrality : public Algorithm {
+    using NodeT = typename GraphT::NodeT;
+
 public:
     /**
      * Constructs the Centrality class for the given Graph @a G. If the centrality scores should be
@@ -28,7 +37,7 @@ public:
      * @param computeEdgeCentrality		If true, compute also edge centralities (for algorithms
      * where this is applicable)
      */
-    Centrality(const Graph &G, bool normalized = false, bool computeEdgeCentrality = false);
+    GenericCentrality(const GraphT &G, bool normalized = false, bool computeEdgeCentrality = false);
 
     /**
      * Computes centrality scores on the graph passed in constructor.
@@ -82,7 +91,7 @@ public:
      * corresponding score calculated by @ref run().
      * @return A vector of pairs.
      */
-    virtual std::vector<std::pair<node, double>> ranking();
+    virtual std::vector<std::pair<NodeT, double>> ranking();
 
     /**
      * Get the centrality score of node @a v calculated by @ref run().
@@ -90,7 +99,7 @@ public:
      * @param v A node.
      * @return The betweenness score of node @a v.
      */
-    virtual double score(node v);
+    virtual double score(NodeT v);
 
     /**
      * Get the theoretical maximum of centrality score in the given graph.
@@ -114,12 +123,105 @@ public:
     virtual double centralization();
 
 protected:
-    const Graph &G;
+    const GraphT &G;
     std::vector<double> scoreData;
     std::vector<double> edgeScoreData;
     bool normalized; // true if scores should be normalized in the interval [0,1]
     bool computeEdgeCentrality;
 };
+
+template <class GraphT>
+GenericCentrality<GraphT>::GenericCentrality(const GraphT &G, bool normalized,
+                                             bool computeEdgeCentrality)
+    : G(G), normalized(normalized), computeEdgeCentrality(computeEdgeCentrality) {
+    if (computeEdgeCentrality && !G.hasEdgeIds()) {
+        throw std::runtime_error("For edge centralities to be computed, edges must "
+                                 "be indexed first: call G.indexEdges()");
+    }
+}
+
+template <class GraphT>
+double GenericCentrality<GraphT>::score(NodeT v) {
+    assureFinished();
+    return scoreData.at(v);
+}
+
+template <class GraphT>
+std::vector<std::pair<typename GraphT::NodeT, double>> GenericCentrality<GraphT>::ranking() {
+    assureFinished();
+    std::vector<std::pair<NodeT, double>> ranking;
+    G.forNodes([&](NodeT v) -> void { ranking.emplace_back(v, scoreData[v]); });
+    Aux::Parallel::sort(ranking.begin(), ranking.end(),
+                        [](std::pair<NodeT, double> x, std::pair<NodeT, double> y) -> bool {
+                            if (x.second == y.second) {
+                                return x.first < y.first;
+                            }
+                            return x.second > y.second;
+                        });
+    return ranking;
+}
+
+template <class GraphT>
+const std::vector<double> &GenericCentrality<GraphT>::scores() const {
+    assureFinished();
+    return scoreData;
+}
+
+template <class GraphT>
+std::vector<double> GenericCentrality<GraphT>::compactScores() const {
+    assureFinished();
+    std::vector<double> compactScoreData;
+    compactScoreData.reserve(G.numberOfNodes());
+    G.forNodes([&](NodeT v) -> void { compactScoreData.push_back(scoreData[v]); });
+    return compactScoreData;
+}
+
+template <class GraphT>
+std::vector<double> GenericCentrality<GraphT>::edgeScores() {
+    assureFinished();
+    return edgeScoreData;
+}
+
+template <class GraphT>
+std::vector<double> GenericCentrality<GraphT>::compactEdgeScores() {
+    assureFinished();
+    std::vector<double> compactEdgeScoreData;
+    compactEdgeScoreData.reserve(G.numberOfEdges());
+    G.forEdges([&](NodeT /*u*/, NodeT /*v*/, edgeid eid) -> void {
+        compactEdgeScoreData.push_back(edgeScoreData[eid]);
+    });
+    return compactEdgeScoreData;
+}
+
+template <class GraphT>
+double GenericCentrality<GraphT>::maximum() {
+    throw std::runtime_error("Not implemented: Compute the maximum centrality "
+                             "score in the respective centrality subclass.");
+}
+
+template <class GraphT>
+double GenericCentrality<GraphT>::centralization() {
+    assureFinished();
+    double centerScore = 0.0;
+    G.forNodes([&](NodeT v) -> void {
+        if (scoreData[v] > centerScore) {
+            centerScore = scoreData[v];
+        }
+    });
+    INFO("center score: ", centerScore);
+    const double maxScore = maximum();
+    double diff1 = 0.0;
+    double diff2 = 0.0;
+    G.forNodes([&](NodeT v) -> void {
+        diff1 += (centerScore - scoreData[v]);
+        diff2 += (maxScore - scoreData[v]);
+    });
+    return diff1 / diff2;
+}
+
+extern template class GenericCentrality<Graph>;
+
+using Centrality = GenericCentrality<Graph>;
 
 } /* namespace NetworKit */
 

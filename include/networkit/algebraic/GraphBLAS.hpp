@@ -8,6 +8,8 @@
 #ifndef NETWORKIT_ALGEBRAIC_GRAPH_BLAS_HPP_
 #define NETWORKIT_ALGEBRAIC_GRAPH_BLAS_HPP_
 
+#include <stdexcept>
+
 #include <networkit/algebraic/AlgebraicGlobals.hpp>
 #include <networkit/algebraic/Semirings.hpp>
 #include <networkit/algebraic/SparseAccumulator.hpp>
@@ -18,6 +20,30 @@
  * Implements the GraphBLAS interface. For more information visit https://graphblas.org.
  */
 namespace GraphBLAS {
+
+namespace Impl {
+
+template <class SemiRing, class Matrix>
+void validateMxVInput(const Matrix &A, const NetworKit::Vector &v) {
+    if (v.isTransposed()) {
+        throw std::invalid_argument("GraphBLAS::MxV: vector must not be transposed");
+    }
+    if (A.numberOfColumns() != v.getDimension()) {
+        throw std::invalid_argument("GraphBLAS::MxV: matrix/vector dimension mismatch");
+    }
+    if (A.getZero() != SemiRing::zero()) {
+        throw std::invalid_argument("GraphBLAS::MxV: incompatible semiring zero");
+    }
+}
+
+template <class Matrix>
+void validateMxVOutput(const Matrix &A, const NetworKit::Vector &c) {
+    if (c.getDimension() < A.numberOfRows()) {
+        throw std::invalid_argument("GraphBLAS::MxV: output vector is too small");
+    }
+}
+
+} // namespace Impl
 
 // ****************************************************
 // 						Operations
@@ -196,12 +222,12 @@ void MxM(const Matrix &A, const Matrix &B, Matrix &C, F accum) {
  * ArithmeticSemiring.
  * @param A
  * @param v
+ * @throws std::invalid_argument if @a v is transposed, its dimension does not match
+ * @a A.numberOfColumns(), or @a A.getZero() differs from the semiring zero.
  */
 template <class SemiRing = ArithmeticSemiring, class Matrix>
 NetworKit::Vector MxV(const Matrix &A, const NetworKit::Vector &v) {
-    assert(!v.isTransposed());
-    assert(A.numberOfColumns() == v.getDimension());
-    assert(A.getZero() == SemiRing::zero());
+    Impl::validateMxVInput<SemiRing, Matrix>(A, v);
     NetworKit::Vector result(A.numberOfRows(), A.getZero());
 
     A.parallelForNonZeroElementsInRowOrder(
@@ -219,12 +245,14 @@ NetworKit::Vector MxV(const Matrix &A, const NetworKit::Vector &v) {
  * @param A
  * @param v
  * @param c
+ * @throws std::invalid_argument if @a v is transposed, its dimension does not match
+ * @a A.numberOfColumns(), @a A.getZero() differs from the semiring zero, or @a c has
+ * fewer than @a A.numberOfRows() elements.
  */
 template <class SemiRing = ArithmeticSemiring, class Matrix>
 void MxV(const Matrix &A, const NetworKit::Vector &v, NetworKit::Vector &c) {
-    assert(!v.isTransposed());
-    assert(A.numberOfColumns() == v.getDimension());
-    assert(A.getZero() == SemiRing::zero());
+    Impl::validateMxVInput<SemiRing, Matrix>(A, v);
+    Impl::validateMxVOutput<Matrix>(A, c);
 
     A.parallelForNonZeroElementsInRowOrder(
         [&](NetworKit::index i, NetworKit::index j, double value) {
@@ -239,12 +267,14 @@ void MxV(const Matrix &A, const NetworKit::Vector &v, NetworKit::Vector &c) {
  * @param A
  * @param v
  * @param c
+ * @throws std::invalid_argument if @a v is transposed, its dimension does not match
+ * @a A.numberOfColumns(), @a A.getZero() differs from the semiring zero, or @a c has
+ * fewer than @a A.numberOfRows() elements.
  */
 template <class SemiRing = ArithmeticSemiring, typename F, class Matrix>
 void MxV(const Matrix &A, const NetworKit::Vector &v, NetworKit::Vector &c, F accum) {
-    assert(!v.isTransposed());
-    assert(A.numberOfColumns() == v.getDimension());
-    assert(A.getZero() == SemiRing::zero());
+    Impl::validateMxVInput<SemiRing, Matrix>(A, v);
+    Impl::validateMxVOutput<Matrix>(A, c);
 
     A.parallelForNonZeroElementsInRowOrder(
         [&](NetworKit::index i, NetworKit::index j, double value) {

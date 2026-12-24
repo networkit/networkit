@@ -1,4 +1,5 @@
 #include <fstream>
+#include <limits>
 
 #include <networkit/io/BinaryEdgeListPartitionReader.hpp>
 
@@ -57,6 +58,12 @@ Partition BinaryEdgeListPartitionReader::read(const std::vector<std::string> &pa
             }
 
             u -= firstNode;
+
+            if (width == 4 && p == std::numeric_limits<uint32_t>::max()) {
+                // Reserved marker written by BinaryEdgeListPartitionWriter for
+                // index::none.
+                p = none;
+            }
 
             if (p != none && p >= zeta.upperBound()) {
                 zeta.setUpperBound(p + 1);
