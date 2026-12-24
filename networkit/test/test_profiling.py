@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
+import math
 import multiprocessing
 import unittest
+import warnings
+from unittest.mock import patch
 
 import networkit as nk
+import numpy as np
 from networkit.profiling import plot
+from networkit.profiling import stat as stat_module
 from networkit.profiling.job import Job
 from networkit.profiling.multiprocessing_helper import ThreadPool
 from networkit.profiling.profiling import Config, Profile
-from networkit.profiling.stat import Stat
+from networkit.profiling.stat import Correlation, Stat
 
 
 class TestTheme(unittest.TestCase):
@@ -83,6 +88,25 @@ class TestProfileCreate(unittest.TestCase):
 
 
 class TestStat(unittest.TestCase):
+	def _correlationValues(self, sampleA, sampleB, offsets):
+		rankedA = list(nk.helpers.ranked(sampleA))
+		rankedB = list(nk.helpers.ranked(sampleB))
+		with warnings.catch_warnings():
+			warnings.simplefilter("error", RuntimeWarning)
+			statA = Stat("a", (sampleA, sorted(sampleA), rankedA, False)).run()
+			statB = Stat("b", (sampleB, sorted(sampleB), rankedB, False)).run()
+			with patch.object(stat_module, "have_plt", True), patch.object(
+				stat_module, "plt", create=True
+			) as plt:
+				image = plt.hexbin.return_value
+				image.get_array.return_value = np.array([len(sampleA)])
+				image.get_offsets.return_value = np.array(offsets)
+				image.get_paths.return_value = [object()]
+				values = Correlation(
+					"a", ("b", sampleA, rankedA, statA, sampleB, rankedB, statB)
+				).run()[1]["Value"]
+		return values, statA, statB
+
 	def testRunRejectsEmptySample(self):
 		# Issue #1503: Stat.run used to raise IndexError on an empty sample.
 		for calculatePie in (False, True):
@@ -94,10 +118,96 @@ class TestStat(unittest.TestCase):
 	def testRunOnNonEmptySample(self):
 		# Control: a normal sample must still be computed as before.
 		sample = [1.0, 2.0, 3.0]
-		results = Stat("measure", (sample, sorted(sample), [0, 1, 2], False)).run()
+		with warnings.catch_warnings():
+			warnings.simplefilter("error", RuntimeWarning)
+			results = Stat("measure", (sample, sorted(sample), [0, 1, 2], False)).run()
 		self.assertEqual(results["Properties"]["Size"], 3)
 		self.assertEqual(results["Location"]["Min"], 1.0)
 		self.assertEqual(results["Location"]["Max"], 3.0)
+
+	def testRunPinsDescriptiveStatistics(self):
+		sample = [1, 2, 3, 4, 10]
+		with warnings.catch_warnings():
+			warnings.simplefilter("error", RuntimeWarning)
+			results = Stat(
+				"measure", (sample, sorted(sample), list(nk.helpers.ranked(sample)), False)
+			).run()
+		self.assertEqual(results["Location"]["Arithmetic Mean"], 4.0)
+		self.assertEqual(results["Dispersion"]["Variance"], 12.5)
+		self.assertEqual(results["Dispersion"]["Uncorrected Variance"], 10.0)
+		floatKeys = (
+			("Location", "Arithmetic Mean"),
+			("Location", "Interquartile Mean"),
+			("Dispersion", "Uncorrected Variance"),
+			("Dispersion", "Uncorrected Variance (Rank)"),
+			("Dispersion", "Variance"),
+			("Dispersion", "Variance (Rank)"),
+			("Dispersion", "Coefficient Of Variation"),
+			("Dispersion", "Uncorrected Coefficient Of Variation"),
+			("Shape", "Skewness YP"),
+			("Shape", "Skewness M"),
+			("Shape", "Kurtosis"),
+		)
+		for section, key in floatKeys:
+			with self.subTest(section=section, key=key):
+				self.assertIs(type(results[section][key]), float)
+		self.assertEqual(results["Location"]["1st Quartile"], 2)
+		self.assertEqual(results["Location"]["Median"], 3)
+		self.assertEqual(results["Location"]["3rd Quartile"], 4)
+		self.assertEqual(results["Location"]["Interquartile Mean"], 3.0)
+		self.assertAlmostEqual(results["Shape"]["Skewness M"], 0.8145870119269027)
+		self.assertAlmostEqual(results["Shape"]["Kurtosis"], -1.21568)
+
+	def testInterquartileMeanPropagatesNan(self):
+		sample = [float("nan"), 1.0, 2.0, 3.0]
+		with warnings.catch_warnings():
+			warnings.simplefilter("ignore", RuntimeWarning)
+			results = Stat(
+				"measure", (sample, sorted(sample), list(nk.helpers.ranked(sample)), False)
+			).run()
+		self.assertTrue(np.isnan(results["Location"]["Interquartile Mean"]))
+
+	def testCorrelationPinsTiedSamples(self):
+		sampleA = [1, 1, 2, 3, 3]
+		sampleB = [5, 4, 4, 2, 1]
+		results, _, _ = self._correlationValues(sampleA, sampleB, [[0, 0]])
+		self.assertAlmostEqual(results["Covariance"], -1.2)
+		self.assertAlmostEqual(results["Covariance (Rank)"], -1.65)
+		self.assertAlmostEqual(results["Pearson's Correlation Coefficient"], -0.9128709291752768)
+		self.assertAlmostEqual(results["Spearman's Rank Correlation Coefficient"], -0.8922178162191939)
+		self.assertAlmostEqual(results["Fechner's Correlation Coefficient"], -0.6)
+		for key in (
+			"Covariance",
+			"Covariance (Rank)",
+			"Pearson's Correlation Coefficient",
+			"Spearman's Rank Correlation Coefficient",
+		):
+			with self.subTest(key=key):
+				self.assertIs(type(results[key]), float)
+
+	def testCorrelationConstantSamplesReturnNanWithoutWarnings(self):
+		sampleA = [2.0, 2.0, 2.0]
+		sampleB = [5.0, 5.0, 5.0]
+		results, _, _ = self._correlationValues(sampleA, sampleB, [[2.0, 5.0]])
+		self.assertTrue(np.isnan(results["Pearson's Correlation Coefficient"]))
+		self.assertTrue(np.isnan(results["Spearman's Rank Correlation Coefficient"]))
+
+	def testInfiniteSamplesPreserveResultsWithoutWarnings(self):
+		# Repeated negative infinity has defined Stat and Correlation results.
+		sampleA = [float("-inf")] * 4
+		sampleB = [4.0, 3.0, 2.0, 1.0]
+		correlation, statA, _ = self._correlationValues(
+			sampleA, sampleB, [[float("-inf"), 1.0]]
+		)
+
+		self.assertEqual(statA["Location"]["Arithmetic Mean"], float("-inf"))
+		self.assertEqual(statA["Location"]["Interquartile Mean"], float("-inf"))
+		self.assertTrue(math.isnan(statA["Dispersion"]["Uncorrected Variance"]))
+		self.assertTrue(math.isnan(statA["Shape"]["Skewness M"]))
+		self.assertTrue(math.isnan(statA["Shape"]["Kurtosis"]))
+		self.assertTrue(math.isnan(correlation["Covariance"]))
+		self.assertTrue(math.isnan(correlation["Pearson's Correlation Coefficient"]))
+		self.assertTrue(math.isnan(correlation["Spearman's Rank Correlation Coefficient"]))
 
 
 if __name__ == "__main__":
