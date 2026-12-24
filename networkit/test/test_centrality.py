@@ -798,6 +798,26 @@ class TestCentrality(unittest.TestCase):
         CL = nk.centrality.LocalPartitionCoverage(self.L, part)
         CL.run()
 
+    def testVoteRank(self):
+        G = nk.Graph(5)
+        G.addEdge(0, 1)
+        G.addEdge(0, 2)
+        G.addEdge(0, 3)
+        G.addEdge(1, 4)
+
+        voteRank = nk.centrality.VoteRank(G)
+        voteRank.run()
+        self.assertEqual(voteRank.spreaders(), [0, 1])
+        self.assertEqual([u for u, _ in voteRank.ranking()[:2]], [0, 1])
+
+        voteRank = nk.centrality.VoteRank(G, 1)
+        voteRank.run()
+        self.assertEqual(voteRank.spreaders(), [0])
+        self.assertEqual(voteRank.scores(), [3, 0, 0, 0, 0])
+
+        with self.assertRaisesRegex(OverflowError, "negative"):
+            nk.centrality.VoteRank(G, -1)
+
     def testPageRank(self):
         CL = nk.centrality.PageRank(self.L)
         CL.run()

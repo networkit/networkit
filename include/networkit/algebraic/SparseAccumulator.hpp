@@ -9,7 +9,7 @@
 #define NETWORKIT_ALGEBRAIC_SPARSE_ACCUMULATOR_HPP_
 
 #include <algorithm>
-#include <cassert>
+#include <stdexcept>
 #include <vector>
 
 #include <networkit/Globals.hpp>
@@ -36,6 +36,12 @@ private:
     /** unordered list to store the position of valid values in values vector */
     std::vector<index> indices; // LS
 
+    static void validatePosition(index pos, count size) {
+        if (pos >= size) {
+            throw std::invalid_argument("SparseAccumulator::scatter: position out of range");
+        }
+    }
+
 public:
     /**
      * Constructs the SparseAccumulator with size @a size.
@@ -48,8 +54,11 @@ public:
      * to that.
      * @param value The value to store or add at @a pos in values.
      * @param pos The position in values.
+     * @throws std::invalid_argument if @a pos is out of range.
      */
     void scatter(double value, index pos) {
+        validatePosition(pos, values.size());
+
         if (occupied[pos] < row) {
             values[pos] = value;
             occupied[pos] = row;
@@ -65,10 +74,11 @@ public:
      * @param value The value to store or add at @a pos in values.
      * @param pos The position in values.
      * @param handle (double, double) -> double
+     * @throws std::invalid_argument if @a pos is out of range.
      */
     template <typename L>
     void scatter(double value, index pos, L &handle) {
-        assert(pos < values.size());
+        validatePosition(pos, values.size());
 
         if (occupied[pos] < row) {
             values[pos] = value;

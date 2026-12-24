@@ -151,18 +151,21 @@ public:
     /**
      * Computes the inner product (dot product) of the vectors @a v1 and @a v2.
      * @return The result of the inner product.
+     * @throws std::invalid_argument if the vector dimensions differ.
      */
     static double innerProduct(const Vector &v1, const Vector &v2);
 
     /**
      * Computes the inner product (dot product) of this vector and @a other.
      * @return The result of the inner product.
+     * @throws std::invalid_argument if the orientations are incompatible or the dimensions differ.
      */
     double operator*(const Vector &other) const;
 
     /**
      * Multiplies this vector with @a matrix and returns the result.
      * @return The result of multiplying this vector with @a matrix.
+     * @throws std::invalid_argument if the vector is not transposed or the dimensions differ.
      */
     template <typename Matrix = DynamicMatrix>
     Vector operator*(const Matrix &matrix) const;
@@ -197,6 +200,7 @@ public:
      * Adds this vector to @a other and returns the result.
      * Note that the dimensions of the vectors have to be the same.
      * @return The sum of this vector and @a other.
+     * @throws std::invalid_argument if the orientations differ or the dimensions differ.
      */
     Vector operator+(const Vector &other) const;
 
@@ -209,6 +213,7 @@ public:
      * Adds @a other to this vector.
      * Note that the dimensions of the vectors have to be the same.
      * @return Reference to this vector.
+     * @throws std::invalid_argument if the orientations differ or the dimensions differ.
      */
     Vector &operator+=(const Vector &other);
 
@@ -221,7 +226,7 @@ public:
      * Subtracts @a other from this vector and returns the result.
      * Note that the dimensions of the vectors have to be the same.
      * @return The difference of this vector and @a other.
-     *
+     * @throws std::invalid_argument if the orientations differ or the dimensions differ.
      */
     Vector operator-(const Vector &other) const;
 
@@ -234,6 +239,7 @@ public:
      * Subtracts @a other from this vector.
      * Note that the dimensions of the vectors have to be the same.
      * @return Reference to this vector.
+     * @throws std::invalid_argument if the orientations differ or the dimensions differ.
      */
     Vector &operator-=(const Vector &other);
 
@@ -308,8 +314,12 @@ Matrix Vector::outerProduct(const Vector &v1, const Vector &v2) {
 
 template <class Matrix>
 Vector Vector::operator*(const Matrix &matrix) const {
-    assert(isTransposed());                          // vector must be of the form 1xn
-    assert(getDimension() == matrix.numberOfRows()); // dimensions of vector and matrix must match
+    if (!isTransposed()) {
+        throw std::invalid_argument("Vector::operator*: vector must be transposed");
+    }
+    if (getDimension() != matrix.numberOfRows()) {
+        throw std::invalid_argument("Vector::operator*: dimension mismatch");
+    }
 
     Vector result(matrix.numberOfColumns(), 0.0, true);
 #pragma omp parallel for

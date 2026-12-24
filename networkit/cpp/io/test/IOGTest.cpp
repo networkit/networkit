@@ -32,6 +32,7 @@
 #include <networkit/io/CoverReader.hpp>
 #include <networkit/io/CoverWriter.hpp>
 #include <networkit/io/DGSReader.hpp>
+#include <networkit/io/DibapGraphReader.hpp>
 #include <networkit/io/DotGraphWriter.hpp>
 #include <networkit/io/EdgeListCoverReader.hpp>
 #include <networkit/io/EdgeListPartitionReader.hpp>
@@ -79,9 +80,6 @@ using TestUtils::TemporaryDirectory;
 class IOGTest : public testing::Test {};
 
 namespace {
-
-using ::testing::HasSubstr;
-using ::testing::ThrowsMessage;
 
 nkbg::Header readBinaryHeader(const std::vector<uint8_t> &data) {
     nkbg::Header header{};
@@ -688,6 +686,35 @@ TEST_F(IOGTest, testSNAPGraphReader) {
     EXPECT_EQ(G.numberOfEdges(), 103689);
 }
 
+TEST_F(IOGTest, testSNAPGraphReaderRejectsMalformedNodeIds) {
+    const TemporaryDirectory directory;
+    SNAPGraphReader reader(false, false);
+
+    std::string path = directory.writeFile("snap.txt", "-1 0\n");
+    EXPECT_THAT([&] { reader.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("invalid node id")));
+
+    path = directory.writeFile("snap.txt", "9223372036854775808 0\n");
+    EXPECT_THAT([&] { reader.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("invalid node id")));
+
+    path = directory.writeFile("snap.txt", "garbage 0\n");
+    EXPECT_THAT([&] { reader.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("looking for nodeId failed")));
+
+    path = directory.writeFile("snap.txt", "2 0\n");
+    Graph G = reader.read(path);
+    EXPECT_EQ(G.numberOfNodes(), 3);
+    EXPECT_EQ(G.numberOfEdges(), 1);
+    EXPECT_TRUE(G.hasEdge(2, 0));
+
+    path = directory.writeFile("snap.txt", "+2 0\n");
+    G = reader.read(path);
+    EXPECT_EQ(G.numberOfNodes(), 3);
+    EXPECT_EQ(G.numberOfEdges(), 1);
+    EXPECT_TRUE(G.hasEdge(2, 0));
+}
+
 TEST_F(IOGTest, testSNAPGraphWriter) {
     METISGraphReader reader;
     Graph G = reader.read("input/jazz.graph");
@@ -877,6 +904,29 @@ TEST_F(IOGTest, testGMLGraphReaderRejectsNonFiniteWeight) {
                     ThrowsMessage<std::runtime_error>(HasSubstr("GML edge weight must be finite")));
     }
 }
+
+#ifndef NETWORKIT_WINDOWS
+TEST_F(IOGTest, testDibapGraphReader) {
+    DibapGraphReader reader;
+    const Graph G = reader.read("input/airfoil1.gi");
+
+    EXPECT_EQ(G.numberOfNodes(), 4253u);
+    EXPECT_EQ(G.numberOfEdges(), 12289u);
+    EXPECT_FALSE(G.isDirected());
+    EXPECT_FALSE(G.isWeighted());
+}
+
+TEST_F(IOGTest, testDibapGraphReaderRejectsNegativeVertexCount) {
+    const TemporaryDirectory directory;
+    const std::string payload = std::string("GI") + std::string(4, '\xff') + std::string(4, '\0');
+    const std::string path = directory.writeFile("negative_vertex_count.gi", payload);
+
+    DibapGraphReader reader;
+    EXPECT_THAT(
+        [&]() -> void { reader.read(path); },
+        ThrowsMessage<std::runtime_error>(HasSubstr("DibapGraphReader: invalid vertex count")));
+}
+#endif
 
 TEST_F(IOGTest, testGraphToolBinaryReader) {
     std::string path = "input/power.gt";
@@ -1873,6 +1923,44 @@ TEST_F(IOGTest, testRBMatrixReader) {
     auto csrRB = reader.read("input/tiny_05.rb");
     auto csrMM = MatrixMarketReader{}.read("input/tiny_05.matrixmarket");
     EXPECT_EQ(csrRB, csrMM);
+}
+
+TEST_F(IOGTest, testRBMatrixReaderRejectsShortFormatToken) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.path("matrix.rb");
+    {
+        std::ofstream file(path);
+        file << "metadata\n"
+             << "5 1 1 3 0\n"
+             << "r 5 5 11\n"
+             << "(3I6) (11I3) (5E15.8)\n"
+             << "1 4 6 8 10 12\n"
+             << "1 3 5 1 4 2 5 1 4 2 5\n"
+             << "1.0 2.0 3.0 -4.0 5.0\n"
+             << "-6.0 -7.0 -8.0 -9.0 10.0\n"
+             << "11.0\n";
+    }
+    EXPECT_THAT([&] { RBMatrixReader{}.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("three characters")));
+}
+
+TEST_F(IOGTest, testRBMatrixReaderRejectsMissingHeaderCounts) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.path("matrix.rb");
+    {
+        std::ofstream file(path);
+        file << "metadata\n"
+             << "5 1 1 3 0\n"
+             << "RUA\n"
+             << "(3I6) (11I3) (5E15.8)\n"
+             << "1 4 6 8 10 12\n"
+             << "1 3 5 1 4 2 5 1 4 2 5\n"
+             << "1.0 2.0 3.0 -4.0 5.0\n"
+             << "-6.0 -7.0 -8.0 -9.0 10.0\n"
+             << "11.0\n";
+    }
+    EXPECT_THAT([&] { RBMatrixReader{}.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("matrix dimensions")));
 }
 
 TEST_F(IOGTest, testRBGraphReader) {

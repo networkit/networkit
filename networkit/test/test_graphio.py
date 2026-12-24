@@ -90,6 +90,31 @@ class TestMTXGraphReader(unittest.TestCase):
         self.assertTrue(graph.hasEdge(16, 3))
 
 
+class TestSNAPGraphReader(unittest.TestCase):
+    def read_text(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "graph.txt")
+            with open(path, "w") as stream:
+                stream.write(text)
+            return nk.graphio.SNAPGraphReader(
+                directed=False, remapNodes=False
+            ).read(path)
+
+    def testMalformedNodeIdsRaise(self):
+        for text in ("-1 0\n", "9223372036854775808 0\n", "garbage 0\n"):
+            with self.subTest(text=text):
+                with self.assertRaisesRegex(RuntimeError, "nodeId|node id"):
+                    self.read_text(text)
+
+    def testSparseIdsWithoutRemapping(self):
+        for text in ("2 0\n", "+2 0\n"):
+            with self.subTest(text=text):
+                graph = self.read_text(text)
+                self.assertEqual(graph.numberOfNodes(), 3)
+                self.assertEqual(graph.numberOfEdges(), 1)
+                self.assertTrue(graph.hasEdge(2, 0))
+
+
 class TestRBGraphReader(unittest.TestCase):
     def testRead(self):
         reader = nk.graphio.RBGraphReader()
@@ -99,6 +124,22 @@ class TestRBGraphReader(unittest.TestCase):
         self.assertTrue(graph.isDirected())
         self.assertTrue(graph.hasEdge(0, 0))
         self.assertEqual(graph.weight(1, 4), 10)
+
+    def read_with_third_line(self, third_line):
+        with open("input/tiny_05.rb") as stream:
+            lines = stream.readlines()
+        lines[2] = third_line + "\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "graph.rb")
+            with open(path, "w") as stream:
+                stream.writelines(lines)
+            return nk.graphio.RBGraphReader().read(path)
+
+    def testRejectsMalformedHeader(self):
+        for third_line, message in (("RUA", "Invalid RB header"), ("r 5 5 11", "format token")):
+            with self.subTest(third_line=third_line):
+                with self.assertRaisesRegex(RuntimeError, message):
+                    self.read_with_third_line(third_line)
 
 
 class TestGraphIO(unittest.TestCase):
