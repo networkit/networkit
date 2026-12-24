@@ -133,7 +133,11 @@ class Stat(job.Job):
 		results["Location"]["3rd Quartile"] = Q3 = funcAlphaQuartile(0.75)
 
 		with np.errstate(invalid="ignore", over="ignore", divide="ignore"):
-			IQM = float(stats.trim_mean(sampleArray, 0.25))
+			IQM = (
+				float("nan")
+				if np.isnan(sampleArray).any()
+				else float(stats.trim_mean(sampleArray, 0.25))
+			)
 		results["Location"]["Interquartile Mean"] = IQM
 
 		def funcIQR():
