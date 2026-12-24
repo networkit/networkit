@@ -375,13 +375,7 @@ class TestPartitionReader(unittest.TestCase):
 
     def testValidClusterIdsAndNone(self):
         partition = self.read_text("# comment\n0\n 2 \n+1\n18446744073709551615\n2\t5\n-1\n")
-        self.assertEqual(partition.numberOfElements(), 6)
-        self.assertEqual(partition[0], 0)
-        self.assertEqual(partition[1], 2)
-        self.assertEqual(partition[2], 1)
-        self.assertEqual(partition[3], 2**64 - 1)
-        self.assertEqual(partition[4], 2)
-        self.assertEqual(partition[5], 2**64 - 1)
+        self.assertEqual(partition.getVector(), [0, 2, 1, nk.none, 2, nk.none])
         self.assertEqual(partition.upperBound(), 3)
 
     def testNoneRoundtrip(self):
@@ -392,8 +386,7 @@ class TestPartitionReader(unittest.TestCase):
             path = os.path.join(tmp, "partition.clust")
             nk.graphio.PartitionWriter().write(partition, path)
             read = nk.graphio.PartitionReader().read(path)
-        self.assertEqual(read[0], 2**64 - 1)
-        self.assertEqual(read[1], 1)
+        self.assertEqual(read.getVector(), [nk.none, 1])
         self.assertEqual(read.upperBound(), 2)
 
 

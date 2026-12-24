@@ -73,6 +73,7 @@
 
 namespace NetworKit {
 
+using ::testing::ElementsAre;
 using ::testing::HasSubstr;
 using ::testing::ThrowsMessage;
 using TestUtils::TemporaryDirectory;
@@ -405,14 +406,8 @@ TEST_F(IOGTest, testPartitionReaderValidClusterIds) {
         "partition.txt", "# comment\n0\n 2 \n+1\n18446744073709551615\n2\t5\n-1\n");
     PartitionReader reader;
 
-    Partition P = reader.read(path);
-    EXPECT_EQ(P.numberOfElements(), 6u);
-    EXPECT_EQ(P[0], 0u);
-    EXPECT_EQ(P[1], 2u);
-    EXPECT_EQ(P[2], 1u);
-    EXPECT_EQ(P[3], none);
-    EXPECT_EQ(P[4], 2u);
-    EXPECT_EQ(P[5], none);
+    const Partition P = reader.read(path);
+    EXPECT_THAT(P.getVector(), ElementsAre(0u, 2u, 1u, none, 2u, none));
     EXPECT_EQ(P.upperBound(), 3u);
 }
 
