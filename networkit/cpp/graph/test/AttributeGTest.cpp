@@ -521,27 +521,31 @@ TEST_F(AttributeGTest, testMaintainCompactEdges) {
 }
 
 TEST_F(AttributeGTest, testMaintainSortedEdges) {
-    Graph graph(3);
+    Graph graph(4);
     graph.indexEdges();
     graph.addEdge(0, 1);
     graph.addEdge(0, 2);
+    graph.addEdge(0, 3);
 
     graph.setKeepEdgesSorted();
 
     auto attr = graph.edgeAttributes().attach<int>("attr");
     attr(0, 1) = 0;
     attr(0, 2) = 1;
+    attr(0, 3) = 2;
 
     graph.removeEdge(0, 1);
 
     EXPECT_EQ(attr(0, 2), 1);
+    EXPECT_EQ(attr(0, 3), 2);
 }
 
 TEST_F(AttributeGTest, testMaintainSortedAndCompactEdges) {
-    Graph graph(3);
+    Graph graph(4);
     graph.indexEdges();
     graph.addEdge(0, 1);
     graph.addEdge(0, 2);
+    graph.addEdge(0, 3);
 
     graph.setMaintainCompactEdges();
     graph.setKeepEdgesSorted();
@@ -549,10 +553,12 @@ TEST_F(AttributeGTest, testMaintainSortedAndCompactEdges) {
     auto attr = graph.edgeAttributes().attach<int>("attr");
     attr(0, 1) = 0;
     attr(0, 2) = 1;
+    attr(0, 3) = 2;
 
     graph.removeEdge(0, 1);
 
     EXPECT_EQ(attr(0, 2), 1);
+    EXPECT_EQ(attr(0, 3), 2);
 }
 
 } // namespace NetworKit

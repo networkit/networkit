@@ -7,9 +7,27 @@
 
 #include <networkit/algebraic/DynamicMatrix.hpp>
 
+#include <stdexcept>
+
 #include <cmath>
 
 namespace NetworKit {
+
+namespace {
+
+void validateDimension(count actual, count expected, const char *message) {
+    if (actual != expected) {
+        throw std::invalid_argument(message);
+    }
+}
+
+void validateIndex(index value, count limit, const char *message) {
+    if (value >= limit) {
+        throw std::invalid_argument(message);
+    }
+}
+
+} // namespace
 
 DynamicMatrix::DynamicMatrix() : graph(0, true, true), nRows(0), nCols(0), zero(0.0) {}
 
@@ -103,7 +121,10 @@ DynamicMatrix DynamicMatrix::operator+(const DynamicMatrix &other) const {
 }
 
 DynamicMatrix &DynamicMatrix::operator+=(const DynamicMatrix &other) {
-    assert(nRows == other.nRows && nCols == other.nCols);
+    validateDimension(numberOfRows(), other.numberOfRows(),
+                      "DynamicMatrix::operator+=: dimension mismatch");
+    validateDimension(numberOfColumns(), other.numberOfColumns(),
+                      "DynamicMatrix::operator+=: dimension mismatch");
 
     other.forNonZeroElementsInRowOrder(
         [&](node i, node j, double value) { graph.increaseWeight(i, j, value); });
@@ -116,7 +137,10 @@ DynamicMatrix DynamicMatrix::operator-(const DynamicMatrix &other) const {
 }
 
 DynamicMatrix &DynamicMatrix::operator-=(const DynamicMatrix &other) {
-    assert(nRows == other.nRows && nCols == other.nCols);
+    validateDimension(numberOfRows(), other.numberOfRows(),
+                      "DynamicMatrix::operator-=: dimension mismatch");
+    validateDimension(numberOfColumns(), other.numberOfColumns(),
+                      "DynamicMatrix::operator-=: dimension mismatch");
 
     other.forNonZeroElementsInRowOrder(
         [&](node i, node j, double value) { graph.increaseWeight(i, j, -value); });
@@ -136,8 +160,11 @@ DynamicMatrix &DynamicMatrix::operator*=(const double scalar) {
 }
 
 Vector DynamicMatrix::operator*(const Vector &vector) const {
-    assert(!vector.isTransposed());
-    assert(nCols == vector.getDimension());
+    if (vector.isTransposed()) {
+        throw std::invalid_argument("DynamicMatrix::operator*: vector must not be transposed");
+    }
+    validateDimension(numberOfColumns(), vector.getDimension(),
+                      "DynamicMatrix::operator*: matrix/vector dimension mismatch");
     Vector result(numberOfRows(), zero);
 
     parallelForNonZeroElementsInRowOrder(
@@ -147,7 +174,8 @@ Vector DynamicMatrix::operator*(const Vector &vector) const {
 }
 
 DynamicMatrix DynamicMatrix::operator*(const DynamicMatrix &other) const {
-    assert(nCols == other.nRows);
+    validateDimension(numberOfColumns(), other.numberOfRows(),
+                      "DynamicMatrix::operator*: matrix dimension mismatch");
 
     DynamicMatrix result(numberOfRows(), other.numberOfColumns());
     SparseAccumulator spa(other.numberOfColumns());
@@ -177,7 +205,8 @@ DynamicMatrix &DynamicMatrix::operator/=(const double divisor) {
 }
 
 DynamicMatrix DynamicMatrix::mTmMultiply(const DynamicMatrix &A, const DynamicMatrix &B) {
-    assert(A.nRows == B.nRows);
+    validateDimension(A.numberOfRows(), B.numberOfRows(),
+                      "DynamicMatrix::mTmMultiply: matrix dimension mismatch");
 
     DynamicMatrix C(A.numberOfColumns(), B.numberOfColumns());
     for (index k = 0; k < A.numberOfRows(); ++k) {
@@ -191,7 +220,8 @@ DynamicMatrix DynamicMatrix::mTmMultiply(const DynamicMatrix &A, const DynamicMa
 }
 
 DynamicMatrix DynamicMatrix::mmTMultiply(const DynamicMatrix &A, const DynamicMatrix &B) {
-    assert(A.nCols == B.nCols);
+    validateDimension(A.numberOfColumns(), B.numberOfColumns(),
+                      "DynamicMatrix::mmTMultiply: matrix dimension mismatch");
 
     DynamicMatrix C(A.numberOfRows(), B.numberOfRows());
     for (index i = 0; i < A.numberOfRows(); ++i) {
@@ -209,7 +239,8 @@ DynamicMatrix DynamicMatrix::mmTMultiply(const DynamicMatrix &A, const DynamicMa
 }
 
 Vector DynamicMatrix::mTvMultiply(const DynamicMatrix &matrix, const Vector &vector) {
-    assert(matrix.nRows == vector.getDimension());
+    validateDimension(matrix.numberOfRows(), vector.getDimension(),
+                      "DynamicMatrix::mTvMultiply: matrix/vector dimension mismatch");
 
     Vector result(matrix.numberOfColumns(), matrix.getZero());
     for (index k = 0; k < matrix.numberOfRows(); ++k) {
@@ -229,15 +260,22 @@ DynamicMatrix DynamicMatrix::transpose() const {
 
 DynamicMatrix DynamicMatrix::extract(const std::vector<index> &rowIndices,
                                      const std::vector<index> &columnIndices) const {
+    for (index j = 0; j < columnIndices.size(); ++j) {
+        validateIndex(columnIndices[j], numberOfColumns(),
+                      "DynamicMatrix::extract: column index out of range");
+    }
+    for (index i = 0; i < rowIndices.size(); ++i) {
+        validateIndex(rowIndices[i], numberOfRows(),
+                      "DynamicMatrix::extract: row index out of range");
+    }
+
     std::vector<Triplet> triplets;
     std::vector<std::vector<index>> columnMapping(numberOfColumns());
     for (index j = 0; j < columnIndices.size(); ++j) {
-        assert(columnIndices[j] < numberOfColumns());
         columnMapping[columnIndices[j]].push_back(j);
     }
 
     for (index i = 0; i < rowIndices.size(); ++i) {
-        assert(rowIndices[i] < numberOfRows());
         (*this).forNonZeroElementsInRow(rowIndices[i], [&](index k, double value) {
             if (!columnMapping[k].empty()) {
                 for (index j : columnMapping[k]) {
@@ -252,8 +290,18 @@ DynamicMatrix DynamicMatrix::extract(const std::vector<index> &rowIndices,
 
 void DynamicMatrix::assign(const std::vector<index> &rowIndices,
                            const std::vector<index> &columnIndices, const DynamicMatrix &source) {
-    assert(rowIndices.size() == source.numberOfRows());
-    assert(columnIndices.size() == source.numberOfColumns());
+    validateDimension(rowIndices.size(), source.numberOfRows(),
+                      "DynamicMatrix::assign: row index count mismatch");
+    validateDimension(columnIndices.size(), source.numberOfColumns(),
+                      "DynamicMatrix::assign: column index count mismatch");
+    for (index i = 0; i < rowIndices.size(); ++i) {
+        validateIndex(rowIndices[i], numberOfRows(),
+                      "DynamicMatrix::assign: row index out of range");
+    }
+    for (index j = 0; j < columnIndices.size(); ++j) {
+        validateIndex(columnIndices[j], numberOfColumns(),
+                      "DynamicMatrix::assign: column index out of range");
+    }
 
     for (index i = 0; i < rowIndices.size(); ++i) {
         source.forElementsInRow(

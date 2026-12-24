@@ -81,6 +81,43 @@ TEST_F(SolverLamgGTest, testSmallGraphs) {
     }
 }
 
+TEST_F(SolverLamgGTest, eliminationUsesOriginalResidualTarget) {
+    Graph graph(3);
+    graph.addEdge(0, 1);
+    graph.addEdge(1, 2);
+    graph.addEdge(2, 0);
+    const auto coarse = CSRMatrix::laplacianMatrix(graph);
+    graph.addEdge(0, graph.addNode());
+    const auto fine = CSRMatrix::laplacianMatrix(graph);
+
+    const CSRMatrix interpolation(1, 3, std::vector<Triplet>{{0, 0, 1.0}});
+    LevelHierarchy<CSRMatrix> hierarchy;
+    hierarchy.addFinestLevel(fine);
+    hierarchy.addEliminationLevel(
+        coarse, {EliminationStage<CSRMatrix>(interpolation, Vector(1, 1.0), {3}, {0, 1, 2})});
+    GaussSeidelRelaxation<CSRMatrix> smoother;
+    SolverLamg<CSRMatrix> solver(hierarchy, smoother);
+    const Vector rhs{1.0, -2.0, 0.0, 1.0};
+
+    auto check = [&](double leaf, double reduction, count limit, count cycles, bool converged) {
+        Vector x{0.0, 0.0, 0.0, leaf};
+        const double target = reduction * (rhs - fine * x).length();
+        LAMGSolverStatus status;
+        status.maxIters = limit;
+        status.desiredResidualReduction = reduction;
+        solver.solve(x, rhs, status);
+        EXPECT_EQ(status.numIters, cycles);
+        EXPECT_EQ(status.converged, converged);
+        EXPECT_DOUBLE_EQ(status.residual, (rhs - fine * x).length());
+        EXPECT_EQ(status.residual <= target, converged);
+    };
+
+    // The same coarse residual can either overstate or understate the original norm.
+    check(0.0, 0.14, 1, 1, false);
+    check(0.0, 0.14, 2, 2, true);
+    check(4.0, 0.07, 1, 1, true);
+}
+
 TEST_F(SolverLamgGTest, testSolveWithSingletonEliminationLevelSetsZeroResult) {
     const CSRMatrix finestLaplacian(
         2, 2, std::vector<Triplet>{{0, 0, 1.0}, {0, 1, -1.0}, {1, 0, -1.0}, {1, 1, 1.0}});

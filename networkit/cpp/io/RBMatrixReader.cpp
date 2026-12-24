@@ -8,6 +8,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/io/RBMatrixReader.hpp>
@@ -34,11 +35,14 @@ CSRMatrix RBMatrixReader::read(std::string_view path) {
 void RBMatrixReader::readToVectors(std::istream &in) {
     enum { POINTERS, ROWINDICES, VALUES } state = POINTERS;
 
-    count totalRows;
-    count nPointerRows;
-    count nIndexRows;
-    count nValueRows;
+    count totalRows = 0;
+    count nPointerRows = 0;
+    count nIndexRows = 0;
+    count nValueRows = 0;
     std::string fmt;
+    nMatrixCols = 0;
+    nMatrixRows = 0;
+    nMatrixVals = 0;
 
     std::string line;
     std::istringstream in_line;
@@ -50,28 +54,41 @@ void RBMatrixReader::readToVectors(std::istream &in) {
     // pass - contains only text metadata
 
     // second line
-    getline(in, line);
+    if (!getline(in, line)) {
+        throw std::runtime_error("Invalid RB header: truncated header.");
+    }
     in_line = std::istringstream(line);
-    in_line >> totalRows >> nPointerRows >> nIndexRows >> nValueRows;
+    if (!(in_line >> totalRows >> nPointerRows >> nIndexRows >> nValueRows)) {
+        throw std::runtime_error("Invalid RB header: expected matrix row counts.");
+    }
 
     // third line
-    getline(in, line);
+    if (!getline(in, line)) {
+        throw std::runtime_error("Invalid RB header: truncated header.");
+    }
     in_line = std::istringstream(line);
-    in_line >> fmt >> nMatrixCols >> nMatrixRows >> nMatrixVals;
+    if (!(in_line >> fmt >> nMatrixCols >> nMatrixRows >> nMatrixVals)) {
+        throw std::runtime_error("Invalid RB header: expected format and matrix dimensions.");
+    }
+
+    if (fmt.size() < 3) {
+        throw std::runtime_error("Unsupported format: format token must contain three characters.");
+    }
+    const std::string format = tolower(fmt);
 
     // make sure that the format is supported (first 3 characters are format information)
-    if (tolower(fmt)[0] != 'r' && tolower(fmt)[0] != 'i' && tolower(fmt)[0] != 'p') {
+    if (format[0] != 'r' && format[0] != 'i' && format[0] != 'p') {
         throw std::runtime_error(
             "Unsupported format: only real, integer, and pattern formats are supported.");
     }
 
-    if (tolower(fmt)[0] == 'p')
+    if (format[0] == 'p')
         patternOnly = true;
 
-    if (tolower(fmt)[1] == 's')
+    if (format[1] == 's')
         symmetric = true;
 
-    if (tolower(fmt)[2] != 'a') {
+    if (format[2] != 'a') {
         throw std::runtime_error("Unsupported format: only compressed column format is supported.");
     }
 

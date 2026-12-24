@@ -27,19 +27,19 @@ class TestFlow(unittest.TestCase):
 	def testDinicConstructorPreconditions(self):
 		# Undirected graph
 		G_undirected = nk.Graph(2, weighted=True, directed=False)
-		with self.assertRaises(RuntimeError) as ctx1:
+		with self.assertRaises(ValueError) as ctx1:
 			nk.flow.Dinic(G_undirected, 0, 1)
 		self.assertEqual(str(ctx1.exception), "Dinic algorithm requires directed graph!")
 
 		# Unweighted graph
 		G_unweighted = nk.Graph(2, weighted=False, directed=True)
-		with self.assertRaises(RuntimeError) as ctx2:
+		with self.assertRaises(ValueError) as ctx2:
 			nk.flow.Dinic(G_unweighted, 0, 1)
 		self.assertEqual(str(ctx2.exception), "Dinic algorithm requires weighted graph!")
 
 		# Same source and target
 		G_same = nk.Graph(2, weighted=True, directed=True)
-		with self.assertRaises(RuntimeError) as ctx3:
+		with self.assertRaises(ValueError) as ctx3:
 			nk.flow.Dinic(G_same, 0, 0)
 		self.assertEqual(
 			str(ctx3.exception),
@@ -58,7 +58,7 @@ class TestFlow(unittest.TestCase):
 		G.addEdge(0, 1, 1.0)
 		G.addEdge(1, 2, -1.0)
 		algo = nk.flow.Dinic(G, 0, 2)
-		with self.assertRaises(RuntimeError):
+		with self.assertRaises(ValueError):
 			algo.run()
 
 	def testDinicThreeDisjointPathsWithParallelEdges(self):

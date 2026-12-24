@@ -219,6 +219,15 @@ private:
     index indexInOutEdgeArray(NodeT u, NodeT v) const;
 
     /**
+     * Removes the entry at index @a idx of node @a u from @a neighbors, and from @a weights and
+     * @a ids if the graph is weighted or its edges are indexed. If maintainSortedEdges is set, the
+     * following entries move up by one, else the last entry takes its place.
+     */
+    void eraseAdjacencyEntry(NodeT u, index idx, std::vector<std::vector<NodeT>> &neighbors,
+                             std::vector<std::vector<EdgeWeightT>> &weights,
+                             std::vector<std::vector<edgeid>> &ids);
+
+    /**
      * Computes the weighted in/out degree of node @a u.
      *
      * @param u Node.
@@ -949,6 +958,7 @@ public:
      * Incoming as well as outgoing edges will be removed.
      *
      * @param v Node.
+     * @throws std::invalid_argument If @a v is out of range or already deleted.
      */
     void removeNode(NodeT v);
 
@@ -1000,7 +1010,7 @@ public:
      * graph.
      *
      * @param v Node.
-     *
+     * @throws std::invalid_argument If @a v is out of range or exists.
      */
 
     void restoreNode(NodeT v);
@@ -1153,10 +1163,10 @@ public:
                            uint64_t index = 0, bool checkForMultiEdges = false);
 
     /**
-     * If set to true, the ingoing and outgoing adjacency vectors will
-     * automatically be updated to maintain a sorting (if it existed before) by performing up to n-1
-     * swaps. If the user plans to remove multiple edges, better set it to false and call
-     * sortEdges() afterwards to avoid redundant swaps. Default = true.
+     * If set to true, removeEdge() keeps the remaining edges of both endpoints in their order, so
+     * that sorted adjacency vectors stay sorted. Removing an edge then takes time linear in the
+     * degree of its endpoints. If the user plans to remove many edges, better set it to false and
+     * call sortEdges() afterwards. Default = false.
      */
     void setKeepEdgesSorted(bool sorted = true) { maintainSortedEdges = sorted; }
 

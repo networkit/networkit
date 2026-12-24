@@ -10,6 +10,7 @@
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <numbers>
 #include <random>
 #include <stdexcept>
@@ -19,6 +20,7 @@
 #include <gtest/gtest.h>
 
 #include <networkit/auxiliary/Log.hpp>
+#include <networkit/auxiliary/Random.hpp>
 #include <networkit/auxiliary/Timer.hpp>
 #include <networkit/centrality/ApproxBetweenness.hpp>
 #include <networkit/centrality/ApproxCloseness.hpp>
@@ -72,6 +74,11 @@
 #include <networkit/structures/Partition.hpp>
 
 namespace NetworKit {
+
+using ::testing::ElementsAre;
+using ::testing::HasSubstr;
+using ::testing::Pair;
+using ::testing::ThrowsMessage;
 
 class CentralityGTest : public testing::TestWithParam<std::pair<bool, bool>> {
 protected:
@@ -145,6 +152,41 @@ TEST_F(CentralityGTest, testBetweennessCentralityNormalizationSmallN) {
     Betweenness bcPairW(pairW, true);
     bcPairW.run();
     EXPECT_THAT(bcPairW.scores(), testing::ElementsAre(0.0, 0.0));
+}
+
+TEST_F(CentralityGTest, testBetweennessEmptyAndDeletedSourceGraphs) {
+    // The per-thread placeholder SSSPs used literal source 0, which the validated SSSP
+    // constructor rejects inside the OpenMP region -> std::terminate.
+    Graph empty(0);
+    Betweenness bcEmpty(empty);
+    bcEmpty.run();
+    EXPECT_THAT(bcEmpty.scores(), testing::IsEmpty());
+
+    ApproxBetweenness abcEmpty(empty, 0.1);
+    abcEmpty.run();
+    EXPECT_THAT(abcEmpty.scores(), testing::IsEmpty());
+
+    // Path 1-2-3-4 without node 0; its diameter of 3 makes ApproxBetweenness sample paths.
+    Graph unweighted(5);
+    unweighted.removeNode(0);
+    unweighted.addEdge(1, 2);
+    unweighted.addEdge(2, 3);
+    unweighted.addEdge(3, 4);
+    const Graph weighted(unweighted, true, false); // Dijkstra instead of BFS
+
+    const auto expectScores = [](const Graph &G) -> void {
+        Betweenness bc(G);
+        bc.run();
+        // Unnormalized scores count both (s, t) and (t, s) on undirected graphs.
+        EXPECT_THAT(bc.scores(), testing::ElementsAre(0.0, 0.0, 4.0, 4.0, 0.0));
+
+        ApproxBetweenness abc(G, 0.1);
+        abc.run();
+        EXPECT_THAT(abc.scores(),
+                    testing::ElementsAre(0.0, 0.0, testing::Ge(0.0), testing::Ge(0.0), 0.0));
+    };
+    expectScores(unweighted);
+    expectScores(weighted);
 }
 
 TEST_F(CentralityGTest, testBetweenness2Centrality) {
@@ -770,6 +812,25 @@ TEST_F(CentralityGTest, testPageRankOnEmptyGraph) {
     EXPECT_THAT(pr.ranking(), testing::IsEmpty());
     EXPECT_EQ(pr.numberOfIterations(), 0);
     EXPECT_DOUBLE_EQ(pr.maximum(), 0.0);
+}
+
+TEST_F(CentralityGTest, testPageRankInvalidDampingFactor) {
+    const Graph G(3);
+    const auto throwsDamping =
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("damping factor"));
+    for (double damp : {-0.1, 1.0, 1.5, std::numeric_limits<double>::quiet_NaN()}) {
+        EXPECT_THAT([&]() -> void { PageRank(G, damp); }, throwsDamping);
+    }
+    EXPECT_NO_THROW(PageRank(G, 0.0));
+}
+
+TEST_F(CentralityGTest, testPageRankInvalidTolerance) {
+    const Graph G(3);
+    const auto throwsTolerance =
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("tolerance"));
+    for (double tol : {0.0, -1e-8, std::numeric_limits<double>::quiet_NaN()}) {
+        EXPECT_THAT([&]() -> void { PageRank(G, 0.85, tol); }, throwsTolerance);
+    }
 }
 
 TEST_P(CentralityGTest, testNormalizedPageRank) {
@@ -1522,6 +1583,31 @@ TEST_F(CentralityGTest, runKPathCentrality) {
     centrality.run();
 }
 
+TEST_F(CentralityGTest, testKPathCentralityRejectsNonPositiveWeights) {
+    for (const double weight : {0.0, -1.0, std::nan("")}) {
+        Graph G(3, true);
+        G.addEdge(0, 1, 1.0);
+        G.addEdge(1, 2, weight);
+        EXPECT_THAT(
+            [&]() -> void { KPathCentrality centrality(G); },
+            ThrowsMessage<std::invalid_argument>(HasSubstr("edge weights must be positive")));
+    }
+}
+
+TEST_F(CentralityGTest, testKPathCentralityWithInfiniteEdgeWeight) {
+    Graph G(4, true);
+    G.addEdge(0, 1, std::numeric_limits<double>::infinity());
+    G.addEdge(0, 2, 1.0);
+    G.addEdge(0, 3, 1.0);
+
+    Aux::Random::setSeed(42, true);
+    KPathCentrality centrality(G, -0.5, 1);
+    centrality.run();
+
+    EXPECT_DOUBLE_EQ(centrality.score(1), 0.0);
+    EXPECT_GT(centrality.score(2) + centrality.score(3), 0.0);
+}
+
 TEST_F(CentralityGTest, testCoreDecompositionSimple) {
     count n = 3;
     Graph G(n);
@@ -1628,7 +1714,7 @@ TEST_F(CentralityGTest, benchCoreDecompositionLocal) {
         timer.stop();
         INFO("Time for ParK of ", filename, ": ", timer.elapsedTag());
 
-        CoreDecomposition coreDec2(G, true);
+        CoreDecomposition coreDec2(G, false, true);
         timer.start();
         coreDec2.run();
         timer.stop();
@@ -1697,6 +1783,23 @@ TEST_F(CentralityGTest, testCoreDecompositionDirected) {
     EXPECT_EQ(4u, coreness[13]) << "expected coreness";
     EXPECT_EQ(3u, coreness[14]) << "expected coreness";
     EXPECT_EQ(2u, coreness[15]) << "expected coreness";
+}
+
+TEST_F(CentralityGTest, testCoreDecompositionPartitionSkipsDeletedNodes) {
+    // Triangle 1-2-3 (core 2), isolated node 4 (core 0), deleted node 0.
+    Graph G(5);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(1, 3);
+    G.removeNode(0);
+
+    CoreDecomposition coreDec(G);
+    coreDec.run();
+    const Partition shells = coreDec.getPartition();
+
+    EXPECT_THAT(shells.getVector(), ElementsAre(none, index{2}, index{2}, index{2}, index{0}));
+    EXPECT_THAT(shells.subsetSizeMap(),
+                ElementsAre(Pair(index{0}, count{1}), Pair(index{2}, count{3})));
 }
 
 TEST_F(CentralityGTest, testLocalClusteringCoefficientUndirected) {
@@ -1796,6 +1899,19 @@ TEST_F(CentralityGTest, testLocalSquareClusteringCoefficientUndirected) {
                                      0.3333333333333333, 1.0, 0.3333333333333333};
 
     EXPECT_EQ(reference, lccScores);
+}
+
+TEST_F(CentralityGTest, testLocalSquareClusteringCoefficientAdjacentNeighbors) {
+    // The square 0-1-2-3 with the chord {0, 2}
+    Graph G(4);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 0);
+    G.addEdge(0, 2);
+    LocalSquareClusteringCoefficient lscc(G);
+    lscc.run();
+    EXPECT_THAT(lscc.scores(), testing::ElementsAre(1.0 / 3.0, 1.0, 1.0 / 3.0, 1.0));
 }
 
 TEST_F(CentralityGTest, testSimplePermanence) {

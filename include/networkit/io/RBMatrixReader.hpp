@@ -8,6 +8,11 @@
 #ifndef NETWORKIT_IO_RB_MATRIX_READER_HPP_
 #define NETWORKIT_IO_RB_MATRIX_READER_HPP_
 
+#include <istream>
+#include <stdexcept>
+#include <string_view>
+#include <vector>
+
 #include <networkit/io/MatrixReader.hpp>
 #include <networkit/io/RBGraphReader.hpp>
 
@@ -25,9 +30,20 @@ class RBMatrixReader final : public MatrixReader {
 public:
     RBMatrixReader() = default;
 
+    /**
+     * Reads the matrix from @a path.
+     *
+     * @param[in] path  Path to the RB matrix file.
+     * @throws std::runtime_error if the file cannot be opened or the RB header is invalid.
+     */
     CSRMatrix read(std::string_view path) override;
 
-    /** Reads the matrix in @a in. */
+    /**
+     * Reads the matrix in @a in.
+     *
+     * @param[in] in  Input stream containing the RB matrix.
+     * @throws std::runtime_error if the RB header is truncated, malformed, or unsupported.
+     */
     CSRMatrix read(std::istream &in);
 
 private:
