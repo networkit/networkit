@@ -32,6 +32,7 @@
 #include <networkit/io/CoverReader.hpp>
 #include <networkit/io/CoverWriter.hpp>
 #include <networkit/io/DGSReader.hpp>
+#include <networkit/io/DibapGraphReader.hpp>
 #include <networkit/io/DotGraphWriter.hpp>
 #include <networkit/io/EdgeListCoverReader.hpp>
 #include <networkit/io/EdgeListPartitionReader.hpp>
@@ -79,9 +80,6 @@ using TestUtils::TemporaryDirectory;
 class IOGTest : public testing::Test {};
 
 namespace {
-
-using ::testing::HasSubstr;
-using ::testing::ThrowsMessage;
 
 nkbg::Header readBinaryHeader(const std::vector<uint8_t> &data) {
     nkbg::Header header{};
@@ -877,6 +875,29 @@ TEST_F(IOGTest, testGMLGraphReaderRejectsNonFiniteWeight) {
                     ThrowsMessage<std::runtime_error>(HasSubstr("GML edge weight must be finite")));
     }
 }
+
+#ifndef NETWORKIT_WINDOWS
+TEST_F(IOGTest, testDibapGraphReader) {
+    DibapGraphReader reader;
+    const Graph G = reader.read("input/airfoil1.gi");
+
+    EXPECT_EQ(G.numberOfNodes(), 4253u);
+    EXPECT_EQ(G.numberOfEdges(), 12289u);
+    EXPECT_FALSE(G.isDirected());
+    EXPECT_FALSE(G.isWeighted());
+}
+
+TEST_F(IOGTest, testDibapGraphReaderRejectsNegativeVertexCount) {
+    const TemporaryDirectory directory;
+    const std::string payload = std::string("GI") + std::string(4, '\xff') + std::string(4, '\0');
+    const std::string path = directory.writeFile("negative_vertex_count.gi", payload);
+
+    DibapGraphReader reader;
+    EXPECT_THAT(
+        [&]() -> void { reader.read(path); },
+        ThrowsMessage<std::runtime_error>(HasSubstr("DibapGraphReader: invalid vertex count")));
+}
+#endif
 
 TEST_F(IOGTest, testGraphToolBinaryReader) {
     std::string path = "input/power.gt";
