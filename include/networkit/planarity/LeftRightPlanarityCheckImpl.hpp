@@ -23,32 +23,40 @@ GenericLeftRightPlanarityCheck<GraphT>::GenericLeftRightPlanarityCheck(const Gra
     if (!G.hasEdgeIds()) {
         throw std::runtime_error("The graph has no edge IDs.");
     }
-
-    numberOfEdges = graph->numberOfEdges();
-    nestingDepth.resize(numberOfEdges, none);
-    lowestPointEdge.resize(numberOfEdges, nullEdgeId);
-    secondLowestPoint.resize(numberOfEdges, none);
-    ref.resize(numberOfEdges, nullEdgeId);
-    stackBottom.resize(numberOfEdges, {});
-
-    lowestPoint.resize(numberOfEdges, none);
 }
 
 template <typename GraphT>
 void GenericLeftRightPlanarityCheck<GraphT>::run() {
-    // Euler-criterion: non-planar if m > 3n - 6 for n > 2
-    if (graph->numberOfNodes() > 2 && graph->numberOfEdges() > 3 * graph->numberOfNodes() - 6) {
+    // Euler criterion: a simple graph with n > 2 nodes and more than 3n - 6 edges is non-planar.
+    // Parallel edges and self-loops do not change planarity, so the criterion counts the pairs of
+    // adjacent nodes; this is needed only if the number of edges exceeds the bound.
+    const count numberOfNodes = graph->numberOfNodes();
+    if (numberOfNodes > 2 && graph->numberOfEdges() > 3 * numberOfNodes - 6
+        && numberOfAdjacentNodePairs() > 3 * numberOfNodes - 6) {
         hasRun = true;
         isGraphPlanar = false;
         return;
     }
 
+    // Initialize all state here, so that a second call of run() starts from scratch.
+    // The per-edge arrays are indexed by edge id, which can exceed numberOfEdges() - 1 after
+    // edges were removed.
+    const count upperEdgeIdBound = graph->upperEdgeIdBound();
+    nestingDepth.assign(upperEdgeIdBound, none);
+    lowestPointEdge.assign(upperEdgeIdBound, nullEdgeId);
+    secondLowestPoint.assign(upperEdgeIdBound, none);
+    ref.assign(upperEdgeIdBound, nullEdgeId);
+    stackBottom.assign(upperEdgeIdBound, {});
+    lowestPoint.assign(upperEdgeIdBound, none);
+
     heights.assign(graph->upperNodeIdBound(), noneHeight);
     parentEdgeIds.assign(graph->upperNodeIdBound(), nullEdgeId);
     parentNodes.assign(graph->upperNodeIdBound(), NullNodeId<NodeT>);
-    edgeEndpoints.assign(graph->upperEdgeIdBound(), NullNodeId<NodeT>);
+    edgeEndpoints.assign(upperEdgeIdBound, NullNodeId<NodeT>);
     nextNeighborToOrient.assign(graph->upperNodeIdBound(), 0);
     orientedEdges.clear();
+    roots.clear();
+    stack = {};
 
     // DFS orientation
     graph->forNodes([&](NodeT currentNode) {
@@ -69,6 +77,24 @@ void GenericLeftRightPlanarityCheck<GraphT>::run() {
         std::ranges::all_of(roots, [this](NodeT rootNode) { return dfsTesting(rootNode); });
 
     hasRun = true;
+}
+
+template <typename GraphT>
+count GenericLeftRightPlanarityCheck<GraphT>::numberOfAdjacentNodePairs() const {
+    // lastSmallerNeighbor[v] is the last node u < v whose adjacency list listed v.
+    std::vector<NodeT> lastSmallerNeighbor(graph->upperNodeIdBound(), NullNodeId<NodeT>);
+    count pairs{0};
+    graph->forNodes([&](NodeT u) {
+        const count degree = graph->degree(u);
+        for (index i = 0; i < degree; ++i) {
+            const NodeT v = graph->getIthNeighbor(u, i);
+            if (u < v && lastSmallerNeighbor[v] != u) {
+                lastSmallerNeighbor[v] = u;
+                ++pairs;
+            }
+        }
+    });
+    return pairs;
 }
 
 template <typename GraphT>
@@ -171,10 +197,13 @@ bool GenericLeftRightPlanarityCheck<GraphT>::applyConstraints(const edgeid edgeI
             return false;
         }
 
-        ref[tmpConflictPair.right.low] = currentConflictPair.right.high;
+        if (tmpConflictPair.right.low != nullEdgeId) {
+            ref[tmpConflictPair.right.low] = currentConflictPair.right.high;
+        }
 
+        // Only the low end moves; the high end of the merged interval stays.
         if (currentConflictPair.right.low != nullEdgeId) {
-            tmpConflictPair.right = currentConflictPair.right;
+            tmpConflictPair.right.low = currentConflictPair.right.low;
         }
 
         if (tmpConflictPair.left.isEmpty()) {
@@ -260,7 +289,7 @@ bool GenericLeftRightPlanarityCheck<GraphT>::dfsTesting(NodeT startNode) {
 
     // Per-vertex number of processed arcs in the DFS graph
     std::vector<index> processedArcs(arcBegin.size() - 1, 0);
-    std::vector<edgeid> preprocessedEdges(numberOfEdges, nullEdgeId);
+    std::vector<edgeid> preprocessedEdges(graph->upperEdgeIdBound(), nullEdgeId);
 
     auto processNeighborEdges = [&](NodeT currentNode, bool &callRemoveBackEdges) -> bool {
         const index firstArc = arcBegin[static_cast<index>(currentNode)];
@@ -325,7 +354,7 @@ void GenericLeftRightPlanarityCheck<GraphT>::dfsOrientation(NodeT startNode) {
     std::stack<NodeT> dfsStack;
     dfsStack.push(startNode);
 
-    std::vector<edgeid> preprocessedEdges(numberOfEdges, nullEdgeId);
+    std::vector<edgeid> preprocessedEdges(graph->upperEdgeIdBound(), nullEdgeId);
     do {
         const NodeT currentNode = dfsStack.top();
         dfsStack.pop();
@@ -338,6 +367,11 @@ void GenericLeftRightPlanarityCheck<GraphT>::dfsOrientation(NodeT startNode) {
         const count degree = graph->degree(currentNode);
         for (index &i = nextNeighborToOrient[currentNode]; i < degree; ++i) {
             const auto [neighbor, edgeId] = graph->getIthNeighborWithId(currentNode, i);
+
+            // A self-loop does not change planarity; the left-right test needs a graph without.
+            if (neighbor == currentNode) {
+                continue;
+            }
 
             if (preprocessedEdges[edgeId] == nullEdgeId) {
                 // The edge was already oriented from the neighbor.

@@ -90,6 +90,31 @@ class TestMTXGraphReader(unittest.TestCase):
         self.assertTrue(graph.hasEdge(16, 3))
 
 
+class TestSNAPGraphReader(unittest.TestCase):
+    def read_text(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "graph.txt")
+            with open(path, "w") as stream:
+                stream.write(text)
+            return nk.graphio.SNAPGraphReader(
+                directed=False, remapNodes=False
+            ).read(path)
+
+    def testMalformedNodeIdsRaise(self):
+        for text in ("-1 0\n", "9223372036854775808 0\n", "garbage 0\n"):
+            with self.subTest(text=text):
+                with self.assertRaisesRegex(RuntimeError, "nodeId|node id"):
+                    self.read_text(text)
+
+    def testSparseIdsWithoutRemapping(self):
+        for text in ("2 0\n", "+2 0\n"):
+            with self.subTest(text=text):
+                graph = self.read_text(text)
+                self.assertEqual(graph.numberOfNodes(), 3)
+                self.assertEqual(graph.numberOfEdges(), 1)
+                self.assertTrue(graph.hasEdge(2, 0))
+
+
 class TestRBGraphReader(unittest.TestCase):
     def testRead(self):
         reader = nk.graphio.RBGraphReader()
@@ -99,6 +124,22 @@ class TestRBGraphReader(unittest.TestCase):
         self.assertTrue(graph.isDirected())
         self.assertTrue(graph.hasEdge(0, 0))
         self.assertEqual(graph.weight(1, 4), 10)
+
+    def read_with_third_line(self, third_line):
+        with open("input/tiny_05.rb") as stream:
+            lines = stream.readlines()
+        lines[2] = third_line + "\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "graph.rb")
+            with open(path, "w") as stream:
+                stream.writelines(lines)
+            return nk.graphio.RBGraphReader().read(path)
+
+    def testRejectsMalformedHeader(self):
+        for third_line, message in (("RUA", "Invalid RB header"), ("r 5 5 11", "format token")):
+            with self.subTest(third_line=third_line):
+                with self.assertRaisesRegex(RuntimeError, message):
+                    self.read_with_third_line(third_line)
 
 
 class TestLineFileReader(unittest.TestCase):
@@ -355,6 +396,37 @@ class TestGraphIO(unittest.TestCase):
         self.assertEqual(Q[2], 7)
         self.assertEqual(Q[3], none_value)
         self.assertEqual(Q.upperBound(), 8)
+
+
+class TestPartitionReader(unittest.TestCase):
+    def read_text(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "partition.txt")
+            with open(path, "w") as stream:
+                stream.write(text)
+            return nk.graphio.PartitionReader().read(path)
+
+    def testMalformedClusterIdsRaise(self):
+        for text in ("garbage\n", "-2\n", "+-1\n", "2x\n", "18446744073709551616\n", "\n"):
+            with self.subTest(text=text):
+                with self.assertRaisesRegex(RuntimeError, "cluster id"):
+                    self.read_text(text)
+
+    def testValidClusterIdsAndNone(self):
+        partition = self.read_text("# comment\n0\n 2 \n+1\n18446744073709551615\n2\t5\n-1\n")
+        self.assertEqual(partition.getVector(), [0, 2, 1, nk.none, 2, nk.none])
+        self.assertEqual(partition.upperBound(), 3)
+
+    def testNoneRoundtrip(self):
+        partition = nk.Partition(2)
+        partition.setUpperBound(3)
+        partition.addToSubset(1, 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "partition.clust")
+            nk.graphio.PartitionWriter().write(partition, path)
+            read = nk.graphio.PartitionReader().read(path)
+        self.assertEqual(read.getVector(), [nk.none, 1])
+        self.assertEqual(read.upperBound(), 2)
 
 
 class TestMatIO(unittest.TestCase):

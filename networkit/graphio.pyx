@@ -607,7 +607,8 @@ cdef class PartitionReader:
 	PartitionReader()
 
 	Reads a partition from a file.
-	File format: line i contains subset id of element i.
+	File format: line i contains subset id of element i. A subset id of -1 or
+	none leaves the element unassigned.
 	 """
 	cdef _PartitionReader _this
 
@@ -626,6 +627,12 @@ cdef class PartitionReader:
 		-------
 		networkit.Partition
 			The resulting partition.
+
+		Raises
+		------
+		RuntimeError
+			If the file cannot be read, or if a line does not start with a
+			non-negative subset id that fits into 64 bits, or -1.
 		"""
 		return Partition().setThis(self._this.read(stdstring(path)))
 
