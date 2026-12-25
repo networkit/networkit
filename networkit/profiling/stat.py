@@ -6,6 +6,10 @@
 from . import job
 
 import math
+
+import numpy as np
+from scipy import stats
+
 try:
 	import matplotlib.pyplot as plt
 except ImportError:
@@ -14,6 +18,7 @@ else:
 	have_plt = True
 
 from ..support import MissingDependencyError
+
 
 class Stat(job.Job):
 	""" statistical computation object """
@@ -43,6 +48,14 @@ class Stat(job.Job):
 		results["Shape"] =  {}
 		results["Binning"] = {}
 		results["Distribution"] = {}
+		sampleArray = np.asarray(sample, dtype=float)
+		sampleRankedArray = np.asarray(sampleRanked, dtype=float)
+		with np.errstate(invalid="ignore", over="ignore", divide="ignore"):
+			arithmeticMean = float(np.mean(sampleArray))
+			variance_uncorrected = float(np.var(sampleArray))
+			variance_Rank_uncorrected = float(np.var(sampleRankedArray))
+			variance = float(np.var(sampleArray, ddof=1)) if n > 1 else float("nan")
+			variance_Rank = float(np.var(sampleRankedArray, ddof=1)) if n > 1 else float("nan")
 
 		results["Properties"]["Size"] = n
 
@@ -71,7 +84,7 @@ class Stat(job.Job):
 			result /= n
 			result **= 1 / p
 			return result
-		results["Location"]["Arithmetic Mean"] = arithmeticMean = hoelderMean(sample, 1)
+		results["Location"]["Arithmetic Mean"] = arithmeticMean
 		results["Location"]["Quadratic Mean"] = quadraticMean = hoelderMean(sample, 2)
 		results["Location"]["Cubic Mean"] = cubicMean = hoelderMean(sample, 3)
 		if min > 0:
@@ -84,20 +97,10 @@ class Stat(job.Job):
 			return result
 		results["Location"]["Arithmetic Mean (Rank)"] = arithmeticMean_Rank = funcArithmeticMeanRank()
 
-		def funcUncorrectedVariance(sample, arithmeticMean):
-			result = 0
-			for i in range(n):
-				result += (sample[i] - arithmeticMean) ** 2
-			result /= n
-			return result
-		results["Dispersion"]["Uncorrected Variance"] = variance_uncorrected = funcUncorrectedVariance(sample, arithmeticMean)
-		results["Dispersion"]["Uncorrected Variance (Rank)"] = variance_Rank_uncorrected = funcUncorrectedVariance(sampleRanked, arithmeticMean_Rank)
-
-		def funcVariance(variance_uncorrected):
-			result = variance_uncorrected * besselsCorrection
-			return result
-		results["Dispersion"]["Variance"] = variance = funcVariance(variance_uncorrected)
-		results["Dispersion"]["Variance (Rank)"] = variance_Rank = funcVariance(variance_Rank_uncorrected)
+		results["Dispersion"]["Uncorrected Variance"] = variance_uncorrected
+		results["Dispersion"]["Uncorrected Variance (Rank)"] = variance_Rank_uncorrected
+		results["Dispersion"]["Variance"] = variance
+		results["Dispersion"]["Variance (Rank)"] = variance_Rank
 
 		def funcStandardDeviation(variance):
 			result = math.sqrt(variance)
@@ -129,16 +132,13 @@ class Stat(job.Job):
 		results["Location"]["Median"] = median = funcAlphaQuartile(0.5)
 		results["Location"]["3rd Quartile"] = Q3 = funcAlphaQuartile(0.75)
 
-		def funcAlphaTrimmedMean(alpha):
-			k = math.floor(alpha * n)
-			i = k+1
-			result = 0
-			while (i < n-k+1):
-				result += sampleSorted[(i-1)]
-				i += 1
-			result /= n	- 2*(k)
-			return result
-		results["Location"]["Interquartile Mean"] = IQM = funcAlphaTrimmedMean(0.25)
+		with np.errstate(invalid="ignore", over="ignore", divide="ignore"):
+			IQM = (
+				float("nan")
+				if np.isnan(sampleArray).any()
+				else float(stats.trim_mean(sampleArray, 0.25))
+			)
+		results["Location"]["Interquartile Mean"] = IQM
 
 		def funcIQR():
 			result = Q3 - Q1
@@ -162,24 +162,17 @@ class Stat(job.Job):
 			return result
 		results["Shape"]["Skewness YP"] = skewness_yp = funcSkewnessYP()
 
-		def funcMomentum(p):
-			result = float("nan")
-			if s_n != 0:
-				result = 0
-				for i in range(n):
-					result += ((sample[i] - arithmeticMean) / s_n) ** p
-				result /= n
-			return result
-
-		def funcSkewnessM():
-			result = funcMomentum(3)
-			return result
-		results["Shape"]["Skewness M"] = skewnewss_m = funcSkewnessM()
-
-		def funcKurtosis():
-			result = funcMomentum(4) - 3
-			return result
-		results["Shape"]["Kurtosis"] = kurtosis = funcKurtosis()
+		with np.errstate(invalid="ignore", over="ignore", divide="ignore"):
+			skewnewss_m = (
+				float(np.mean(((sampleArray - arithmeticMean) / s_n) ** 3))
+				if s_n != 0 else float("nan")
+			)
+			kurtosis = (
+				float(np.mean(((sampleArray - arithmeticMean) / s_n) ** 4) - 3)
+				if s_n != 0 else float("nan")
+			)
+		results["Shape"]["Skewness M"] = skewnewss_m
+		results["Shape"]["Kurtosis"] = kurtosis
 
 		def funcNumberOfBins(commulative):
 			result = 1
@@ -313,109 +306,6 @@ class Stat(job.Job):
 				return (relativeFrequencies, cutSize)
 			results["Binning"]["Pie"] = funcPie()
 
-
-		# The following code within this class is experimental and under develop
-		#
-		# Chi-Squared-Test <- Correct Binning
-		# For Test-Case Purpose uncomment the following lines 
-		# n = 100
-		# arithmeticMean = 51.05
-		# s_n = 1.209
-		# absoluteFrequencies = [5, 11, 35, 29, 13, 7]
-		# intervals = [-10000, 49, 50, 51, 52, 53, 10000]
-		# k_Bins = len(absoluteFrequencies)
-
-		def funcErf(x):
-			sign = 1 if x >= 0 else -1
-			x = abs(x)
-
-			a1 =  0.254829592
-			a2 = -0.284496736
-			a3 =  1.421413741
-			a4 = -1.453152027
-			a5 =  1.061405429
-			p  =  0.3275911
-
-			t = 1.0/(1.0 + p*x)
-			y = 1 - (((((a5*t + a4)*t) + a3)*t + a2)*t + a1) * t * math.exp(-x*x)
-			return sign*y
-
-		def funcDistributionNormal(x):
-			result = 1/2 * (1 + funcErf((x-arithmeticMean)/(math.sqrt(2) * s_n)))
-			return result
-
-		def funcDistributionExponential(x):
-			result = 1 - math.exp((-1/arithmeticMean) * x)
-			return result
-			
-		def funcDistributionExponentialInverse(x):
-			result = math.ln(1/(1-x))*arithmeticMean
-			return result
-			
-		def funcIncompleteGamma(s, x):
-			if x < 0.0:
-				return 0.0
-			sc = (1.0 / s)
-			sc *= math.pow(x, s)
-			sc *= math.exp(-x)
-			sum = 1.0
-			nom = 1.0
-			denom = 1.0
-			for i in range(1, 128):
-				nom *= x
-				denom *= s + i
-				sum += (nom / denom)
-			return sum * sc
-
-		def funcGamma(x):
-			result = (x / math.e) ** x
-			result *= math.sqrt(2 * math.pi / x)
-			result *= (1 + 1/(12 * x*x - 1/10)) ** x
-			return result
-
-		def funcPValue(criticalValue, degreesOfFreedom):
-			if criticalValue < 0.0 or degreesOfFreedom < 1:
-				return 0.0
-			k = degreesOfFreedom * 0.5
-			x = criticalValue * 0.5
-			if degreesOfFreedom == 2:
-				return math.exp(-x)
-			result = funcIncompleteGamma(k, x)
-			result /= funcGamma(k)
-			return 1-result
-
-		def funcNumberOfBinsChiSquaredTest():
-			result = 1 + math.ln(n)/math.ln(2)
-			if result > 128:
-				result = 128
-			return int(result)
-			
-		# TODO:
-		# def funcIntervalsChiSquaredTest(inverseFunction, min, max, k_Bins):
-			# bin_size = n / k
-			# result = []
-			# return result
-			
-		# def funcChiSquaredTest(distribution, numberOfUsedEstimators):
-			# z = 0;
-			# pValue = 0
-			# for i in range(k_Bins):
-				# p_i = distribution(intervals[i+1]) - distribution(intervals[i])
-				# hypotheticAbsoluteFrequency = n*p_i
-				# if hypotheticAbsoluteFrequency == 0:
-					# if absoluteFrequencies[i] == 0:
-						# continue
-					# z = float("Inf")
-					# break
-				# d = absoluteFrequencies[i] - hypotheticAbsoluteFrequency
-				# z += d*d / hypotheticAbsoluteFrequency
-				# print(self.getName(), hypotheticAbsoluteFrequency, absoluteFrequencies[i], z)
-			# degreesOfFreedom = (k_Bins - 1) - numberOfUsedEstimators
-			# pValue = funcPValue(z, degreesOfFreedom)
-			# return (z, pValue)
-		# results["Distribution"]["Chi-Square-Test (Normal)"] = funcChiSquaredTest(funcDistributionNormal, 2)
-		# results["Distribution"]["Chi-Square-Test (Exponential)"] = funcChiSquaredTest(funcDistributionExponential, 1)
-
 		return results
 
 
@@ -440,41 +330,36 @@ class Correlation(job.Job):
 
 		results = {}
 		results["Value"] = {}
+		sampleArray_1 = np.asarray(sample_1, dtype=float)
+		sampleArray_2 = np.asarray(sample_2, dtype=float)
+		sampleRankedArray_1 = np.asarray(sampleRanked_1, dtype=float)
+		sampleRankedArray_2 = np.asarray(sampleRanked_2, dtype=float)
+		with np.errstate(invalid="ignore", over="ignore", divide="ignore"):
+			covariance = float(np.cov(sampleArray_1, sampleArray_2, ddof=0)[0, 1])
+			covarianceRanked = float(
+				np.cov(sampleRankedArray_1, sampleRankedArray_2, ddof=0)[0, 1]
+			)
+		results["Value"]["Covariance"] = covariance
+		results["Value"]["Covariance (Rank)"] = covarianceRanked
 
-		def funcCovariance(sample_1, arithmeticMean_1, sample_2, arithmeticMean_2):
-			result = 0
-			for i in range(n):
-				result += (sample_1[i]- arithmeticMean_1) * (sample_2[i] - arithmeticMean_2)
-			result /= n
-			return result
-		results["Value"]["Covariance"] = covariance = funcCovariance(
-			sample_1,
-			stat_1["Location"]["Arithmetic Mean"],
-			sample_2,
-			stat_2["Location"]["Arithmetic Mean"]
+		standardDeviationProduct = (
+			stat_1["Dispersion"]["Uncorrected Standard Deviation"]
+			* stat_2["Dispersion"]["Uncorrected Standard Deviation"]
 		)
-		results["Value"]["Covariance (Rank)"] = covarianceRanked = funcCovariance(
-			sampleRanked_1,
-			stat_1["Location"]["Arithmetic Mean (Rank)"],
-			sampleRanked_2,
-			stat_2["Location"]["Arithmetic Mean (Rank)"]
+		standardDeviationRankProduct = (
+			stat_1["Dispersion"]["Uncorrected Standard Deviation (Rank)"]
+			* stat_2["Dispersion"]["Uncorrected Standard Deviation (Rank)"]
 		)
-
-		def funcPearsonsCorrelationCoefficient(covariance, uncorrectedStandardDeviation_1, uncorrectedStandardDeviation_2):
-			result = float("nan")
-			if uncorrectedStandardDeviation_1 * uncorrectedStandardDeviation_2 != 0:
-				result = covariance / (uncorrectedStandardDeviation_1 * uncorrectedStandardDeviation_2)
-			return result
-		results["Value"]["Pearson's Correlation Coefficient"] = funcPearsonsCorrelationCoefficient(
-			covariance,
-			stat_1["Dispersion"]["Uncorrected Standard Deviation"],
-			stat_2["Dispersion"]["Uncorrected Standard Deviation"]
+		pearson = (
+			covariance / standardDeviationProduct
+			if standardDeviationProduct != 0 else float("nan")
 		)
-		results["Value"]["Spearman's Rank Correlation Coefficient"] = funcPearsonsCorrelationCoefficient(
-			covarianceRanked,
-			stat_1["Dispersion"]["Uncorrected Standard Deviation (Rank)"],
-			stat_2["Dispersion"]["Uncorrected Standard Deviation (Rank)"]
+		spearman = (
+			covarianceRanked / standardDeviationRankProduct
+			if standardDeviationRankProduct != 0 else float("nan")
 		)
+		results["Value"]["Pearson's Correlation Coefficient"] = pearson
+		results["Value"]["Spearman's Rank Correlation Coefficient"] = spearman
 
 		def funcFechnersCorrelationCoefficent(arithmeticMean_1, arithmeticMean_2):
 			result = 0
