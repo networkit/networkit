@@ -6,6 +6,7 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -13,6 +14,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <networkit/auxiliary/Random.hpp>
 #include <networkit/components/StronglyConnectedComponents.hpp>
 #include <networkit/distance/APSP.hpp>
 #include <networkit/distance/AStar.hpp>
@@ -41,6 +43,7 @@
 
 #include <networkit/generators/DorogovtsevMendesGenerator.hpp>
 #include <networkit/generators/ErdosRenyiGenerator.hpp>
+#include <networkit/graph/BFS.hpp>
 #include <networkit/graph/GraphTools.hpp>
 #include <networkit/io/METISGraphReader.hpp>
 
@@ -927,6 +930,58 @@ Number of steps needed per node: (1-21)
     ed2.run();
     double effective2 = ed2.getEffectiveDiameter();
     EXPECT_NEAR(5.619047, effective2, tol);
+}
+
+TEST_F(DistanceGTest, testEffectiveDiameterMatchesDefinition) {
+    // For each node, the distance at which the BFS reaches ceil(ratio * n) nodes, itself included,
+    // but at least 1; the effective diameter is the average over all nodes.
+    const auto expectedEffectiveDiameter = [](const Graph &G, double ratio) -> double {
+        const auto threshold =
+            static_cast<count>(std::ceil(ratio * static_cast<double>(G.numberOfNodes())));
+        double sum = 0.;
+        G.forNodes([&](node source) {
+            std::vector<count> distances;
+            Traversal::BFSfrom(G, source,
+                               [&](node, count distance) { distances.push_back(distance); });
+            sum += static_cast<double>(std::max<count>(distances[threshold - 1], 1));
+        });
+        return sum / static_cast<double>(G.numberOfNodes());
+    };
+
+    Aux::Random::setSeed(42, false);
+    for (const double probability : {0.01, 0.05}) {
+        // A random graph with a path through all nodes, so that it is connected.
+        Graph G = ErdosRenyiGenerator(200, probability).generate();
+        for (node u = 0; u + 1 < G.numberOfNodes(); ++u) {
+            if (!G.hasEdge(u, u + 1))
+                G.addEdge(u, u + 1);
+        }
+        for (const double ratio : {0.001, 0.25, 0.5, 0.9, 1.}) {
+            EffectiveDiameter ed(G, ratio);
+            ed.run();
+            EXPECT_DOUBLE_EQ(ed.getEffectiveDiameter(), expectedEffectiveDiameter(G, ratio))
+                << "probability " << probability << ", ratio " << ratio;
+        }
+    }
+
+    // Deleted nodes below the largest node id: the ids of the remaining nodes exceed their number.
+    Graph G = ErdosRenyiGenerator(220, 0.02).generate();
+    for (node u = 20; u + 1 < G.upperNodeIdBound(); ++u) {
+        if (!G.hasEdge(u, u + 1))
+            G.addEdge(u, u + 1);
+    }
+    for (node u = 0; u < 20; ++u) {
+        if (!G.hasEdge(u, 20))
+            G.addEdge(u, 20);
+    }
+    for (node u = 0; u < 10; ++u)
+        G.removeNode(u);
+    for (const double ratio : {0.25, 0.9, 1.}) {
+        EffectiveDiameter ed(G, ratio);
+        ed.run();
+        EXPECT_DOUBLE_EQ(ed.getEffectiveDiameter(), expectedEffectiveDiameter(G, ratio))
+            << "deleted nodes, ratio " << ratio;
+    }
 }
 
 TEST_F(DistanceGTest, testHopPlotApproximation) {
