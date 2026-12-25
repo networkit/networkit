@@ -132,9 +132,18 @@ class TestStat(unittest.TestCase):
 			results = Stat(
 				"measure", (sample, sorted(sample), list(nk.helpers.ranked(sample)), False)
 			).run()
-		self.assertEqual(results["Location"]["Arithmetic Mean"], 4.0)
-		self.assertEqual(results["Dispersion"]["Variance"], 12.5)
-		self.assertEqual(results["Dispersion"]["Uncorrected Variance"], 10.0)
+		expected = {
+			("Location", "Arithmetic Mean"): 4.0,
+			("Dispersion", "Variance"): 12.5,
+			("Dispersion", "Uncorrected Variance"): 10.0,
+			("Location", "1st Quartile"): 2,
+			("Location", "Median"): 3,
+			("Location", "3rd Quartile"): 4,
+			("Location", "Interquartile Mean"): 3.0,
+		}
+		self.assertEqual(
+			{(section, key): results[section][key] for section, key in expected}, expected
+		)
 		floatKeys = (
 			("Location", "Arithmetic Mean"),
 			("Location", "Interquartile Mean"),
@@ -151,10 +160,6 @@ class TestStat(unittest.TestCase):
 		for section, key in floatKeys:
 			with self.subTest(section=section, key=key):
 				self.assertIs(type(results[section][key]), float)
-		self.assertEqual(results["Location"]["1st Quartile"], 2)
-		self.assertEqual(results["Location"]["Median"], 3)
-		self.assertEqual(results["Location"]["3rd Quartile"], 4)
-		self.assertEqual(results["Location"]["Interquartile Mean"], 3.0)
 		self.assertAlmostEqual(results["Shape"]["Skewness M"], 0.8145870119269027)
 		self.assertAlmostEqual(results["Shape"]["Kurtosis"], -1.21568)
 
@@ -165,7 +170,7 @@ class TestStat(unittest.TestCase):
 			results = Stat(
 				"measure", (sample, sorted(sample), list(nk.helpers.ranked(sample)), False)
 			).run()
-		self.assertTrue(np.isnan(results["Location"]["Interquartile Mean"]))
+		self.assertTrue(math.isnan(results["Location"]["Interquartile Mean"]))
 
 	def testCorrelationPinsTiedSamples(self):
 		sampleA = [1, 1, 2, 3, 3]
@@ -189,8 +194,8 @@ class TestStat(unittest.TestCase):
 		sampleA = [2.0, 2.0, 2.0]
 		sampleB = [5.0, 5.0, 5.0]
 		results, _, _ = self._correlationValues(sampleA, sampleB, [[2.0, 5.0]])
-		self.assertTrue(np.isnan(results["Pearson's Correlation Coefficient"]))
-		self.assertTrue(np.isnan(results["Spearman's Rank Correlation Coefficient"]))
+		self.assertTrue(math.isnan(results["Pearson's Correlation Coefficient"]))
+		self.assertTrue(math.isnan(results["Spearman's Rank Correlation Coefficient"]))
 
 	def testInfiniteSamplesPreserveResultsWithoutWarnings(self):
 		# Repeated negative infinity has defined Stat and Correlation results.
