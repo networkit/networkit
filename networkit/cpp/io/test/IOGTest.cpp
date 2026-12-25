@@ -32,6 +32,7 @@
 #include <networkit/io/CoverReader.hpp>
 #include <networkit/io/CoverWriter.hpp>
 #include <networkit/io/DGSReader.hpp>
+#include <networkit/io/DibapGraphReader.hpp>
 #include <networkit/io/DotGraphWriter.hpp>
 #include <networkit/io/EdgeListCoverReader.hpp>
 #include <networkit/io/EdgeListPartitionReader.hpp>
@@ -43,6 +44,7 @@
 #include <networkit/io/GraphToolBinaryReader.hpp>
 #include <networkit/io/GraphToolBinaryWriter.hpp>
 #include <networkit/io/KONECTGraphReader.hpp>
+#include <networkit/io/LineFileReader.hpp>
 #include <networkit/io/METISGraphReader.hpp>
 #include <networkit/io/METISGraphWriter.hpp>
 #include <networkit/io/MTXGraphReader.hpp>
@@ -72,16 +74,15 @@
 
 namespace NetworKit {
 
+using ::testing::ElementsAre;
 using ::testing::HasSubstr;
+using ::testing::IsEmpty;
 using ::testing::ThrowsMessage;
 using TestUtils::TemporaryDirectory;
 
 class IOGTest : public testing::Test {};
 
 namespace {
-
-using ::testing::HasSubstr;
-using ::testing::ThrowsMessage;
 
 nkbg::Header readBinaryHeader(const std::vector<uint8_t> &data) {
     nkbg::Header header{};
@@ -387,6 +388,29 @@ TEST_F(IOGTest, testPartitionWriterAndReader) {
         << "read clustering should be proper clustering of G";
     EXPECT_TRUE(GraphClusteringTools::equalClusterings(read, zeta, G))
         << "read clustering should be identical to created clustering";
+}
+
+TEST_F(IOGTest, testPartitionReaderRejectsMalformedClusterIds) {
+    const TemporaryDirectory directory;
+    PartitionReader reader;
+
+    for (const auto *text :
+         {"garbage\n", "-2\n", "+-1\n", "2x\n", "18446744073709551616\n", "\n"}) {
+        const std::string path = directory.writeFile("partition.txt", text);
+        EXPECT_THAT([&] { reader.read(path); },
+                    ThrowsMessage<std::runtime_error>(HasSubstr("invalid cluster id")));
+    }
+}
+
+TEST_F(IOGTest, testPartitionReaderValidClusterIds) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.writeFile(
+        "partition.txt", "# comment\n0\n 2 \n+1\n18446744073709551615\n2\t5\n-1\n");
+    PartitionReader reader;
+
+    const Partition P = reader.read(path);
+    EXPECT_THAT(P.getVector(), ElementsAre(0u, 2u, 1u, none, 2u, none));
+    EXPECT_EQ(P.upperBound(), 3u);
 }
 
 TEST_F(IOGTest, testDotGraphWriter) {
@@ -877,6 +901,29 @@ TEST_F(IOGTest, testGMLGraphReaderRejectsNonFiniteWeight) {
                     ThrowsMessage<std::runtime_error>(HasSubstr("GML edge weight must be finite")));
     }
 }
+
+#ifndef NETWORKIT_WINDOWS
+TEST_F(IOGTest, testDibapGraphReader) {
+    DibapGraphReader reader;
+    const Graph G = reader.read("input/airfoil1.gi");
+
+    EXPECT_EQ(G.numberOfNodes(), 4253u);
+    EXPECT_EQ(G.numberOfEdges(), 12289u);
+    EXPECT_FALSE(G.isDirected());
+    EXPECT_FALSE(G.isWeighted());
+}
+
+TEST_F(IOGTest, testDibapGraphReaderRejectsNegativeVertexCount) {
+    const TemporaryDirectory directory;
+    const std::string payload = std::string("GI") + std::string(4, '\xff') + std::string(4, '\0');
+    const std::string path = directory.writeFile("negative_vertex_count.gi", payload);
+
+    DibapGraphReader reader;
+    EXPECT_THAT(
+        [&]() -> void { reader.read(path); },
+        ThrowsMessage<std::runtime_error>(HasSubstr("DibapGraphReader: invalid vertex count")));
+}
+#endif
 
 TEST_F(IOGTest, testGraphToolBinaryReader) {
     std::string path = "input/power.gt";
@@ -1866,6 +1913,15 @@ TEST_F(IOGTest, testNetworkitWriterNonContinuousNodesIds) {
             EXPECT_DOUBLE_EQ(G.weight(u, v), GRead.weight(u, v));
         });
     });
+}
+
+TEST_F(IOGTest, testLineFileReaderEof) {
+    const TemporaryDirectory directory;
+    EXPECT_THAT(LineFileReader{}.read(directory.path("missing.txt")), IsEmpty());
+    EXPECT_THAT(LineFileReader{}.read(directory.writeFile("empty.txt", "")), IsEmpty());
+
+    const auto lines = LineFileReader{}.read(directory.writeFile("lines.txt", "first\n\nthird\n"));
+    EXPECT_THAT(lines, ElementsAre("first", "", "third"));
 }
 
 TEST_F(IOGTest, testRBMatrixReader) {

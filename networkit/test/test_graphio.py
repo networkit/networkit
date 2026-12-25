@@ -142,6 +142,45 @@ class TestRBGraphReader(unittest.TestCase):
                     self.read_with_third_line(third_line)
 
 
+class TestLineFileReader(unittest.TestCase):
+    def read_text(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "lines.txt")
+            with open(path, "w") as stream:
+                stream.write(text)
+            return nk.graphio.LineFileReader().read(path)
+
+    def testEmptyFile(self):
+        self.assertEqual(self.read_text(""), [])
+
+    def testTrailingNewlineAndBlankLine(self):
+        self.assertEqual(self.read_text("first\n\nthird\n"), [b"first", b"", b"third"])
+
+    def testExistingFixture(self):
+        lines = nk.graphio.LineFileReader().read("input/example2.dgs")
+        expected = [
+            b"DGS004",
+            b"authorGraph 0 0",
+            b"an 1",
+            b"an 2",
+            b"ae 1-2 1 2 weight=1",
+            b"st 1",
+            b"ce 1-2 weight=2",
+            b"de 1-2",
+            b"dn 1",
+            b"dn 2",
+            b"an 3",
+            b"an 4",
+            b"ae 3-4 3 4 weight=5",
+            b"an 5",
+            b"ae 5-3 5 3 weight=2",
+            b"an 6",
+            b"dn 6",
+            b"rn 6",
+        ]
+        self.assertEqual(lines, expected)
+
+
 class TestGraphIO(unittest.TestCase):
 
     def checkStatic(self, graph, graph2):
@@ -357,6 +396,37 @@ class TestGraphIO(unittest.TestCase):
         self.assertEqual(Q[2], 7)
         self.assertEqual(Q[3], none_value)
         self.assertEqual(Q.upperBound(), 8)
+
+
+class TestPartitionReader(unittest.TestCase):
+    def read_text(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "partition.txt")
+            with open(path, "w") as stream:
+                stream.write(text)
+            return nk.graphio.PartitionReader().read(path)
+
+    def testMalformedClusterIdsRaise(self):
+        for text in ("garbage\n", "-2\n", "+-1\n", "2x\n", "18446744073709551616\n", "\n"):
+            with self.subTest(text=text):
+                with self.assertRaisesRegex(RuntimeError, "cluster id"):
+                    self.read_text(text)
+
+    def testValidClusterIdsAndNone(self):
+        partition = self.read_text("# comment\n0\n 2 \n+1\n18446744073709551615\n2\t5\n-1\n")
+        self.assertEqual(partition.getVector(), [0, 2, 1, nk.none, 2, nk.none])
+        self.assertEqual(partition.upperBound(), 3)
+
+    def testNoneRoundtrip(self):
+        partition = nk.Partition(2)
+        partition.setUpperBound(3)
+        partition.addToSubset(1, 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "partition.clust")
+            nk.graphio.PartitionWriter().write(partition, path)
+            read = nk.graphio.PartitionReader().read(path)
+        self.assertEqual(read.getVector(), [nk.none, 1])
+        self.assertEqual(read.upperBound(), 2)
 
 
 class TestMatIO(unittest.TestCase):

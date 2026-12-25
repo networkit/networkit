@@ -6,6 +6,8 @@
  */
 
 #include <stdexcept>
+
+#include <cmath>
 #include <type_traits>
 #include <vector>
 
@@ -32,6 +34,14 @@ using ::testing::IsEmpty;
 using ::testing::ThrowsMessage;
 
 using ::testing::ElementsAre;
+using ::testing::HasSubstr;
+using ::testing::IsEmpty;
+using ::testing::ThrowsMessage;
+
+using ::testing::HasSubstr;
+using ::testing::IsEmpty;
+using ::testing::ThrowsMessage;
+
 using ::testing::HasSubstr;
 using ::testing::IsEmpty;
 using ::testing::ThrowsMessage;
@@ -1368,6 +1378,28 @@ TYPED_TEST(MatricesGTest, testNormalizedLaplacianOfGraph) {
     }
 }
 
+TYPED_TEST(MatricesGTest, testNormalizedLaplacianZeroDegreeEdges) {
+    using Matrix = typename TestFixture::Matrix;
+    if constexpr (std::is_same_v<Matrix, DenseMatrix>) {
+        GTEST_SKIP() << "Skipping normalizedLaplacian test for DenseMatrix";
+    } else {
+        Graph G(3, true);
+        G.addEdge(0, 1, 0.0);
+        G.addEdge(1, 2, 2.0);
+
+        Matrix mat = Matrix::normalizedLaplacianMatrix(G);
+        EXPECT_DOUBLE_EQ(mat(0, 0), 0.0);
+        EXPECT_DOUBLE_EQ(mat(0, 1), 0.0);
+        EXPECT_DOUBLE_EQ(mat(0, 2), 0.0);
+        EXPECT_DOUBLE_EQ(mat(1, 0), 0.0);
+        EXPECT_DOUBLE_EQ(mat(1, 1), 1.0);
+        EXPECT_DOUBLE_EQ(mat(1, 2), -1.0);
+        EXPECT_DOUBLE_EQ(mat(2, 0), 0.0);
+        EXPECT_DOUBLE_EQ(mat(2, 1), -1.0);
+        EXPECT_DOUBLE_EQ(mat(2, 2), 1.0);
+    }
+}
+
 TYPED_TEST(MatricesGTest, testForElementsInRow) {
     using Matrix = typename TestFixture::Matrix;
     Matrix mat = this->get4x4Matrix();
@@ -1813,6 +1845,57 @@ TEST_F(SparseAccumulatorGTest, testScatterAccumulatesValidPositions) {
     accumulator.increaseRow();
     nonZeros = accumulator.gather([&](index, index, double) {});
     EXPECT_EQ(nonZeros, 0);
+}
+
+TEST_F(CSRMatrixGTest, testVectorOfVectorsRejectsInvalidRowCounts) {
+    std::vector<std::vector<index>> columnIdx(2, std::vector<index>{0});
+    std::vector<std::vector<double>> values(1, std::vector<double>{1.0});
+    EXPECT_THAT([&] { CSRMatrix(2, 2, columnIdx, values); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("CSRGeneralMatrix: columnIdx and values must have nRows rows")));
+
+    std::vector<std::vector<index>> emptyColumns;
+    std::vector<std::vector<double>> emptyValues;
+    EXPECT_THAT([&] { CSRMatrix(1, 1, emptyColumns, emptyValues); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("CSRGeneralMatrix: columnIdx and values must have nRows rows")));
+}
+
+TEST_F(CSRMatrixGTest, testVectorOfVectorsRejectsMismatchedRowLengths) {
+    std::vector<std::vector<index>> columnIdx = {{0, 1}, {0, 1}};
+    std::vector<std::vector<double>> values = {{1.0, 2.0}, {3.0}};
+
+    EXPECT_THAT([&] { CSRMatrix(2, 2, columnIdx, values); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("CSRGeneralMatrix: columnIdx and values row sizes must match")));
+}
+
+TEST_F(CSRMatrixGTest, testVectorOfVectorsRejectsInvalidColumn) {
+    std::vector<std::vector<index>> columnIdx = {{2}, {0}};
+    std::vector<std::vector<double>> values = {{1.0}, {2.0}};
+
+    EXPECT_THAT([&] { CSRMatrix(2, 2, columnIdx, values); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("CSRGeneralMatrix: column index out of range")));
+}
+
+TEST_F(CSRMatrixGTest, testVectorOfVectorsAcceptsEmptyMatrix) {
+    CSRMatrix empty(0, 0, std::vector<std::vector<index>>{}, std::vector<std::vector<double>>{});
+
+    EXPECT_EQ(empty.numberOfRows(), 0);
+    EXPECT_EQ(empty.numberOfColumns(), 0);
+    EXPECT_EQ(empty.nnz(), 0);
+}
+
+TEST_F(CSRMatrixGTest, testVectorOfVectorsAcceptsValidRows) {
+    std::vector<std::vector<index>> columnIdx = {{0, 2}, {1}};
+    std::vector<std::vector<double>> values = {{1.0, 2.0}, {3.0}};
+
+    CSRMatrix matrix(2, 3, columnIdx, values);
+    EXPECT_EQ(matrix.nnz(), 3);
+    EXPECT_DOUBLE_EQ(matrix(0, 0), 1.0);
+    EXPECT_DOUBLE_EQ(matrix(0, 2), 2.0);
+    EXPECT_DOUBLE_EQ(matrix(1, 1), 3.0);
 }
 
 } // namespace

@@ -530,7 +530,8 @@ cdef class LineFileReader:
 	"""
 	LineFileReader()
 	
-	Reads a file and puts each line in a list of strings.
+	Reads a file and puts each line in a list of strings. Empty or unreadable files return an empty list.
+	A final newline does not add an empty line; blank lines within the file are preserved.
 	"""
 	cdef _LineFileReader _this
 
@@ -538,7 +539,8 @@ cdef class LineFileReader:
 		"""
 		read(path)
 		
-		Reads a file and returns list of strings.
+		Reads a file and returns list of strings. Empty or unreadable files return an empty list.
+		A final newline does not add an empty line; blank lines within the file are preserved.
 		
 		Parameters
 		----------
@@ -605,7 +607,8 @@ cdef class PartitionReader:
 	PartitionReader()
 
 	Reads a partition from a file.
-	File format: line i contains subset id of element i.
+	File format: line i contains subset id of element i. A subset id of -1 or
+	none leaves the element unassigned.
 	 """
 	cdef _PartitionReader _this
 
@@ -624,6 +627,12 @@ cdef class PartitionReader:
 		-------
 		networkit.Partition
 			The resulting partition.
+
+		Raises
+		------
+		RuntimeError
+			If the file cannot be read, or if a line does not start with a
+			non-negative subset id that fits into 64 bits, or -1.
 		"""
 		return Partition().setThis(self._this.read(stdstring(path)))
 

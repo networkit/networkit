@@ -16,10 +16,19 @@ namespace NetworKit {
 
 /**
  * @ingroup io
- * Reads a file and puts each line as a string into a vector
+ * Reads lines from a file.
  */
 class LineFileReader final {
 public:
+    /**
+     * Reads a file and puts each line as a string into a vector.
+     *
+     * Empty or unreadable files return an empty vector. A final newline does not
+     * produce an additional empty line; blank lines within the file are preserved.
+     *
+     * @param path The input path.
+     * @return The lines read from the file.
+     */
     std::vector<std::string> read(std::string path) {
         std::ifstream file;
         std::string line; // the current line
@@ -27,8 +36,7 @@ public:
 
         std::vector<std::string> data;
 
-        while (file.good()) {
-            std::getline(file, line);
+        while (std::getline(file, line)) {
             data.push_back(line);
         }
 
