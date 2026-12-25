@@ -104,8 +104,10 @@ public:
      * predictions. Thresholds are only placed between predictions with different scores, and all
      * points are kept, so several points can share an x-value (e.g. on a vertical segment of a ROC
      * curve); they are returned sorted by x-value, keeping the threshold order for equal x-values.
-     * Note that the given number of thresholds (@a numThresholds) is an upper bound for the number
-     * of points returned, since thresholds that fall into a block of tied scores coincide.
+     * With n predictions and at least n + 1 thresholds, the curve starts at rank zero and has
+     * one more point per distinct score. With fewer thresholds, the ranks are evenly spaced
+     * from zero to n, rounded up to integers. Each rank inside a tie moves to the end of the
+     * tie, and coincident ranks yield a single point.
      * @param predictions Predictions to evaluate
      * @param numThresholds The number of thresholds to use the metric on
      * @return a pair of vectors where the first vectors contains all x-values and the second one

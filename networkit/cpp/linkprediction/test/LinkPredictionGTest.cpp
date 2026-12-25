@@ -8,7 +8,8 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
-#include <chrono>
+#include <utility>
+#include <vector>
 
 #include <networkit/graph/Graph.hpp>
 
@@ -34,9 +35,11 @@
 
 namespace NetworKit {
 
+using ::testing::ElementsAre;
+
 class LinkPredictionGTest : public testing::Test {
 public:
-    void SetUp();
+    void SetUp() override;
 
 protected:
     Graph G{7};
@@ -209,8 +212,8 @@ TEST_F(LinkPredictionGTest, testROCMetric) {
     // Predictions (score, in G): (3, yes), (2, no), (2, no), (2, yes), (1, no), (1, no).
     // Mann-Whitney AUC with half credit for ties: (4 + 1 + 0.5 + 0.5 + 1 + 1) / 8.
     EXPECT_EQ(auc, 0.875);
-    EXPECT_THAT(curve.first, testing::ElementsAre(0.0, 0.0, 0.5, 1.0));
-    EXPECT_THAT(curve.second, testing::ElementsAre(0.0, 0.5, 1.0, 1.0));
+    EXPECT_THAT(curve.first, ElementsAre(0.0, 0.0, 0.5, 1.0));
+    EXPECT_THAT(curve.second, ElementsAre(0.0, 0.5, 1.0, 1.0));
 }
 
 TEST_F(LinkPredictionGTest, testROCMetricTiedScoresDoNotDependOnNodeIds) {
@@ -249,13 +252,42 @@ TEST_F(LinkPredictionGTest, testROCMetricWithoutTiesMatchesMannWhitney) {
     EXPECT_DOUBLE_EQ(5.0 / 6, roc.getAreaUnderCurve());
 }
 
+TEST_F(LinkPredictionGTest, testExactThresholdBetweenTiedBlocks) {
+    // The only positive is at rank 7 of 25, above 18 of the 24 negatives.
+    Graph testGraph(8);
+    testGraph.addEdge(0, 7);
+    std::vector<LinkPredictor::prediction> preds = {{{0, 7}, 1.0}};
+    for (node v = 1; v < 7; ++v)
+        preds.push_back({{0, v}, 2.0});
+    for (node u = 1; u <= 4; ++u) {
+        for (node v = u + 1; v < 8; ++v)
+            preds.push_back({{u, v}, 0.0});
+    }
+
+    ROCMetric roc(testGraph);
+    const auto curve = roc.getCurve(preds);
+    EXPECT_THAT(curve.first, ElementsAre(0.0, 0.25, 0.25, 1.0));
+    EXPECT_THAT(curve.second, ElementsAre(0.0, 0.0, 1.0, 1.0));
+    EXPECT_DOUBLE_EQ(0.75, roc.getAreaUnderCurve());
+
+    PrecisionRecallMetric pr(testGraph);
+    const auto prCurve = pr.getCurve(preds);
+    EXPECT_THAT(prCurve.first, ElementsAre(0.0, 0.0, 1.0, 1.0));
+    EXPECT_THAT(prCurve.second, ElementsAre(1.0, 0.0, 1.0 / 7, 1.0 / 25));
+
+    // Four intervals sample ranks 0, 7, 13, 19, 25. The last three share a score.
+    const auto sampled = roc.getCurve(preds, 5);
+    EXPECT_THAT(sampled.first, ElementsAre(0.0, 0.25, 1.0));
+    EXPECT_THAT(sampled.second, ElementsAre(0.0, 1.0, 1.0));
+}
+
 TEST_F(LinkPredictionGTest, testPRMetric) {
     PrecisionRecallMetric pr(G);
     std::pair<std::vector<double>, std::vector<double>> curve = pr.getCurve(predictions);
     double auc = pr.getAreaUnderCurve();
     EXPECT_EQ(auc, 0.875);
-    EXPECT_THAT(curve.first, testing::ElementsAre(0.0, 0.5, 1.0, 1.0));
-    EXPECT_THAT(curve.second, testing::ElementsAre(1.0, 1.0, 0.5, 1.0 / 3));
+    EXPECT_THAT(curve.first, ElementsAre(0.0, 0.5, 1.0, 1.0));
+    EXPECT_THAT(curve.second, ElementsAre(1.0, 1.0, 0.5, 1.0 / 3));
 }
 
 TEST_F(LinkPredictionGTest, testKatzRunOnOrdering) {

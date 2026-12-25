@@ -7,7 +7,9 @@
 
 #include <algorithm>
 #include <numeric>
-#include <set>
+#include <stdexcept>
+#include <utility>
+#include <vector>
 
 #include <networkit/auxiliary/Parallel.hpp>
 #include <networkit/linkprediction/EvaluationMetric.hpp>
@@ -33,36 +35,34 @@ EvaluationMetric::getCurve(std::vector<LinkPredictor::prediction> predictions,
     } else if (numThresholds < 2) {
         throw std::invalid_argument("numThresholds < 2: At least 2 thresholds needed for curve.");
     }
-    // Don't overshoot with the number of thresholds being greater than the number of predictions
-    // + 1.
-    if (predictions.size() + 1 < numThresholds || numThresholds == 0) {
-        numThresholds = predictions.size() + 1;
-    }
-    // The extraction of statistical measures requires sorted predictions
     PredictionsSorter::sortByScore(predictions);
-    std::set<index> thresholdSet;
-    count numPredictions = predictions.size();
-    for (index i = 0; i < numThresholds; ++i) {
-        // Percentile calculation through nearest rank method.
-        // This calculation is numerically instable. This is why we use a set to make sure that
-        // we obtain pairwise different thresholds.
-        index threshold =
-            std::ceil(numPredictions * (1.0 * i / static_cast<double>(numThresholds - 1)));
-        // Predictions with equal scores cannot be separated by a threshold on the score. Move
-        // the threshold to the end of the block of tied predictions, so that the result does not
-        // depend on the node-pair order used to break ties when sorting.
-        if (threshold > 0 && threshold < numPredictions) {
-            const double score = predictions[threshold - 1].second;
-            const auto blockEnd =
-                std::partition_point(predictions.begin() + threshold, predictions.end(),
-                                     [score](const LinkPredictor::prediction &prediction) -> bool {
-                                         return prediction.second == score;
-                                     });
-            threshold = static_cast<index>(blockEnd - predictions.begin());
+
+    // Generate ceil(i * n / intervals) without floating point or a large product.
+    // Starting the remainder at intervals - 1 rounds each rank up.
+    const count n = predictions.size();
+    const count intervals = std::min(n, numThresholds - 1);
+    const count step = n / intervals;
+    const count extra = n % intervals;
+    count remainder = intervals - 1;
+    index rank = 0;
+    thresholds.assign(1, 0);
+    for (index i = 1; i <= intervals; ++i) {
+        rank += step;
+        remainder += extra;
+        if (remainder >= intervals) {
+            ++rank;
+            remainder -= intervals;
         }
-        thresholdSet.insert(threshold);
+
+        // A score threshold includes the whole tie. Skip ranks already covered by it
+        // so we walk each block at most once.
+        if (rank <= thresholds.back())
+            continue;
+        index threshold = rank;
+        while (threshold < n && predictions[threshold].second == predictions[rank - 1].second)
+            ++threshold;
+        thresholds.push_back(threshold);
     }
-    thresholds.assign(thresholdSet.begin(), thresholdSet.end());
     this->predictions = predictions;
     calculateStatisticalMeasures();
     generatedPoints = generatePoints();
