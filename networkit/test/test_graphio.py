@@ -2,6 +2,7 @@
 import os
 import tempfile
 import unittest
+import warnings
 
 import networkit as nk
 
@@ -260,6 +261,118 @@ class TestGraphIO(unittest.TestCase):
         self.assertTrue(graph.isDirected())
         self.assertTrue(graph.hasEdge(0, 1))
         self.assertTrue(graph.hasEdge(1, 2))
+
+    def writeOutputFile(self, filename, text):
+        path = os.path.join("output", filename)
+        with open(path, "w") as f:
+            f.write(text)
+        return path
+
+    def testReadGraphPassesOptionsToSNAPReader(self):
+        path = self.writeOutputFile("testReadGraphOptions.snap", "5 7\n")
+
+        graph = nk.readGraph(path, nk.Format.SNAP, directed=True, remapNodes=False)
+
+        self.assertTrue(graph.isDirected())
+        self.assertEqual(list(graph.iterEdges()), [(5, 7)])
+        self.assertFalse(nk.readGraph(path, nk.Format.SNAP).isDirected())
+        with self.assertRaisesRegex(OverflowError, "negative"):
+            nk.readGraph(path, nk.Format.SNAP, nodeCount=-1)
+        for fileformat in (nk.Format.SNAP, None):
+            with self.subTest(fileformat=fileformat):
+                self.assertTrue(nk.readGraph(path, fileformat, True).isDirected())
+
+    def testReadGraphsPassesOptions(self):
+        self.writeOutputFile("testReadGraphsOptions.snap", "5 7\n")
+
+        graphs = nk.graphio.readGraphs(
+            "output", "testReadGraphsOptions.snap", nk.Format.SNAP, directed=True
+        )
+
+        self.assertEqual([graph.isDirected() for graph in graphs.values()], [True])
+        with self.assertRaisesRegex(TypeError, "separator"):
+            nk.graphio.readGraphs(
+                "output", "testReadGraphsOptions.snap", nk.Format.SNAP, separator=" "
+            )
+
+    def testReadGraphPassesOptionsToLFRReader(self):
+        path = self.writeOutputFile("testReadGraphOptions.lfr", "% c\n5\t7\n")
+
+        graph = nk.readGraph(
+            path, nk.Format.LFR, commentPrefix="%", continuous=False, directed=True
+        )
+
+        self.assertTrue(graph.isDirected())
+        self.assertEqual(list(graph.iterEdges()), [(0, 1)])
+
+    def testReadGraphPassesOptionsToKONECTReader(self):
+        sumWeights = nk.graphio.MultipleEdgesHandling.SUM_WEIGHTS_UP
+        path = self.writeOutputFile(
+            "testReadGraphOptions.konect", "% asym multiweighted\n5 7 3\n5 7 4\n"
+        )
+
+        graph = nk.readGraph(
+            path, nk.Format.KONECT, remapNodes=True, handlingmethod=sumWeights
+        )
+
+        self.assertEqual(graph.numberOfNodes(), 2)
+        self.assertEqual([w for _, _, w in graph.iterEdgesWeights()], [7])
+
+    def testReadGraphPassesOptionsToThrillReader(self):
+        path = "input/celegans_metabolic.thrill"
+
+        self.assertEqual(
+            nk.readGraph(path, nk.Format.ThrillBinary, n=500).numberOfNodes(), 500
+        )
+        with self.assertRaisesRegex(TypeError, "directed"):
+            nk.readGraph(path, nk.Format.ThrillBinary, directed=True)
+
+    def testReadGraphWarnsAboutIgnoredOptions(self):
+        path = "input/airfoil1.graph"
+        with self.assertWarnsRegex(UserWarning, "METIS.*: 1 positional, directed$"):
+            graph = nk.readGraph(path, nk.Format.METIS, 1, directed=True)
+        self.assertFalse(graph.isDirected())
+
+        for fileformat in (
+            nk.Format.GraphML,
+            nk.Format.GEXF,
+            nk.Format.GML,
+            nk.Format.GraphToolBinary,
+            nk.Format.MAT,
+            nk.Format.NetworkitBinary,
+            nk.Format.MatrixMarket,
+            nk.Format.RB,
+        ):
+            with self.subTest(fileformat=fileformat):
+                with self.assertWarnsRegex(UserWarning, "ignoring: directed$"):
+                    nk.graphio.getReader(fileformat, directed=True)
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            nk.readGraph(path, nk.Format.METIS)
+
+    def testReadGraphGuessEdgeListOptionsForSNAP(self):
+        path = self.writeOutputFile("testReadGraphOptions.edgelist", "1 2\n2 3\n")
+        self.assertEqual(nk.graphio.guessFileFormat(path), nk.Format.SNAP)
+
+        graph = nk.readGraph(path, separator=" ", firstNode=1, directed=True)
+
+        self.assertTrue(graph.isDirected())
+        self.assertEqual(list(graph.iterEdges()), [(0, 1), (1, 2)])
+        graph = nk.readGraph(path, None, " ", 1)
+        self.assertFalse(graph.isDirected())
+        self.assertEqual(list(graph.iterEdges()), [(0, 1), (1, 2)])
+        for args, kwargs in (((), {"separator": " "}), ((" ",), {}), ((" ", 1), {})):
+            with self.subTest(args=args, kwargs=kwargs):
+                graph = nk.readGraph(path, None, *args, continuous=False, **kwargs)
+                self.assertFalse(graph.isDirected())
+                self.assertEqual(list(graph.iterEdges()), [(0, 1), (1, 2)])
+        graph = nk.readGraph(path, nk.Format.EdgeList, " ", 1, continuous=False)
+        self.assertEqual(list(graph.iterEdges()), [(0, 1), (1, 2)])
+        for option in ({"separator": " "}, {"firstNode": 1}):
+            with self.subTest(option=option):
+                with self.assertRaisesRegex(TypeError, "at least 2 positional"):
+                    nk.readGraph(path, **option)
 
     def testGuessFormatInputGraphs(self):
         # this test does not check the guess result;
