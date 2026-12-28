@@ -20,6 +20,9 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
 - I/O
   - `PartitionReader::read` throws `std::runtime_error` for a cluster id that is not a number, is negative but not `-1`, or does not fit into `index`, and for an empty line. Before, it read such a line as `std::atoi` parsed it. A line `-1` still leaves its node unassigned.
   - `LineFileReader::read` no longer appends an empty line after the last line break of a file, and returns an empty list for an empty file. Blank lines inside the file are kept.
+  - `readGraph`, `readGraphs` and `getReader` pass additional parameters such as `directed` to the readers for SNAP, LFR, KONECT and Thrill files. Before, they ignored them. A parameter that such a reader does not have raises `TypeError`. The other formats that are not edge lists still ignore additional parameters, now with a warning.
+  - `readGraph` without a format reads a file that it guesses as SNAP with `Format.EdgeList` if it gets `separator`, also as the first positional parameter, or `firstNode`. Before, it ignored them and read a SNAP file. `Format.EdgeList` needs `separator`, and `firstNode` unless `continuous=False`; without them, `readGraph` raises `TypeError`.
+  - `getReader` and `readGraph` accept the keyword `continuous=False` together with a positional `firstNode` for `Format.EdgeList`. Before, this raised `TypeError`.
 
 - Profiling
   - `Stat` returns NaN as the interquartile mean of a sample that contains NaN. Before, the result depended on where sorting left the NaN values.
