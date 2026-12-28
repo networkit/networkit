@@ -194,6 +194,24 @@ class TestStat(unittest.TestCase):
 		self.assertEqual(binning["Absolute Frequencies Histogram"], [3])
 		self.assertEqual(binning["Absolute Frequencies CDF"], [3])
 
+	def testHistogramWhenTheMaximumIsBelowTheLastBin(self):
+		# Rounding, or an infinite or NaN edge, puts the maximum into an earlier bin.
+		inf = float("inf")
+		for sample, histogram, cdf in (
+			([1.0, math.nextafter(1.0, 2.0)], [1, 0, 1, 0, 0], [1, 2]),
+			([1.0, inf], [2, 0, 0, 0, 0], [2]),
+			([-inf, 1.0], [2, 0, 0, 0, 0], [2]),
+		):
+			with self.subTest(sample=sample):
+				binning = self._binning(sample)
+				self.assertEqual(binning["Absolute Frequencies Histogram"], histogram)
+				self.assertEqual(binning["Absolute Frequencies CDF"], cdf)
+
+	def testHistogramCountsNanInTheBinOfTheValueBeforeIt(self):
+		binning = self._binning([1.0, 2.0, float("nan"), 3.0])
+		self.assertEqual(binning["Absolute Frequencies Histogram"], [1, 0, 2, 0, 1])
+		self.assertEqual(binning["Absolute Frequencies CDF"], [1, 3, 4])
+
 	def testHistogramOfNonFiniteSamples(self):
 		# The bin edges of these samples are all infinite or all NaN.
 		for value in (float("-inf"), float("nan")):
