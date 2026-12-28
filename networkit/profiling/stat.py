@@ -200,19 +200,25 @@ class Stat(job.Job):
 		results["Binning"]["Intervals Histogram"] = intervalsHistogram = funcIntervals(k_Bins_Histogram)
 		intervalsCDF = funcIntervals(k_Bins_CDF)
 
+		sortedArray = np.asarray(sampleSorted, dtype=float)
+
 		def funcBinAbsoluteFrequencies(numberOfBins, intervals, comulative):
-			result = []
-			index = 0
-			for i in range(numberOfBins):
-				result.append(0)
-			for i in range(n):
-				value = sampleSorted[i]
-				while intervals[index + 1] < value:
-					index += 1
-					if comulative and index > 0:
-						result[index] = result[index-1]
-				result[index] += 1
-			return result
+			# A value belongs to the first bin whose upper edge is not smaller than it,
+			# so a value on an inner edge is counted in the lower bin (numpy.histogram
+			# counts it in the upper one). An upper edge of NaN is not smaller than any
+			# value, and a NaN value stays in the bin of the value before it.
+			upperEdges = np.array(intervals[1:], dtype=float)
+			upperEdges[np.isnan(upperEdges)] = np.inf
+			bins = np.searchsorted(np.maximum.accumulate(upperEdges), sortedArray)
+			bins[np.isnan(sortedArray)] = 0
+			bins = np.maximum.accumulate(bins)
+			result = np.zeros(numberOfBins, dtype=int)
+			np.add.at(result, bins, 1)
+			if comulative:
+				result = np.cumsum(result)
+				# The bins after the one of the last value stay empty.
+				result[bins[-1] + 1:] = 0
+			return result.tolist()
 		results["Binning"]["Absolute Frequencies Histogram"] = absoluteFrequenciesHistogram = funcBinAbsoluteFrequencies(k_Bins_Histogram, intervalsHistogram, False)
 		absoluteFrequenciesCDF = funcBinAbsoluteFrequencies(k_Bins_CDF, intervalsCDF, True)
 
