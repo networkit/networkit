@@ -1856,11 +1856,7 @@ def kCoreCommunityDetection(G, k, algo=None, inspect=True):
 	coreDec.run()
 
 	cores = coreDec.scores()
-
-	kCore = []
-	partition = coreDec.getPartition()
-	for i in range(k, partition.numberOfSubsets() + 1):
-		kCore.extend(partition.getMembers(i))
+	kCore = [u for u in G.iterNodes() if cores[u] >= k]
 
 	if len(kCore) == 0:
 		raise RuntimeError("There is no core for the specified k")

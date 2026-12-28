@@ -13,6 +13,9 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
   - `Dinic` counts the capacity of each parallel edge. Before, it saw only one of the parallel edges between two nodes.
   - `SuccessiveShortestPathMinCostFlow::run()` ignores edges with capacity 0 when it looks for a negative-cost cycle. Before, it threw `std::runtime_error` for a negative-cost cycle that no flow can use.
 
+- Community
+  - `kCoreCommunityDetection` runs on all nodes with core number at least `k`. Before, it left out the nodes with a core number above the number of distinct core numbers, so it returned a partition of only a part of the k-core or raised `RuntimeError` for a `k` that has a core.
+
 - GML I/O
   - `GMLGraphReader` now reads edge `weight` attributes and returns a weighted graph when they are present. Previously all weights were dropped. Reading a GML file throws `std::runtime_error` if an edge `weight` is not a finite number: `nan`, `inf`, a value that does not parse (such as `abc`), or a value out of range (such as `1e400`).
   - `GMLGraphWriter` now writes edge `weight` attributes for weighted graphs.

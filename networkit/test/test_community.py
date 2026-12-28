@@ -130,6 +130,22 @@ class TestCommunity(unittest.TestCase):
 		with self.assertRaises(RuntimeError) as cm:
 			kCCD = nk.community.kCoreCommunityDetection(self.LL, 1, inspect=False)	
 	
+	def testKCoreCommunityDetectionKeepsHigherCores(self):
+		# a 4-clique and a triangle joined by an edge: the core numbers are 3 and 2
+		G = nk.Graph(7)
+		for u, v in [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3), (4, 5), (4, 6), (5, 6), (0, 4)]:
+			G.addEdge(u, v)
+
+		def kCoreNodes(k):
+			with redirect_stdout(StringIO()):
+				P = nk.community.kCoreCommunityDetection(G, k, inspect=False)
+			return [u for u in G.iterNodes() if P[u] != nk.none]
+
+		self.assertListEqual(kCoreNodes(2), [0, 1, 2, 3, 4, 5, 6])
+		self.assertListEqual(kCoreNodes(3), [0, 1, 2, 3])
+		with self.assertRaisesRegex(RuntimeError, "There is no core for the specified k"):
+			nk.community.kCoreCommunityDetection(G, 4, inspect=False)
+
 	def testGraphClusteringTools(self):
 		PLMLL = nk.community.PLM(self.LL)
 		PLMLL.run()
