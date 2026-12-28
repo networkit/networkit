@@ -55,24 +55,15 @@ void SimRankScore::run() {
     initDiagonal(oldScore);
 
     std::vector<double> threadMaxDifferences(omp_get_max_threads());
+    // For the node u that a thread handles, entry b is the sum of the scores of b and each
+    // in-neighbor of u. All pairs (u, v) share it, so no pair iterates over the neighbors of u.
+    std::vector<std::vector<double>> threadPartialSums(omp_get_max_threads(),
+                                                       std::vector<double>(n));
 
-    const auto computeSum = [&](node u, node v, auto &&getRange) -> double {
-        double sum = 0.0;
-        for (node a : getRange(u)) {
-            for (node b : getRange(v)) {
-                sum += oldScore[matrixIndex(a, b)];
-            }
-        }
-        return sum;
-    };
-
-    const auto updateScoreAndDifference = [&](node u, node v, double sum, count degreeU,
-                                              count degreeV) {
-        double value = 0.0;
-        if (degreeU > 0 && degreeV > 0) {
-            value = similarityPropagationFactor * sum
-                    / (static_cast<double>(degreeU) * static_cast<double>(degreeV));
-        }
+    const auto updateScore = [&](node u, node v, double sum, count degreeU,
+                                 count degreeV) -> double {
+        const double value = similarityPropagationFactor * sum
+                             / (static_cast<double>(degreeU) * static_cast<double>(degreeV));
 
         const auto uv = matrixIndex(u, v);
         const auto vu = matrixIndex(v, u);
@@ -80,11 +71,7 @@ void SimRankScore::run() {
         newScore[uv] = value;
         newScore[vu] = value;
 
-        const double difference =
-            std::max(std::abs(value - oldScore[uv]), std::abs(value - oldScore[vu]));
-
-        const int tid = omp_get_thread_num();
-        threadMaxDifferences[tid] = std::max(threadMaxDifferences[tid], difference);
+        return std::abs(value - oldScore[uv]);
     };
 
     for (count iterations = 0; iterations < maxIterations; ++iterations) {
@@ -92,17 +79,35 @@ void SimRankScore::run() {
         std::ranges::fill(threadMaxDifferences, 0.0);
 
         initDiagonal(newScore);
-        if (G->isDirected()) {
-            G->parallelForNodePairs([&](node u, node v) {
-                const double sum = computeSum(u, v, [&](node w) { return G->inNeighborRange(w); });
-                updateScoreAndDifference(u, v, sum, G->degreeIn(u), G->degreeIn(v));
+        G->balancedParallelForNodes([&](node u) {
+            const count degreeU = G->degreeIn(u);
+            if (degreeU == 0 || u + 1 >= n)
+                return;
+
+            const int tid = omp_get_thread_num();
+            auto &partialSums = threadPartialSums[tid];
+            std::ranges::fill(partialSums, 0.0);
+            G->forInNeighborsOf(u, [&](node a) {
+                const double *scoresOfA = &oldScore[matrixIndex(a, 0)];
+                for (node b = 0; b < n; ++b) {
+                    partialSums[b] += scoresOfA[b];
+                }
             });
-        } else {
-            G->parallelForNodePairs([&](node u, node v) {
-                const double sum = computeSum(u, v, [&](node w) { return G->neighborRange(w); });
-                updateScoreAndDifference(u, v, sum, G->degree(u), G->degree(v));
-            });
-        }
+
+            double localMaxDifference = 0.0;
+            for (node v = u + 1; v < n; ++v) {
+                if (!G->hasNode(v))
+                    continue;
+                const count degreeV = G->degreeIn(v);
+                if (degreeV == 0)
+                    continue;
+                double sum = 0.0;
+                G->forInNeighborsOf(v, [&](node b) { sum += partialSums[b]; });
+                const double difference = updateScore(u, v, sum, degreeU, degreeV);
+                localMaxDifference = std::max(localMaxDifference, difference);
+            }
+            threadMaxDifferences[tid] = std::max(threadMaxDifferences[tid], localMaxDifference);
+        });
 
         oldScore.swap(newScore);
 

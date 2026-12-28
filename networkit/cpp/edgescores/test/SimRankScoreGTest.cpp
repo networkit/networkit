@@ -203,6 +203,41 @@ TEST_F(SimRankScoreGTest, testDirectedGraphUsesInNeighbors) {
     EXPECT_NEAR(simRank.score(G.edgeId(1, 2)), 0.4, 1e-12);
 }
 
+TEST_F(SimRankScoreGTest, testDirectedGraphWithDeletedNode) {
+    Graph G(6, false, true);
+    G.removeNode(2);
+    G.addEdge(0, 1);
+    G.addEdge(0, 3);
+    G.addEdge(1, 4);
+    G.addEdge(3, 4);
+    G.addEdge(3, 5);
+    G.addEdge(4, 5);
+    G.indexEdges();
+
+    SimRankScore simRank(G, 0.8, 100, 1e-12);
+    simRank.run();
+
+    // Nodes 1 and 3 share their only in-neighbor, so s(1, 3) = 0.8. Of the in-neighbor pairs of
+    // 4 and 5, only (1, 3) and (3, 3) have a nonzero score: s(4, 5) = 0.8 / 4 * (0.8 + 1).
+    EXPECT_NEAR(simRank.score(G.edgeId(4, 5)), 0.36, 1e-12);
+    EXPECT_NEAR(simRank.score(G.edgeId(3, 4)), 0.0, 1e-12);
+}
+
+TEST_F(SimRankScoreGTest, testDirectedGraphWithHigherIdSourceNode) {
+    Graph G(3, false, true);
+    G.addEdge(2, 0);
+    G.addEdge(2, 1);
+    G.addEdge(0, 1);
+    G.indexEdges();
+
+    SimRankScore simRank(G, 0.8, 100, 1e-12);
+    simRank.run();
+
+    EXPECT_NEAR(simRank.score(G.edgeId(0, 1)), 0.4, 1e-12);
+    EXPECT_NEAR(simRank.score(G.edgeId(2, 0)), 0.0, 1e-12);
+    EXPECT_NEAR(simRank.score(G.edgeId(2, 1)), 0.0, 1e-12);
+}
+
 TEST_F(SimRankScoreGTest, testResultsDoNotDependOnNumberOfThreads) {
 #ifndef _OPENMP
     GTEST_SKIP() << "OpenMP is not enabled";
