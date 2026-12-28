@@ -76,6 +76,7 @@
 namespace NetworKit {
 
 using ::testing::ElementsAre;
+using ::testing::ElementsAreArray;
 using ::testing::HasSubstr;
 using ::testing::Pair;
 using ::testing::ThrowsMessage;
@@ -1783,6 +1784,39 @@ TEST_F(CentralityGTest, testCoreDecompositionDirected) {
     EXPECT_EQ(4u, coreness[13]) << "expected coreness";
     EXPECT_EQ(3u, coreness[14]) << "expected coreness";
     EXPECT_EQ(2u, coreness[15]) << "expected coreness";
+}
+
+TEST_F(CentralityGTest, testCoreDecompositionDirectedDegreeAboveNumberOfNodes) {
+    // Each node has degree 2(n - 1) in the complete graph, except for the removed node.
+    constexpr count n = 40;
+    Graph G(n, false, true);
+    G.forNodes([&](node u) {
+        G.forNodes([&](node v) {
+            if (u != v)
+                G.addEdge(u, v);
+        });
+    });
+    G.removeNode(0);
+
+    CoreDecomposition coreDec(G);
+    coreDec.run();
+    std::vector<double> expected(n, 2.0 * (n - 2));
+    expected[0] = 0;
+    EXPECT_THAT(coreDec.scores(), ElementsAreArray(expected));
+    EXPECT_EQ(coreDec.maxCoreNumber(), 2 * (n - 2));
+}
+
+TEST_F(CentralityGTest, testCoreDecompositionParallelEdgesWithBucketQueues) {
+    // The parallel edges give nodes 0 and 1 a degree above the number of nodes.
+    constexpr count parallelEdges = 3;
+    Graph G(3);
+    for (count i = 0; i < parallelEdges; ++i)
+        G.addEdge(0, 1);
+    G.addEdge(1, 2);
+
+    CoreDecomposition coreDec(G, false, /*enforceBucketQueueAlgorithm=*/true);
+    coreDec.run();
+    EXPECT_THAT(coreDec.scores(), ElementsAre(parallelEdges, parallelEdges, 1));
 }
 
 TEST_F(CentralityGTest, testCoreDecompositionPartitionSkipsDeletedNodes) {
