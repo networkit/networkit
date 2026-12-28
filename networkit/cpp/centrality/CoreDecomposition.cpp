@@ -180,8 +180,8 @@ void CoreDecomposition::runWithBucketQueues() {
     index z = G.upperNodeIdBound();
     std::vector<node> queue(G.numberOfNodes());
     std::vector<index> nodePtr(z);
-    std::vector<index> degreeBegin(G.numberOfNodes());
     std::vector<count> degree(z); // tracks degree during algo
+    count maxDegree = 0;
 
     bool directed = G.isDirected();
 
@@ -195,8 +195,12 @@ void CoreDecomposition::runWithBucketQueues() {
         }
 
         degree[u] = deg;
-        ++degreeBegin[deg];
+        maxDegree = std::max(maxDegree, deg);
     });
+
+    // In a directed graph or with parallel edges, a degree can be larger than the number of nodes.
+    std::vector<index> degreeBegin(maxDegree + 1);
+    G.forNodes([&](node u) { ++degreeBegin[degree[u]]; });
 
     index sum = 0; // 2) exclusive in-place prefix sum
     for (index i = 0; i < degreeBegin.size(); ++i) {
