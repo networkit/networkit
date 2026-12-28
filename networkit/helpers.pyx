@@ -2,16 +2,9 @@
 
 from cython.operator cimport preincrement, dereference
 
-from libc.math cimport isnan, NAN
 from libcpp.vector cimport vector
-from libcpp.utility cimport pair
 
 import numpy as np
-
-cdef extern from "<networkit/auxiliary/Parallel.hpp>" namespace "Aux::Parallel":
-
-	void sort[Iter](Iter begin, Iter end) nogil
-	void sort[Iter, Comp](Iter begin, Iter end, Comp compare) nogil
 
 class ReducedFunctionalityWarning(Warning):
 	"Reduced networkit functionality warning"
@@ -23,8 +16,10 @@ def ranked(sample):
 
 	Given a list of numbers, this function computes the rank of each value
 	and returns a list of ranks where result[i] is the rank of
-	the i-th element in the given sample.
-	Currently used in networkit.profiling.stat.
+	the i-th element in the given sample. Ranks start at 1, and equal values
+	get their average rank. A NaN value gets the rank NaN and does not count
+	for the ranks of the other values.
+	Currently used in networkit.profiling.profiling.
 
 	Parameters
 	----------
@@ -36,43 +31,14 @@ def ranked(sample):
 	list(float)
 		Ranking of input values.
 	"""
-	cdef vector[double] result = vector[double](len(sample), 0)
-	if len(sample) == 0:
-		return result
-	cdef vector[pair[double, count]] helper = vector[pair[double, count]](len(sample))
-	cdef count finiteCount = 0
-	cdef double v
-	for i in range(len(sample)):
-		# Convert once. The sort compares this C double, so the NaN test
-		# has to use that value rather than the original Python object.
-		v = sample[i]
-		if isnan(v):
-			result[i] = NAN
-		else:
-			helper[finiteCount] = <pair[double, count]?>(v, i)
-			finiteCount += 1
-	if finiteCount == 0:
-		# Either no samples at all, or every sample is NaN; there is nothing to sort.
-		return result
-	sort(helper.begin(), helper.begin() + finiteCount)
-	cdef double value = helper[0].first
-	cdef double summ = 0.
-	cdef count length = 0
-	for i in range(finiteCount):
-		if value == helper[i].first:
-			summ += (i+1)
-			length += 1
-		else:
-			summ /= length
-			for j in range(length):
-				result[helper[i-j-1].second] = summ
-			value = helper[i].first
-			summ = i+1
-			length = 1
-	summ /= length
-	for j in range(length):
-		result[helper[finiteCount-j-1].second] = summ
-	return result
+	# Imported here: scipy.stats is slow to import, and only profiling needs it.
+	from scipy.stats import rankdata
+
+	values = np.asarray(sample, dtype=float)
+	ranks = np.full(values.shape, np.nan)
+	valid = ~np.isnan(values)
+	ranks[valid] = rankdata(values[valid])
+	return ranks.tolist()
 
 # Cython helper functions
 def stdstring(pystring):
