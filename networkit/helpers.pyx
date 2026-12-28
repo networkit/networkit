@@ -5,7 +5,6 @@ from cython.operator cimport preincrement, dereference
 from libcpp.vector cimport vector
 
 import numpy as np
-from scipy.stats import rankdata
 
 class ReducedFunctionalityWarning(Warning):
 	"Reduced networkit functionality warning"
@@ -32,6 +31,9 @@ def ranked(sample):
 	list(float)
 		Ranking of input values.
 	"""
+	# Imported here: scipy.stats is slow to import, and only profiling needs it.
+	from scipy.stats import rankdata
+
 	values = np.asarray(sample, dtype=float)
 	ranks = np.full(values.shape, np.nan)
 	valid = ~np.isnan(values)
