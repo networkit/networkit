@@ -589,20 +589,20 @@ class TestMatIO(unittest.TestCase):
             self.assertFalse(H.isWeighted())
             self.assertEqual(H.numberOfEdges(), 2)
 
+
 class TestKONECTIO(unittest.TestCase):
 
-    def test_konect_reader_malformed_files(self):
-            # Empty/truncated/garbage files used to dereference the end iterator of
-            # the memory mapped file (SIGSEGV); they must raise instead.
-            import tempfile
-            reader = nk.graphio.KONECTGraphReader()
-            for content in (b"", b"\n\n", bytes(64), b"\x00" * 8 + b"1 2\n"):
-                with self.subTest(content=content[:8]):
-                    with tempfile.NamedTemporaryFile(suffix=".konect") as f:
-                        f.write(content)
-                        f.flush()
-                        with self.assertRaises(RuntimeError):
-                            reader.read(f.name)
+    def testKonectReaderMalformedFiles(self):
+        # Empty/truncated/garbage files must raise instead of dereferencing
+        # the end iterator of the memory-mapped file.
+        reader = nk.graphio.KONECTGraphReader()
+        for content in (b"", b"\n\n", bytes(64), b"\x00" * 8 + b"1 2\n"):
+            with self.subTest(content=content[:8]):
+                with tempfile.NamedTemporaryFile(suffix=".konect") as f:
+                    f.write(content)
+                    f.flush()
+                    with self.assertRaisesRegex(RuntimeError, "No graph properties line found"):
+                        reader.read(f.name)
 
 if __name__ == "__main__":
     unittest.main()

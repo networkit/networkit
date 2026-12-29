@@ -1188,14 +1188,22 @@ TEST_F(IOGTest, testBinaryEdgeListPartitionWriterAndReader) {
 }
 
 TEST_F(IOGTest, testKONECTGraphReaderMalformedFiles) {
-    // Empty/truncated/garbage files dereferenced the end iterator of the memory
-    // mapped file (SIGSEGV). They must raise instead.
+    // Empty/truncated/garbage files must raise instead of dereferencing the
+    // end iterator of the memory-mapped file. Inputs without a properties
+    // line must report the missing mandatory line.
     KONECTGraphReader reader;
     std::string path = "output/test_malformed.konect";
-    const std::vector<std::string> contents = {"", "\n\n", std::string(64, '\0'), "%\n1 2\n"};
-    for (const auto &content : contents) {
+    for (const auto &content : {std::string(""), std::string("\n\n"), std::string(64, '\0')}) {
         std::ofstream file(path.data(), std::ios::binary | std::ios::out);
         file << content;
+        file.close();
+        EXPECT_THAT([&] { reader.read(path); },
+                    ThrowsMessage<std::runtime_error>(HasSubstr("No graph properties line found")));
+    }
+    // A tagged but truncated property section must also raise.
+    {
+        std::ofstream file(path.data(), std::ios::binary | std::ios::out);
+        file << "%\n1 2\n";
         file.close();
         EXPECT_THROW(reader.read(path), std::runtime_error);
     }
