@@ -8,6 +8,8 @@
 #include <iomanip>
 #include <iostream>
 #include <set>
+#include <utility>
+#include <vector>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -23,6 +25,11 @@
 #include <networkit/io/METISGraphReader.hpp>
 
 namespace NetworKit {
+
+using ::testing::DoubleEq;
+using ::testing::DoubleNear;
+using ::testing::ElementsAre;
+using ::testing::Pointwise;
 
 class TopClosenessGTest : public testing::TestWithParam<std::pair<bool, bool>> {
 protected:
@@ -46,6 +53,22 @@ protected:
 bool TopHarmonicClosenessGTest::useNBBound() const noexcept {
     return GetParam();
 }
+
+namespace {
+
+// Returns the top k nodes and their scores. With more threads, a node may be processed before
+// the early stop that the test is about.
+std::pair<std::vector<node>, std::vector<double>> topkSingleThreaded(const Graph &G, count k,
+                                                                     bool useNBbound) {
+    const int maxThreads = Aux::getMaxNumberOfThreads();
+    Aux::setNumberOfThreads(1);
+    TopHarmonicCloseness topHC(G, k, useNBbound);
+    topHC.run();
+    Aux::setNumberOfThreads(maxThreads);
+    return {topHC.topkNodesList(), topHC.topkScoresList()};
+}
+
+} // namespace
 
 INSTANTIATE_TEST_SUITE_P(InstantiationName, TopClosenessGTest,
                          testing::Values(std::make_pair(false, false), std::make_pair(true, false),
@@ -208,10 +231,10 @@ TEST_P(TopHarmonicClosenessGTest, testTopHarmonicClosenessLargeDiameter) {
         for (const count k : {1, 2, 7}) {
             TopHarmonicCloseness topHC(G, k, useNBBound());
             topHC.run();
-            const auto scores = topHC.topkScoresList();
-            ASSERT_EQ(scores.size(), k);
+            std::vector<double> expected;
             for (index i = 0; i < k; ++i)
-                EXPECT_NEAR(scores[i], ranking[i].second, 1e-9);
+                expected.push_back(ranking[i].second);
+            EXPECT_THAT(topHC.topkScoresList(), Pointwise(DoubleNear(1e-9), expected));
         }
     }
 }
@@ -229,15 +252,50 @@ TEST_P(TopHarmonicClosenessGTest, testTopHarmonicClosenessDirectedReachability) 
     G.addEdge(7, 9);
     G.addEdge(7, 10);
 
-    // With more threads node 0 may be processed before the early stop.
-    const int maxThreads = Aux::getMaxNumberOfThreads();
-    Aux::setNumberOfThreads(1);
-    TopHarmonicCloseness topHC(G, 1, useNBBound());
-    topHC.run();
-    Aux::setNumberOfThreads(maxThreads);
-    EXPECT_EQ(topHC.topkNodesList(), std::vector<node>{0});
+    const auto [nodes, scores] = topkSingleThreaded(G, 1, useNBBound());
+    EXPECT_THAT(nodes, ElementsAre(0));
     // 2 * (1 + 1/2 + 1/3), node 7 has only 3
-    EXPECT_NEAR(topHC.topkScoresList()[0], 11.0 / 3, 1e-9);
+    EXPECT_THAT(scores, ElementsAre(DoubleNear(11.0 / 3, 1e-9)));
+}
+
+TEST_P(TopHarmonicClosenessGTest, testTopHarmonicClosenessBoundOfLevelTwo) {
+    //  4 - 0 - 3 - 5
+    //           \ /
+    //            1      2 (isolated)
+    // The BFS from node 3 bounds the nodes at levels 1 and 2.
+    Graph G(6);
+    G.addEdge(3, 0);
+    G.addEdge(3, 1);
+    G.addEdge(4, 0);
+    G.addEdge(5, 1);
+    G.addEdge(5, 3);
+
+    const auto [nodes, scores] = topkSingleThreaded(G, 2, useNBBound());
+    EXPECT_THAT(nodes, ElementsAre(3, 0));
+    EXPECT_THAT(scores, ElementsAre(DoubleEq(3.5), DoubleEq(3.0)));
+}
+
+TEST_P(TopHarmonicClosenessGTest, testTopHarmonicClosenessBoundCountsSource) {
+    // 2 -> 1 -> 3 -> 2 is a cycle, and 2 -> 0. The level bounds must count the source of the BFS.
+    Graph G(4, false, true);
+    G.addEdge(1, 3);
+    G.addEdge(2, 0);
+    G.addEdge(2, 1);
+    G.addEdge(3, 2);
+
+    const auto [nodes, scores] = topkSingleThreaded(G, 2, useNBBound());
+    EXPECT_THAT(nodes, ElementsAre(2, 3));
+    EXPECT_THAT(scores, ElementsAre(DoubleEq(2.5), DoubleEq(2.0)));
+}
+
+TEST_P(TopHarmonicClosenessGTest, testTopHarmonicClosenessTwoNodes) {
+    // The bounds read the levels 1 and 2 of the BFS, which a graph with two nodes does not have.
+    Graph G(2, false, true);
+    G.addEdge(0, 1);
+
+    const auto [nodes, scores] = topkSingleThreaded(G, 1, useNBBound());
+    EXPECT_THAT(nodes, ElementsAre(0));
+    EXPECT_THAT(scores, ElementsAre(DoubleEq(1.0)));
 }
 
 TEST_P(TopHarmonicClosenessGTest, testTopHarmonicClosenessWithNodeList) {
