@@ -540,12 +540,12 @@ TEST_F(GraphBLASGTest, columnReductionTest) {
 }
 
 TEST_F(GraphBLASGTest, testMxMRectangularSizing) {
-    // Regression: MxM sized the SparseAccumulator by B.numberOfRows()
-    // but scatters by B's COLUMN index j — rectangular B with nCols >
-    // nRows scattered out of bounds (debug: SparseAccumulator assert
-    // abort; release: heap corruption), and temp was built with B.nRows
-    // columns instead of B.nCols (inconformable with C). A(2,3) all-ones
-    // times B(3,5) all-ones = C(2,5) all-3s.
+    // MxM sizes the SparseAccumulator by B's column count and scatters by
+    // the COLUMN index j; sizing it by B.numberOfRows() made rectangular B
+    // with nCols > nRows scatter out of bounds (debug: SparseAccumulator
+    // assert abort; release: heap corruption), and building temp with
+    // B.nRows columns instead of B.nCols is inconformable with C.
+    // A(2,3) all-ones times B(3,5) all-ones = C(2,5) all-3s.
     std::vector<Triplet> aTrip, bTrip;
     for (NetworKit::index i = 0; i < 2; i++)
         for (NetworKit::index j = 0; j < 3; j++)
