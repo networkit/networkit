@@ -288,11 +288,9 @@ static_assert(std::same_as<Cover, GenericCover<index>>);
 class GenericCoverEdgeGTest : public ::testing::Test {};
 
 TEST_F(GenericCoverEdgeGTest, testDegenerateCoversDoNotCrash) {
-    // Regression: degenerate covers had inconsistent state — the default
-    // cover claims 1 element (z=0 -> numberOfElements()==z+1) while data is
-    // empty, and Cover(0) underflows the z member to 2^64-1. Iterations
-    // bounded by z read data out of bounds (SIGSEGV); they are now bounded
-    // by data.size().
+    // Degenerate covers: the default cover claims 1 element (z=0 ->
+    // numberOfElements()==z+1) while data is empty, and Cover(0) underflows
+    // the z member to 2^64-1; iterations are bounded by data.size().
     Cover def;
     EXPECT_EQ(def.numberOfSubsets(), 0);
     EXPECT_FALSE(def.contains(0));
@@ -306,9 +304,8 @@ TEST_F(GenericCoverEdgeGTest, testDegenerateCoversDoNotCrash) {
 }
 
 TEST_F(GenericCoverEdgeGTest, testCoreDecompositionEmptyGraphCover) {
-    // Regression: CoreDecomposition::getCover() on an empty graph returned
-    // a Cover(0)-state cover whose z member underflowed; a subsequent
-    // numberOfSubsets() read data out of bounds (SIGSEGV).
+    // CoreDecomposition::getCover() on an empty graph returns a degenerate
+    // Cover(0)-state cover; numberOfSubsets() must stay in bounds.
     Graph G(0);
     CoreDecomposition cd(G);
     cd.run();
