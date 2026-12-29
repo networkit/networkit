@@ -5,6 +5,8 @@
  *      Author: Christian Staudt
  */
 
+#include <stdexcept>
+
 #include <networkit/auxiliary/Random.hpp>
 #include <networkit/generators/StochasticBlockmodel.hpp>
 
@@ -29,12 +31,11 @@ StochasticBlockmodel::StochasticBlockmodel(count n, count nBlocks,
     if (membership.size() != n) {
         throw std::runtime_error("membership list must be of size nNodes");
     }
-    // generate() asserted the membership range (debug-only); release builds
-    // threw std::out_of_range from inside forNodePairs with a partially
-    // built graph. Validate up front.
+    // Out-of-range membership values would throw std::out_of_range from
+    // inside forNodePairs with a partially built graph; validate up front.
     for (const auto &m : membership) {
-        if (m >= static_cast<index>(nBlocks)) {
-            throw std::runtime_error("membership values must be in [0, nBlocks)");
+        if (m < 0 || m >= static_cast<index>(nBlocks)) {
+            throw std::invalid_argument("membership values must be in [0, nBlocks)");
         }
     }
 }
