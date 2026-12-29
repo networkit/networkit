@@ -3169,15 +3169,19 @@ TEST_F(CentralityGTest, testComplexPathsAllNodes) {
     }
 }
 
-
 TEST_F(CentralityGTest, testDynKatzInvalidK) {
-    // k = 0 left an empty active ranking (assert / OOB read of activeRanking[k-1]
-    // in run()); k > numberOfNodes() overran the partial sort. Both now throw.
+    using ::testing::HasSubstr;
+    using ::testing::ThrowsMessage;
+
+    // DynKatzCentrality requires 1 <= k <= numberOfNodes(); the constructor
+    // rejects k = 0 and k > numberOfNodes().
     Graph G(6, false, false);
     for (node u = 0; u < 5; ++u)
         G.addEdge(u, u + 1);
-    EXPECT_THROW(DynKatzCentrality(G, 0), std::invalid_argument);
-    EXPECT_THROW(DynKatzCentrality(G, 7), std::invalid_argument);
+    EXPECT_THAT([&] { DynKatzCentrality(G, 0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("k must be between")));
+    EXPECT_THAT([&] { DynKatzCentrality(G, 7); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("k must be between")));
     DynKatzCentrality gen(G, 2, true, 0.5);
     gen.run();
 }

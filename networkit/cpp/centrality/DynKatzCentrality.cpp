@@ -11,6 +11,8 @@
 #include <omp.h>
 #include <span>
 
+#include <stdexcept>
+
 #include <networkit/auxiliary/NumericTools.hpp>
 #include <networkit/auxiliary/Timer.hpp>
 #include <networkit/centrality/DynKatzCentrality.hpp>
