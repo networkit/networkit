@@ -226,9 +226,9 @@ TYPED_TEST(METISGraphIOGTest, testReadSkipsParallelEdges) {
                                                                          "1 1\n"
                                                                          "1\n");
     const GraphT G = GenericMETISGraphReader<GraphT>{}.read(path);
-    EXPECT_EQ(G.degree(NodeT{0}), 2);
-    EXPECT_EQ(G.degree(NodeT{1}), 1);
-    EXPECT_EQ(G.degree(NodeT{2}), 1);
+    EXPECT_EQ(G.degree(NodeT{0}), count{2});
+    EXPECT_EQ(G.degree(NodeT{1}), count{1});
+    EXPECT_EQ(G.degree(NodeT{2}), count{1});
 }
 
 TYPED_TEST(METISGraphIOGTest, testReadThrowsIfNodeIdTooLarge) {
