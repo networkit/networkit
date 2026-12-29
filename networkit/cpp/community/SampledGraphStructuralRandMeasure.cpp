@@ -18,9 +18,9 @@ SampledGraphStructuralRandMeasure::SampledGraphStructuralRandMeasure(count maxSa
 
 double SampledGraphStructuralRandMeasure::getDissimilarity(const Graph &G, const Partition &first,
                                                            const Partition &second) {
-    // was debug-only asserts; release builds proceeded into
-    // Aux::Random::integer(z - 1) with z <= 1 (UB) or spun forever in the
-    // uncapped sampling loop (edgeless graphs never satisfy degree(u) > 0).
+    // The sampling loop draws live nodes with degree > 0; an empty graph,
+    // out-of-range maxSamples, or partially assigned partitions make it read
+    // out of bounds or spin, so reject them up front.
     if (G.numberOfNodes() == 0) {
         throw std::invalid_argument(
             "SampledGraphStructuralRandMeasure: the graph must have at least one node");
@@ -29,8 +29,8 @@ double SampledGraphStructuralRandMeasure::getDissimilarity(const Graph &G, const
         throw std::invalid_argument(
             "SampledGraphStructuralRandMeasure: maxSamples must be within (0, numberOfEdges)");
     }
-    if (first.numberOfElements() < G.upperNodeIdBound() ||
-        second.numberOfElements() < G.upperNodeIdBound()) {
+    if (first.numberOfElements() < G.upperNodeIdBound()
+        || second.numberOfElements() < G.upperNodeIdBound()) {
         throw std::invalid_argument(
             "SampledGraphStructuralRandMeasure: partitions must cover all node ids");
     }
@@ -54,9 +54,8 @@ double SampledGraphStructuralRandMeasure::getDissimilarity(const Graph &G, const
     count attempts = 0;
     while (nSamples < maxSamples) {
         if (++attempts > maxAttempts) {
-            throw std::runtime_error(
-                "SampledGraphStructuralRandMeasure: sampling failed to draw "
-                "enough valid edges");
+            throw std::runtime_error("SampledGraphStructuralRandMeasure: sampling failed to draw "
+                                     "enough valid edges");
         }
         node u = Aux::Random::integer(z - 1);
         if (G.hasNode(u) && (G.degree(u) > 0)) {

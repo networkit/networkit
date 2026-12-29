@@ -29,6 +29,14 @@ public:
      */
     SampledGraphStructuralRandMeasure(count maxSamples);
 
+    /**
+     * Computes the dissimilarity of the two partitions.
+     *
+     * @throws std::invalid_argument if the graph is empty, maxSamples is out
+     * of range, or a partition does not assign every node id.
+     * @throws std::runtime_error if the sampling loop fails to draw enough
+     * valid samples.
+     */
     double getDissimilarity(const Graph &G, const Partition &first,
                             const Partition &second) override;
 
