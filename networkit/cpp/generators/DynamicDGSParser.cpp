@@ -57,7 +57,7 @@ void DynamicDGSParser::generate() {
 
     while (std::getline(dgsFile, line)) {
         // skip blank/whitespace-only lines (split yields no tokens;
-        // indexing split[0] was an out-of-bounds read)
+        // indexing split[0] reads out of bounds)
         if (line.find_first_not_of(" \t\r\n") == std::string::npos) {
             continue;
         }

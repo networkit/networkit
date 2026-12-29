@@ -5,6 +5,9 @@
  *      Author: cls
  */
 
+#include <stdexcept>
+
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/auxiliary/Log.hpp>
@@ -16,6 +19,9 @@
 #include <networkit/dynamics/GraphUpdater.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class DynamicsGTest : public testing::Test {};
 
@@ -67,10 +73,10 @@ TEST_F(DynamicsGTest, testDGSStreamParser) {
 }
 
 TEST_F(DynamicsGTest, testDGSStreamParserMalformedLines) {
-    // Regression: blank lines indexed split[0] out of bounds and
-    // token-short / malformed lines indexed split[1..4] and the nested
-    // weight-'='-splits unchecked (UB in BOTH builds). Blank lines are
-    // skipped now; malformed lines throw std::runtime_error.
+    // Blank lines index split[0] out of bounds and token-short / malformed
+    // lines index split[1..4] and the nested weight-'='-splits unchecked
+    // (UB in BOTH builds); the parsers skip blank lines and throw
+    // std::runtime_error on malformed lines.
     {
         std::ofstream f("output/dgs_blank.dgs");
         f << "DGS004\nblank-line test\n\n   \nst\n\nan a\n\nae edge1 a b\n\nst\n";
@@ -85,28 +91,32 @@ TEST_F(DynamicsGTest, testDGSStreamParserMalformedLines) {
         f << "DGS004\ndesc\nan\nst\n";
         f.close();
         DGSStreamParser parser("output/dgs_bad_an.dgs");
-        EXPECT_THROW(parser.getStream(), std::runtime_error);
+        EXPECT_THAT([&] { parser.getStream(); },
+                    ThrowsMessage<std::runtime_error>(HasSubstr(".DGS file")));
     }
     {
         std::ofstream f("output/dgs_bad_ce.dgs");
         f << "DGS004\ndesc\nan a\nan b\nce edge1\nst\n";
         f.close();
         DGSStreamParser parser("output/dgs_bad_ce.dgs");
-        EXPECT_THROW(parser.getStream(), std::runtime_error);
+        EXPECT_THAT([&] { parser.getStream(); },
+                    ThrowsMessage<std::runtime_error>(HasSubstr(".DGS file")));
     }
     {
         std::ofstream f("output/dgs_bad_weight.dgs");
         f << "DGS004\ndesc\nan a\nan b\nae edge1 a b weight\nst\n";
         f.close();
         DGSStreamParser parser("output/dgs_bad_weight.dgs");
-        EXPECT_THROW(parser.getStream(), std::runtime_error);
+        EXPECT_THAT([&] { parser.getStream(); },
+                    ThrowsMessage<std::runtime_error>(HasSubstr(".DGS file")));
     }
     {
         std::ofstream f("output/dgs_bad_de.dgs");
         f << "DGS004\ndesc\nan a\nan b\nae edge1 a b\nde edge1x\nst\n";
         f.close();
         DGSStreamParser parser("output/dgs_bad_de.dgs");
-        EXPECT_THROW(parser.getStream(), std::runtime_error);
+        EXPECT_THAT([&] { parser.getStream(); },
+                    ThrowsMessage<std::runtime_error>(HasSubstr(".DGS file")));
     }
 }
 
