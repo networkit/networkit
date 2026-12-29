@@ -331,7 +331,7 @@ class TestDistance(unittest.TestCase):
 					self.assertIsInstance(algoDyn.modified(), bool)
 
 	def testPrunedLandmarkLabelingInvalidNodes(self):
-		# query() must not read out of bounds for nodes that are not in the graph
+		# query() rejects nodes that are not in the graph.
 		g = nk.Graph(6)
 		g.addEdge(0, 1)
 		g.addEdge(1, 2)
@@ -340,14 +340,15 @@ class TestDistance(unittest.TestCase):
 			pll = cls(g)
 			pll.run()
 			self.assertEqual(pll.query(0, 2), 2)
-			with self.assertRaises(ValueError):
+			with self.assertRaisesRegex(ValueError, "not in the graph"):
 				pll.query(3, 0)
-			with self.assertRaises(ValueError):
+			with self.assertRaisesRegex(ValueError, "not in the graph"):
 				pll.query(0, 3)
-			with self.assertRaises(ValueError):
+			with self.assertRaisesRegex(ValueError, "not in the graph"):
 				pll.query(0, 100)
-			with self.assertRaises(ValueError):
+			with self.assertRaisesRegex(ValueError, "not in the graph"):
 				pll.query(100, 0)
+
 	def testPrunedLandmarkLabeling(self):
 		for g in self.genERGraphs():
 			pll = nk.distance.PrunedLandmarkLabeling(g)

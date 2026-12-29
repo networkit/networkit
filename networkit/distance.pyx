@@ -1757,6 +1757,8 @@ cdef class PrunedLandmarkLabeling(Algorithm):
 
 		Returns the shortest-path distance between the two nodes.
 
+		Raises ValueError if u or v is not in the graph.
+
 		Parameters
 		----------
 		u : node
@@ -1809,6 +1811,8 @@ cdef class DynPrunedLandmarkLabeling(Algorithm, DynAlgorithm):
 		query(u, v)
 
 		Returns the shortest-path distance between the two nodes.
+
+		Raises ValueError if u or v is not in the graph.
 
 		Parameters
 		----------
