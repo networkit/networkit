@@ -192,6 +192,29 @@ TEST_P(TopHarmonicClosenessGTest, testTopHarmonicCloseness) {
     }
 }
 
+TEST_P(TopHarmonicClosenessGTest, testTopHarmonicClosenessLargeDiameter) {
+    // A path with a branch at every third node has many levels and many ties.
+    for (const bool isDirected : {false, true}) {
+        Graph G(40, false, isDirected);
+        for (node u = 0; u + 1 < 30; ++u)
+            G.addEdge(u, u + 1);
+        for (node u = 30; u < 40; ++u)
+            G.addEdge((u - 30) * 3, u);
+
+        HarmonicCloseness reference(G, false);
+        reference.run();
+        const auto ranking = reference.ranking();
+        for (const count k : {1, 2, 7}) {
+            TopHarmonicCloseness topHC(G, k, useNBBound());
+            topHC.run();
+            const auto scores = topHC.topkScoresList();
+            ASSERT_EQ(scores.size(), k);
+            for (index i = 0; i < k; ++i)
+                EXPECT_NEAR(scores[i], ranking[i].second, 1e-9);
+        }
+    }
+}
+
 TEST_P(TopHarmonicClosenessGTest, testTopHarmonicClosenessWithNodeList) {
     METISGraphReader reader;
     Graph G = reader.read("input/lesmis.graph");

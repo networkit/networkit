@@ -165,8 +165,9 @@ void TopHarmonicCloseness::runNBcut() {
 }
 
 void TopHarmonicCloseness::runNBbound() {
+    // bfsbound always reads levels 1 and 2, even if the graph has fewer nodes.
     numberOfNodesAtLevelGlobal.resize(omp_get_max_threads(),
-                                      std::vector<count>(G->numberOfNodes(), 0));
+                                      std::vector<count>(G->numberOfNodes() + 2, 0));
     nodesAtLevelGlobal.resize(omp_get_max_threads(),
                               std::vector<std::vector<count>>(G->numberOfNodes()));
     nodesAtCurrentLevelGlobal.resize(omp_get_max_threads());
@@ -194,7 +195,7 @@ void TopHarmonicCloseness::runNBbound() {
         omp_set_lock(&lock);
         if (!prioQ.empty()) {
             u = prioQ.extract_top();
-            if (topKNodes.size() == k && hCloseness[u] <= hCloseness[topKNodesPQ.top()]) {
+            if (topKNodesPQ.size() == k && hCloseness[u] < hCloseness[topKNodesPQ.top()]) {
                 stop.store(true, std::memory_order_relaxed);
                 u = none;
             }
@@ -392,6 +393,7 @@ void TopHarmonicCloseness::bfsbound(node source) {
         ++level;
         std::swap(q1, q2);
     } while (!q1.empty());
+    level = nodesAtLevel.size();
 
     const double nearNodes = 1. + numberOfNodesAtLevel[1] + numberOfNodesAtLevel[2];
     double farNodes = 0;
@@ -425,7 +427,9 @@ void TopHarmonicCloseness::bfsbound(node source) {
 
     // Update bound for vertices at level >= 2
     for (int64_t i = 2; i < static_cast<int64_t>(level); ++i) {
-        for (int64_t j = 0; j < static_cast<int64_t>(level); ++j) {
+        // The source is not included in numberOfNodesAtLevel.
+        levelBound = G->isDirected() ? 0.5 : 1. / static_cast<double>(i);
+        for (int64_t j = 1; j < static_cast<int64_t>(level); ++j) {
             double denominator = 2;
             if (G->isDirected())
                 denominator = j - i > 2 ? static_cast<double>(j - i) : denominator;
@@ -434,12 +438,10 @@ void TopHarmonicCloseness::bfsbound(node source) {
             levelBound += static_cast<double>(numberOfNodesAtLevel[j]) / denominator;
         }
 
-        if (static_cast<size_t>(i) <= nodesAtLevel.size()) {
-            omp_set_lock(&lock);
-            for (node y : nodesAtLevel[i - 1])
-                updateBound(y);
-            omp_unset_lock(&lock);
-        }
+        omp_set_lock(&lock);
+        for (node y : nodesAtLevel[i])
+            updateBound(y);
+        omp_unset_lock(&lock);
     }
 }
 
