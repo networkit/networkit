@@ -594,10 +594,9 @@ TEST_F(IOGTest, testCoverReader) {
 }
 
 TEST_F(IOGTest, testCoverReaderThrowsOnOutOfRangeNodeId) {
-    // Regression (io audit H4): node ids from the cover file went
-    // straight into addToSubset — data[e] OOB write in release
-    // (assert-only in debug). EdgeListCoverReader already validates;
-    // this reader didn't.
+    // Node ids from the cover file must be within the graph's id range;
+    // the reader rejects out-of-range ids (EdgeListCoverReader validates
+    // likewise).
     Graph G(3);
     G.addEdge(0, 1);
     {
@@ -605,7 +604,8 @@ TEST_F(IOGTest, testCoverReaderThrowsOnOutOfRangeNodeId) {
         malformed << "0 1\n2 99999\n";
     }
     CoverReader reader;
-    EXPECT_THROW(reader.read("output/coverReader_malformed.cover", G), std::runtime_error);
+    EXPECT_THAT([&] { reader.read("output/coverReader_malformed.cover", G); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("Node id in the input too large")));
 }
 
 TEST_F(IOGTest, testCoverWriter) {
