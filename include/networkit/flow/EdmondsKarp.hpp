@@ -72,6 +72,7 @@ public:
      *
      * @param eid The id of the edge
      * @return The flow on the edge identified by eid
+     * @throws std::invalid_argument if @a eid is out of range.
      */
     edgeweight getFlow(edgeid eid) const {
         assureFinished();

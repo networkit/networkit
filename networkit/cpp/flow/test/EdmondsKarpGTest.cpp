@@ -8,6 +8,8 @@
 #include <gmock/gmock-matchers.h>
 #include <gtest/gtest.h>
 
+#include <stdexcept>
+
 #include <networkit/flow/EdmondsKarp.hpp>
 #include <networkit/graph/Graph.hpp>
 
@@ -416,10 +418,14 @@ TEST_F(EdmondsKarpGTest, testUndirectedSourceEqualsSink) {
     solver.run();
 
     EXPECT_DOUBLE_EQ(0, solver.getMaxFlow());
+}
+
 TEST_F(EdmondsKarpGTest, testGetFlowBoundsChecked) {
-    // Regression: getFlow(eid) indexed flow[] without a bound check (OOB
-    // read) and getFlow(u, v) passed invalid nodes to edgeId ->
-    // indexInOutEdgeArray read outEdges[u] out of bounds.
+    using ::testing::HasSubstr;
+    using ::testing::ThrowsMessage;
+
+    // getFlow validates the edge id and the node membership before
+    // indexing.
     Graph G(4);
     G.addEdge(0, 1);
     G.addEdge(1, 2);
@@ -429,9 +435,12 @@ TEST_F(EdmondsKarpGTest, testGetFlowBoundsChecked) {
 
     EXPECT_NO_THROW(ek.getFlow(G.edgeId(0, 1)));
     EXPECT_DOUBLE_EQ(1.0, ek.getFlow(0, 1)); // normalized (u,v) path: max flow = 1
-    EXPECT_THROW(ek.getFlow(1000), std::invalid_argument);
-    EXPECT_THROW(ek.getFlow(999, 0), std::invalid_argument);
-    EXPECT_THROW(ek.getFlow(0, 999), std::invalid_argument);
+    EXPECT_THAT([&] { ek.getFlow(1000); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("edge id out of range")));
+    EXPECT_THAT([&] { ek.getFlow(999, 0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("node is not in the graph")));
+    EXPECT_THAT([&] { ek.getFlow(0, 999); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("node is not in the graph")));
 }
 
 } /* namespace NetworKit */

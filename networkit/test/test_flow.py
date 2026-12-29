@@ -414,8 +414,7 @@ class TestSuccessiveShortestPathMinCostFlow(unittest.TestCase):
 		self._check_flow_conservation(G, flow, supply)
 
 	def testEdmondsKarpGetFlowBounds(self):
-		# Regression: getFlow(eid) had no bound check (OOB read);
-		# getFlow(u, v) with invalid nodes reached edgeId OOB.
+		# getFlow validates the edge id and the node membership.
 		G = nk.Graph(4)
 		G.addEdge(0, 1)
 		G.addEdge(1, 2)
@@ -423,9 +422,22 @@ class TestSuccessiveShortestPathMinCostFlow(unittest.TestCase):
 		ek = nk.flow.EdmondsKarp(G, 0, 2)
 		ek.run()
 		self.assertEqual(ek.getFlow(0, 1), 1.0)  # normalized (u,v) path
-		self.assertRaises(ValueError, ek.getFlow, 1000)
-		self.assertRaises(ValueError, ek.getFlow, 999, 0)
-		self.assertRaises(ValueError, ek.getFlow, 0, 999)
+		self.assertRaisesRegex(ValueError, "edge id out of range", ek.getFlow, 1000)
+		self.assertRaisesRegex(ValueError, "node is not in the graph", ek.getFlow, 999, 0)
+		self.assertRaisesRegex(ValueError, "node is not in the graph", ek.getFlow, 0, 999)
+
+	def testEdmondsKarpAccessorsBeforeRunRaise(self):
+		# Accessors called before run() propagate the assureFinished error
+		# to Python as RuntimeError.
+		G = nk.Graph(4)
+		for e in [(0, 1), (1, 2), (2, 3), (3, 0)]:
+			G.addEdge(*e)
+		G.indexEdges()
+		ek = nk.flow.EdmondsKarp(G, 0, 3)
+		self.assertRaisesRegex(RuntimeError, "run must be called first", ek.getMaxFlow)
+		self.assertRaisesRegex(RuntimeError, "run must be called first", ek.getFlow, 0)
+		ek.run()
+		self.assertGreaterEqual(ek.getMaxFlow(), 1.0)
 
 if __name__ == "__main__":
 	unittest.main()
