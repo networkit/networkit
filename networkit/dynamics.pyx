@@ -222,6 +222,8 @@ cdef class DGSWriter:
 
 		Stores a graph event stream in a file (DGS format).
 
+		Raises RuntimeError if the file cannot be opened.
+
 		Parameters
 		----------
 		stream : list(networkit.dynamics.GraphEvent)

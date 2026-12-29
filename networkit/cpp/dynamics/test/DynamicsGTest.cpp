@@ -5,7 +5,12 @@
  *      Author: cls
  */
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
+
+#include <fstream>
+#include <stdexcept>
+#include <string>
 
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/dynamics/DGSStreamParser.hpp>
@@ -16,6 +21,9 @@
 #include <networkit/dynamics/GraphUpdater.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class DynamicsGTest : public testing::Test {};
 
@@ -238,10 +246,8 @@ TEST_F(DynamicsGTest, testGraphDifferenceDirectedWeighted) {
 }
 
 TEST_F(DynamicsGTest, testGraphDifferenceNodeAdditionIds) {
-    // Regression: GraphDifference emitted NODE_ADDITION events without an
-    // id (every other emitter carries one), so DGSWriter wrote
-    // "an <none>" — garbage, unroundtrippable output. The writer also
-    // ignored open failures.
+    // GraphDifference emits NODE_ADDITION events carrying the created node
+    // id, and DGSWriter raises on unwritable paths.
     Graph G1(2);
     G1.addEdge(0, 1);
     Graph G2(4);
@@ -256,7 +262,7 @@ TEST_F(DynamicsGTest, testGraphDifferenceNodeAdditionIds) {
     bool sawAdditionWithId3 = false;
     for (const auto &ev : edits) {
         if (ev.type == GraphEvent::NODE_ADDITION) {
-            EXPECT_NE(ev.u, none); // every addition carries its id now
+            EXPECT_NE(ev.u, none); // every addition carries its id
             if (ev.u == 3) {
                 sawAdditionWithId3 = true;
             }
@@ -283,9 +289,9 @@ TEST_F(DynamicsGTest, testGraphDifferenceNodeAdditionIds) {
     EXPECT_FALSE(sawNone);
 
     // unwritable path must raise, not fail silently
-    EXPECT_THROW(writer.write(const_cast<std::vector<GraphEvent> &>(edits),
-                              "/nonexistent_dir_xyz/out.dgs"),
-                 std::runtime_error);
+    auto badPath = "/nonexistent_dir_xyz/out.dgs";
+    EXPECT_THAT([&] { writer.write(const_cast<std::vector<GraphEvent> &>(edits), badPath); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("could not open file")));
 }
 
 } /* namespace NetworKit */

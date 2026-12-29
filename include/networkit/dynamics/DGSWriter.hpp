@@ -21,6 +21,11 @@ class DGSWriter final {
 public:
     DGSWriter() = default;
 
+    /**
+     * Writes the event stream to a DGS file.
+     *
+     * @throws std::runtime_error if the file cannot be opened.
+     */
     void write(std::vector<GraphEvent> &stream, std::string_view path);
 };
 
