@@ -9,6 +9,8 @@
 #include <omp.h>
 #include <ranges>
 
+#include <stdexcept>
+
 #include <networkit/auxiliary/Random.hpp>
 #include <networkit/centrality/GedWalk.hpp>
 #include <networkit/graph/GraphTools.hpp>
@@ -30,9 +32,9 @@ GedWalk::GedWalk(const Graph &graph, count k, double initEpsilon, double alpha, 
 
     if (G->isWeighted()) {
         // Validate BEFORE the parallel region (an exception escaping an OMP
-        // region calls std::terminate). This was a debug-only per-edge
-        // assert; release builds proceeded with invalid bounds (silently
-        // wrong group scores).
+        // region calls std::terminate); a per-edge assert would be
+        // debug-only, and release builds would proceed with invalid bounds
+        // (silently wrong group scores).
         bool weightsInRange = true;
         G->forEdges([&](node, node, const edgeweight ew) {
             if (ew < 0.0 || ew > 1.0) {
@@ -40,9 +42,8 @@ GedWalk::GedWalk(const Graph &graph, count k, double initEpsilon, double alpha, 
             }
         });
         if (!weightsInRange) {
-            throw std::invalid_argument(
-                "Error: GedWalk requires edge weights within [0, 1] "
-                "(normalize the weights).");
+            throw std::invalid_argument("Error: GedWalk requires edge weights within [0, 1] "
+                                        "(normalize the weights).");
         }
     }
 
@@ -139,13 +140,12 @@ void GedWalk::init() {
     }
 
     // The bound formulas divide by (1 - alpha * bound); validate at
-    // construction time (this was a debug-only assert in scoreOfGroup —
-    // release builds silently produced negative/undefined bounds).
+    // construction time — a debug-only assert in scoreOfGroup would not
+    // protect release builds (silently negative/undefined bounds).
     const double alphaBound =
         boundStrategy == BoundStrategy::SPECTRAL
             ? sigmaMax
-            : (boundStrategy == BoundStrategy::GEOMETRIC ? degInMax
-                                                         : degOutMax + degInMax);
+            : (boundStrategy == BoundStrategy::GEOMETRIC ? degInMax : degOutMax + degInMax);
     if (alpha * alphaBound >= 1.0) {
         throw std::invalid_argument(
             "Error: alpha too large for the guaranteed bounds "
