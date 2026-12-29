@@ -48,8 +48,7 @@ std::vector<std::pair<node, node>> MissingLinksFinder::findAtDistance(count k) {
 
 std::vector<std::pair<node, node>> MissingLinksFinder::findFromNode(node u, count k) {
     if (!G->hasNode(u)) {
-        throw std::invalid_argument(
-            "MissingLinksFinder::findFromNode: node is not in the graph");
+        throw std::invalid_argument("MissingLinksFinder::findFromNode: node is not in the graph");
     }
     std::vector<std::pair<node, node>> missingLinks;
     std::vector<bool> visited;
