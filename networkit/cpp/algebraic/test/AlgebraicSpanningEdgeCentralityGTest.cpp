@@ -6,7 +6,9 @@
  */
 
 #include <cmath>
+#include <stdexcept>
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/algebraic/CSRMatrix.hpp>
@@ -16,6 +18,9 @@
 #include <networkit/io/METISGraphReader.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class AlgebraicSpanningEdgeCentralityGTest : public testing::Test {};
 
@@ -101,22 +106,24 @@ TEST_F(AlgebraicSpanningEdgeCentralityGTest, testOnRealGraphs) {
 }
 
 TEST_F(AlgebraicSpanningEdgeCentralityGTest, testHoleGraphThrows) {
-    // Regression (audit MED-8): rhs/solutions were sized by
-    // numberOfNodes() but indexed by ORIGINAL node ids — OOB on hole
+    // rhs/solutions are sized by upperNodeIdBound(); sizing them by
+    // numberOfNodes() while indexing by ORIGINAL node ids is OOB on hole
     // graphs (debug: Vector::operator[] assert; release: heap
     // corruption). Additionally, setupConnected's connectivity check
     // roundtrips the Laplacian through matrixToGraph, which
     // reconstructs deleted nodes as isolated nodes (multi-component
     // assert in debug; singular solve in release) — hole graphs are
-    // now rejected at the entry instead.
+    // rejected at the entry instead.
     Graph G(6);
     G.addEdge(1, 2);
     G.addEdge(2, 3);
     G.removeNode(0); // hole: live ids 1..3, numberOfNodes()=3 < upper=6
 
     AlgebraicSpanningEdgeCentrality<CSRMatrix> alg(G);
-    EXPECT_THROW(alg.run(), std::invalid_argument);
-    EXPECT_THROW(alg.runApproximation(), std::invalid_argument);
+    EXPECT_THAT([&] { alg.run(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("AlgebraicSpanningEdgeCentrality")));
+    EXPECT_THAT([&] { alg.runApproximation(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("AlgebraicSpanningEdgeCentrality")));
 }
 
 TEST_F(AlgebraicSpanningEdgeCentralityGTest, testTooFewNodesThrows) {
@@ -125,8 +132,10 @@ TEST_F(AlgebraicSpanningEdgeCentralityGTest, testTooFewNodesThrows) {
     // (log2(0) -> -inf count conversion; 1/sqrt(0)).
     Graph G(1);
     AlgebraicSpanningEdgeCentrality<CSRMatrix> alg(G);
-    EXPECT_THROW(alg.run(), std::invalid_argument);
-    EXPECT_THROW(alg.runApproximation(), std::invalid_argument);
+    EXPECT_THAT([&] { alg.run(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("AlgebraicSpanningEdgeCentrality")));
+    EXPECT_THAT([&] { alg.runApproximation(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("AlgebraicSpanningEdgeCentrality")));
 }
 
 } /* namespace NetworKit */

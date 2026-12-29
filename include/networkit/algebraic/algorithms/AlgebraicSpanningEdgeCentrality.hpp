@@ -36,11 +36,15 @@ public:
 
     /**
      * Compute spanning edge centrality exactly.
+     * @throws std::invalid_argument if the graph has fewer than 2 nodes or
+     *  contains deleted nodes.
      */
     void run() override;
 
     /**
      * Approximate spanning edge centrality scores with the Johnson-Lindenstrauss transform.
+     * @throws std::invalid_argument if the graph has fewer than 2 nodes or
+     *  contains deleted nodes.
      */
     void runApproximation();
 
@@ -64,9 +68,8 @@ void AlgebraicSpanningEdgeCentrality<Matrix>::run() {
     // singular/disconnected solve in release. Supporting holes would
     // need MaxentStress-style compaction.
     if (G.numberOfNodes() != G.upperNodeIdBound()) {
-        throw std::invalid_argument(
-            "AlgebraicSpanningEdgeCentrality: graphs with deleted nodes "
-            "are not supported");
+        throw std::invalid_argument("AlgebraicSpanningEdgeCentrality: graphs with deleted nodes "
+                                    "are not supported");
     }
     const count n = G.upperNodeIdBound();
     const count m = G.numberOfEdges();
@@ -105,9 +108,8 @@ void AlgebraicSpanningEdgeCentrality<Matrix>::runApproximation() {
     // Hole graphs: see run() (matrixToGraph roundtrip in
     // setupConnected loses hole information).
     if (G.numberOfNodes() != G.upperNodeIdBound()) {
-        throw std::invalid_argument(
-            "AlgebraicSpanningEdgeCentrality: graphs with deleted nodes "
-            "are not supported");
+        throw std::invalid_argument("AlgebraicSpanningEdgeCentrality: graphs with deleted nodes "
+                                    "are not supported");
     }
     const count n = G.upperNodeIdBound();
     const count m = G.numberOfEdges();
