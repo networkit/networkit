@@ -414,10 +414,8 @@ class TestSuccessiveShortestPathMinCostFlow(unittest.TestCase):
 		self._check_flow_conservation(G, flow, supply)
 
 	def testGetFlowAttributeIndexOutOfBoundsRaises(self):
-		# Regression (pyx except+ audit): _EdgeDoubleAttribute.get was
-		# declared without 'except +' — the C++ checkIndex runtime_error
-		# (Attributes.hpp) escaped Cython → std::terminate instead of a
-		# catchable RuntimeError.
+		# _EdgeDoubleAttribute.get propagates the C++ checkIndex error to
+		# Python as RuntimeError.
 		G = self._make_graph(4, weighted=True, directed=True, index_edges=True)
 		capacities = G.attachEdgeAttribute(self.CAPACITY, float)
 		supply = G.attachNodeAttribute(self.SUPPLY, float)
@@ -433,10 +431,9 @@ class TestSuccessiveShortestPathMinCostFlow(unittest.TestCase):
 		flow = solver.getFlow()
 		# valid indices still work
 		self.assertIsInstance(flow[0], float)
-		# out-of-range index → RuntimeError (was: std::terminate)
-		with self.assertRaises(RuntimeError):
+		# out-of-range index → RuntimeError
+		with self.assertRaisesRegex(RuntimeError, "Invalid attribute value"):
 			flow[999]
-
 
 if __name__ == "__main__":
 	unittest.main()
