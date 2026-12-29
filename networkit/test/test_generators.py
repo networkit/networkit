@@ -271,10 +271,9 @@ class TestGraph(unittest.TestCase):
         self.assertEqual(G.numberOfNodes(), n)
         self.assertEqual(G.numberOfEdges(), n * nbrs)
 
-
-    def test_dynamic_hyperbolic_generator(self):
-        # The quadtree must cover the full target radius R (default-constructed
-        # trees have maxRadius 1 and dropped points with radius up to R).
+    def testDynamicHyperbolicGenerator(self):
+        # The quadtree must cover the full target radius R: default-constructed
+        # trees have maxRadius 1 and would drop points with radius up to R.
         gen = nk.generators.DynamicHyperbolicGenerator(50, 6, 3, 0.5, 0.1, 0.1)
         gen.generate(1)
         G = gen.getGraph()

@@ -1526,9 +1526,9 @@ TEST_F(GeneratorsGTest, testPowerLawDegreeSequenceFromGraph) {
 } // namespace
 
 TEST_F(GeneratorsGTest, testDynamicHyperbolicGeneratorQuadtreeRadius) {
-    // The quadtree must cover the full target radius R: with the default-
-    // constructed tree (maxRadius 1) points with radius up to R were rejected
-    // (assert in debug builds, silently dropped in release builds).
+    // The quadtree must cover the full target radius R: a default-constructed
+    // tree has maxRadius 1, so points with radius up to R would be rejected
+    // (an assert in debug builds; silently dropped in release builds).
     DynamicHyperbolicGenerator gen(50, 6, 3, 0.5, 0.1, 0.1);
     gen.generate(1);
     Graph G = gen.getGraph();
