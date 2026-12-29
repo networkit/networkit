@@ -1558,10 +1558,14 @@ TEST_P(DistanceGTest, testDynPrunedLandmarkLabelingBuildClique) {
 class STSPValidationGTest : public ::testing::Test {};
 
 TEST_F(STSPValidationGTest, testSettersRejectInvalidNodes) {
-    // Regression: setSource/setTarget/setTargets guarded with debug-only
-    // asserts — and being header-inline they were even compiled out of the
-    // python extension (-DNDEBUG there), so invalid ids flowed silently
-    // into run()'s vectors (out-of-bounds writes) or wrong results.
+    // The setters validate source/target up front; debug-only asserts are
+    // compiled out of the python extension (-DNDEBUG there), which would
+    // let invalid ids flow silently into run()'s vectors (out-of-bounds
+    // writes) or yield wrong results.
+
+    using ::testing::HasSubstr;
+    using ::testing::ThrowsMessage;
+
     Graph G(5);
     G.addEdge(0, 1);
     G.addEdge(1, 2);
@@ -1569,17 +1573,22 @@ TEST_F(STSPValidationGTest, testSettersRejectInvalidNodes) {
     G.addEdge(3, 4);
 
     BidirectionalDijkstra bd(G, 0, 4);
-    EXPECT_THROW(bd.setSource(999), std::runtime_error);
-    EXPECT_THROW(bd.setTarget(999), std::runtime_error);
+    EXPECT_THAT([&] { bd.setSource(999); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("source node not in the graph")));
+    EXPECT_THAT([&] { bd.setTarget(999); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("target node not in the graph")));
     EXPECT_NO_THROW(bd.setSource(1));
     EXPECT_NO_THROW(bd.setTarget(3));
 
     AStar astar(G, std::vector<double>(5, 0.0), 0, 4); // zero heuristic
-    EXPECT_THROW(astar.setSource(999), std::runtime_error);
-    EXPECT_THROW(astar.setTarget(999), std::runtime_error);
+    EXPECT_THAT([&] { astar.setSource(999); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("source node not in the graph")));
+    EXPECT_THAT([&] { astar.setTarget(999); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("target node not in the graph")));
 
     const std::vector<node> badTargets{1, 999};
-    EXPECT_THROW(bd.setTargets(badTargets.begin(), badTargets.end()), std::runtime_error);
+    EXPECT_THAT([&] { bd.setTargets(badTargets.begin(), badTargets.end()); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("target node not in the graph")));
     const std::vector<node> okTargets{1, 2};
     EXPECT_NO_THROW(bd.setTargets(okTargets.begin(), okTargets.end()));
 }

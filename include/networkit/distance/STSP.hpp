@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <stdexcept>
 #include <unordered_map>
 #include <vector>
 
@@ -116,13 +117,15 @@ public:
      * Sets the source node.
      *
      * @param newSource The new source node.
+     * @throws std::invalid_argument if @a newSource is not in the graph.
      */
     void setSource(node newSource) {
-        // was a debug-only assert — and being header-inline it was even
-        // compiled out of the python extension (-DNDEBUG there), letting
-        // invalid ids flow into run()'s vectors (out-of-bounds writes).
+        // A debug-only assert does not protect release builds — and being
+        // header-inline it is compiled out of the python extension
+        // (-DNDEBUG there), letting invalid ids flow into run()'s vectors
+        // (out-of-bounds writes).
         if (!G->hasNode(newSource))
-            throw std::runtime_error("Error: source node not in the graph!");
+            throw std::invalid_argument("Error: source node not in the graph!");
         source = newSource;
     }
 
@@ -130,10 +133,11 @@ public:
      * Sets the target node.
      *
      * @param newTarget The new target node.
+     * @throws std::invalid_argument if @a newTarget is not in the graph.
      */
     void setTarget(node newTarget) {
         if (!G->hasNode(newTarget))
-            throw std::runtime_error("Error: target node not in the graph!");
+            throw std::invalid_argument("Error: target node not in the graph!");
         target = newTarget;
         targets.clear();
     }
@@ -142,11 +146,12 @@ public:
      * Sets the target nodes.
      *
      * @param targetsFirst,targetsLast Range of target nodes.
+     * @throws std::invalid_argument if any node in the range is not in the graph.
      */
     template <class InputIt>
     void setTargets(InputIt targetsFirst, InputIt targetsLast) {
         if (!std::all_of(targetsFirst, targetsLast, [&](auto u) { return G->hasNode(u); }))
-            throw std::runtime_error("Error: target node not in the graph!");
+            throw std::invalid_argument("Error: target node not in the graph!");
         targets.assign(targetsFirst, targetsLast);
     }
 
