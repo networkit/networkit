@@ -825,11 +825,11 @@ TYPED_TEST(MatricesGTest, LaplacianMatrixRemoveNode) {
 TYPED_TEST(MatricesGTest, LaplacianMatrixDeletedLowIdNode) {
     using Matrix = typename TestFixture::Matrix;
 
-    // Regression: the laplacian builders sized the matrix by
-    // numberOfNodes() while triples/setValue used ORIGINAL node ids —
-    // deleting low-id nodes (live ids >= numberOfNodes) wrote out of
-    // bounds (CSR rowIdx/columnIdx; Dense entries silently; Dynamic
-    // assert-abort / UB). Sizing is upperNodeIdBound() now.
+    // The laplacian builders size the matrix by upperNodeIdBound():
+    // triples/setValue use ORIGINAL node ids, so sizing by
+    // numberOfNodes() while deleting low-id nodes (live ids >=
+    // numberOfNodes) writes out of bounds (CSR rowIdx/columnIdx; Dense
+    // entries silently; Dynamic assert-abort / UB).
     Graph G(5);
     G.addEdge(0, 1); // disappears with its endpoints
     G.addEdge(2, 3);
