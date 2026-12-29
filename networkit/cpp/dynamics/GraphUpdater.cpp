@@ -16,15 +16,15 @@ namespace NetworKit {
 GraphUpdater::GraphUpdater(Graph &G) : G(&G) {}
 
 void GraphUpdater::update(const std::vector<GraphEvent> &stream) {
-    // Events used to be applied blindly: removeNode/restoreNode/addEdge/
-    // removeEdge guard with debug-only asserts (debug abort; release OOB),
-    // and setWeight silently INSERTS a missing edge — a malformed stream
-    // mutated the topology or crashed instead of raising an error.
+    // Every event reference is validated before applying it: the graph
+    // mutators only guard with debug-only asserts, and setWeight silently
+    // inserts a missing edge — a malformed stream would otherwise mutate the
+    // topology or crash.
     auto requireLive = [&](node u, const char *what) {
         if (!G->hasNode(u)) {
-            throw std::invalid_argument(std::string("GraphUpdater: ") + what +
-                                        " references a node that is not in the graph (u=" +
-                                        std::to_string(u) + ")");
+            throw std::invalid_argument(std::string("GraphUpdater: ") + what
+                                        + " references a node that is not in the graph (u="
+                                        + std::to_string(u) + ")");
         }
     };
     for (GraphEvent ev : stream) {

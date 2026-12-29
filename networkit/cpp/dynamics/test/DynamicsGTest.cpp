@@ -5,7 +5,10 @@
  *      Author: cls
  */
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
+
+#include <stdexcept>
 
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/dynamics/DGSStreamParser.hpp>
@@ -16,6 +19,9 @@
 #include <networkit/dynamics/GraphUpdater.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class DynamicsGTest : public testing::Test {};
 
@@ -238,23 +244,22 @@ TEST_F(DynamicsGTest, testGraphDifferenceDirectedWeighted) {
 }
 
 TEST_F(DynamicsGTest, testGraphUpdaterValidatesEvents) {
-    // Regression: events were applied blindly — removeNode/restoreNode/
-    // addEdge/removeEdge guard with debug-only asserts (debug abort;
-    // release OOB) and setWeight silently INSERTED missing edges (a
-    // malformed stream corrupted the topology instead of raising).
+    // update() validates every event reference before applying it; a
+    // malformed stream is rejected instead of mutating the topology.
     Graph G(3, /*weighted=*/true, /*directed=*/false);
     G.addEdge(0, 1, 1.0);
     GraphUpdater updater(G);
 
-    EXPECT_THROW(updater.update({GraphEvent(GraphEvent::NODE_REMOVAL, 999)}),
-                 std::invalid_argument);
-    EXPECT_THROW(updater.update({GraphEvent(GraphEvent::NODE_RESTORATION, 0)}),
-                 std::invalid_argument); // node 0 is live
-    EXPECT_THROW(updater.update({GraphEvent(GraphEvent::EDGE_ADDITION, 0, 999)}),
-                 std::invalid_argument);
-    EXPECT_THROW(
-        updater.update({GraphEvent(GraphEvent::EDGE_WEIGHT_INCREMENT, 0, 2)}),
-        std::invalid_argument); // missing edge (used to insert it)
+    EXPECT_THAT([&] { updater.update({GraphEvent(GraphEvent::NODE_REMOVAL, 999)}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("NODE_REMOVAL")));
+    // node 0 is live
+    EXPECT_THAT([&] { updater.update({GraphEvent(GraphEvent::NODE_RESTORATION, 0)}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("NODE_RESTORATION")));
+    EXPECT_THAT([&] { updater.update({GraphEvent(GraphEvent::EDGE_ADDITION, 0, 999)}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("EDGE_ADDITION")));
+    // missing edge (setWeight would insert it)
+    EXPECT_THAT([&] { updater.update({GraphEvent(GraphEvent::EDGE_WEIGHT_INCREMENT, 0, 2)}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("EDGE_WEIGHT_INCREMENT")));
     EXPECT_FALSE(G.hasEdge(0, 2));
 
     // valid events still apply
