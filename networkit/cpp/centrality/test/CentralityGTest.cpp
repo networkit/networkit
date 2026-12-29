@@ -3169,12 +3169,12 @@ TEST_F(CentralityGTest, testComplexPathsAllNodes) {
     }
 }
 
-
 TEST_F(CentralityGTest, testBetweennessDeletedFirstNode) {
-    // Betweenness/ApproxBetweenness/ApproxGroupBetweenness constructed their
-    // per-thread SSSP/BFS instances with hardcoded source 0; if node 0 was
-    // deleted the SSSP constructor threw inside/around the parallel region
-    // (std::terminate). They must run on graphs whose first node is deleted.
+    // The three betweenness variants construct their per-thread SSSP/BFS
+    // instances with a live initial source; a hardcoded 0 would throw when
+    // node 0 was deleted (the SSSP constructor validates — inside/around
+    // the parallel region for Betweenness/ApproxBetweenness). The test runs
+    // all three on a graph whose first node is deleted.
     Graph G(6, false, false);
     for (node u = 0; u < 5; ++u)
         G.addEdge(u, u + 1);
@@ -3194,4 +3194,3 @@ TEST_F(CentralityGTest, testBetweennessDeletedFirstNode) {
 }
 
 } /* namespace NetworKit */
-

@@ -1074,9 +1074,9 @@ class TestCentralityParameterValidation(unittest.TestCase):
             nk.centrality.ApproxCloseness(G, 6, -1.0)
 
     def testBetweennessDeletedFirstNode(self):
-        # Betweenness/ApproxBetweenness constructed their per-thread SSSP/BFS
-        # instances with hardcoded source 0; with node 0 deleted the SSSP
-        # constructor threw inside/around the parallel region (std::terminate).
+        # The betweenness variants construct their per-thread SSSP/BFS
+        # instances with a live initial source; a hardcoded 0 throws when
+        # node 0 was deleted (the SSSP constructor validates).
         G = nk.Graph(6)
         for u in range(5):
             G.addEdge(u, u + 1)

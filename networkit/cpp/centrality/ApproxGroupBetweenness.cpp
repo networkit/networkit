@@ -40,10 +40,10 @@ void ApproxGroupBetweenness::run() {
         std::ceil(static_cast<double>(groupSize) * std::log(n) / (epsilon * epsilon)));
     std::vector<std::vector<count>> hyperEdgesPerSample(samples);
     Aux::BucketPQ nodeDegrees(bucketInitializer, -static_cast<int64_t>(samples), 1);
-    // The per-thread SSSP/BFS instances are constructed with an initial source; if
-    // that node was deleted, the SSSP constructor throws inside/around the parallel
-    // region (std::terminate for Betweenness/ApproxBetweenness). Use the first live
-    // node as the initial source (setSource overwrites it before run()).
+    // The per-thread BFS instances are constructed with an initial source;
+    // the hardcoded 0 throws when node 0 was deleted (the SSSP constructor
+    // validates). Use the first live node instead (setSource overwrites it
+    // before run()).
     node initialSource = none;
     G.forNodes([&](node u) {
         if (initialSource == none)
