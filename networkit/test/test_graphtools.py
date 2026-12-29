@@ -722,8 +722,9 @@ class TestGraphTools(unittest.TestCase):
 			self.assertEqual(len(set(nodes)), 5)
 			self.assertTrue(all(G.hasNode(u) for u in nodes))
 	def testRandomNeighborInvalidNode(self):
-		# Regression: randomNeighbor called degree(u) unvalidated (debug
-		# assert-abort / release OOB for out-of-range or deleted nodes).
+		# randomNeighbor validates u; degree(u) unvalidated hits the debug
+		# assert (abort) or reads OOB in release for out-of-range or deleted
+		# nodes.
 		G = nk.Graph(5)
 		G.addEdge(0, 1)
 		G.addEdge(1, 2)

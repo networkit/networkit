@@ -28,6 +28,9 @@
 
 namespace NetworKit {
 
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
+
 class GraphToolsGTest : public testing::TestWithParam<std::pair<bool, bool>> {
 protected:
     bool weighted() const noexcept;
@@ -2721,22 +2724,27 @@ TEST_F(GraphToolsGTest, testRandomNodesDeletedNodes) {
             EXPECT_TRUE(G.hasNode(u));
         }
     }
-    class GraphToolsPlainGTest : public ::testing::Test {};
+}
 
-    TEST_F(GraphToolsPlainGTest, testRandomNeighborInvalidNodeThrows) {
-        // Regression: randomNeighbor called G.degree(u) on an unvalidated u —
-        // out-of-range/deleted nodes hit the debug assert (SIGABRT at
-        // AdjListGraph.hpp:1015) or read outEdges OOB in release builds.
-        Graph G(5);
-        G.addEdge(0, 1);
-        G.addEdge(1, 2);
-        G.removeNode(2);
+class GraphToolsPlainGTest : public ::testing::Test {};
 
-        EXPECT_THROW(GraphTools::randomNeighbor(G, 100), std::invalid_argument);
-        EXPECT_THROW(GraphTools::randomNeighbor(G, 2), std::invalid_argument); // deleted
-        EXPECT_EQ(GraphTools::randomNeighbor(G, 3), none); // isolated live -> none
-        const node n = GraphTools::randomNeighbor(G, 0);
-        EXPECT_TRUE(G.hasEdge(0, n));
-    }
+TEST_F(GraphToolsPlainGTest, testRandomNeighborInvalidNodeThrows) {
+    // randomNeighbor validates u before touching it; degree(u) on an
+    // unvalidated u hits the debug assert for out-of-range/deleted nodes
+    // (SIGABRT at AdjListGraph.hpp:1015) or reads outEdges OOB in release
+    // builds.
+    Graph G(5);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.removeNode(2);
+
+    EXPECT_THAT([&] { GraphTools::randomNeighbor(G, 100); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("node is not in the graph")));
+    EXPECT_THAT([&] { GraphTools::randomNeighbor(G, 2); }, // deleted
+                ThrowsMessage<std::invalid_argument>(HasSubstr("node is not in the graph")));
+    EXPECT_EQ(GraphTools::randomNeighbor(G, 3), none); // isolated live -> none
+    const node n = GraphTools::randomNeighbor(G, 0);
+    EXPECT_TRUE(G.hasEdge(0, n));
+}
 
 } // namespace NetworKit

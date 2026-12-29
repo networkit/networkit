@@ -113,6 +113,7 @@ std::vector<typename GraphT::NodeT> randomNodes(const GraphT &G, count n);
  *
  * @param G The input graph.
  * @param u Node.
+ * @throws std::invalid_argument if @a u is not in the graph.
  * @return A random neighbor of @a u.
  */
 template <class GraphT>
