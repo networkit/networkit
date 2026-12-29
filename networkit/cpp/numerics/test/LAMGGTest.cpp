@@ -5,8 +5,8 @@
  *      Author: Lukas
  */
 
-#include <gmock/gmock.h>
 #include <cmath>
+#include <gmock/gmock.h>
 
 #include <gtest/gtest.h>
 
@@ -484,12 +484,15 @@ TEST(DiagonalPreconditionerGTest, testRhsAppliesInverseDiagonal) {
     EXPECT_EQ(out.getDimension(), 2);
     EXPECT_DOUBLE_EQ(out[0], 1.0);
     EXPECT_DOUBLE_EQ(out[1], 1.0);
+}
+
 TEST(LamgHoleGraphGTest, testMultipleComponentsSetup) {
-    // Regression: graph2Components was sized by numberOfNodes() but
-    // indexed by ORIGINAL node ids — OOB write (silent heap corruption;
-    // ASan-verified) on hole graphs with >1 component. Depends on the
-    // Bug 171 branch (cherry-picked here): the Laplacian builders must
-    // size by upperNodeIdBound() for the solve-side indexing too.
+    // graph2Components is indexed by ORIGINAL node ids (the decomposition's
+    // partitions carry them), so sizing it by numberOfNodes() is an OOB
+    // write (silent heap corruption; ASan-verified) on hole graphs with >1
+    // component. Depends on the Bug 171 branch (cherry-picked here): the
+    // Laplacian builders must size by upperNodeIdBound() for the
+    // solve-side indexing too.
     Graph G(6);
     G.addEdge(0, 1);
     G.addEdge(2, 3);

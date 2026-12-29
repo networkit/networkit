@@ -154,7 +154,8 @@ std::set<std::set<IndexType>> GenericPartition<IndexType>::getSubsets() const {
     std::vector<std::set<IndexType>> table(omega + 1);
     this->forEntries([&](IndexType e, IndexType s) {
         if (s == noneIndex)
-            return; // unassigned entries (e.g. removed nodes in graph-derived partitions) would index table out of bounds
+            return; // unassigned entries (e.g. removed nodes in graph-derived partitions) would
+                    // index table out of bounds
         assert(s <= omega);
         table[s].insert(e);
     });
