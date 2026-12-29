@@ -27,6 +27,10 @@ namespace NetworKit {
  * counted once, and the mixing matrix is normalized by the total of these
  * counts (2m minus the number of self-loops). In directed graphs, each edge is
  * counted once and the matrix is normalized by m.
+ *
+ * For a numerical attribute, the coefficient is the Pearson correlation of the
+ * values at the two ends of each edge, with edges counted in the same way. It
+ * is NaN if the values at one end are all equal.
  */
 class Assortativity final : public Algorithm {
 

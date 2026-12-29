@@ -5,6 +5,9 @@
  *      Author: Lucas Petersen
  */
 
+#include <array>
+#include <vector>
+
 #include <gtest/gtest.h>
 
 #include <networkit/auxiliary/Log.hpp>
@@ -73,17 +76,38 @@ TEST_F(AssortativityGTest, testAssortivityAttributeSmallGraph) {
     G.addEdge(5, 7);
 
     /*
-    In this case it is equivalent to the Pearson correlation between:
-    X = [1.0, 1.1, 1.2, 1.2, 2.0, 2.1, 3.0, 3.0]
+    Count both orientations of every undirected edge. It is equivalent to the
+    Pearson correlation between:
+    X = [1.0, 1.1, 1.2, 1.2, 2.0, 2.1, 3.0, 3.0, 1.2, 1.2, 2.0, 2.1, 3.0, 3.0, 3.1, 3.2]
     and
-    Y = [1.2, 1.2, 2.0, 2.1, 3.0, 3.0, 3.1, 3.2]
+    Y = [1.2, 1.2, 2.0, 2.1, 3.0, 3.0, 3.1, 3.2, 1.0, 1.1, 1.2, 1.2, 2.0, 2.1, 3.0, 3.0]
     */
     std::vector<double> attribute = {1.0, 1.1, 1.2, 2.0, 2.1, 3.0, 3.1, 3.2};
-    double coeff = 0.88237347;
+    double coeff = 0.69223723;
 
     Assortativity assort(G, attribute);
     assort.run();
     EXPECT_NEAR(coeff, assort.getCoefficient(), 1e-8);
+}
+
+TEST_F(AssortativityGTest, testAttributeAssortativityNodeNumbering) {
+    // The path a -> b -> c with a self-loop at c. The numbers of the nodes must not matter.
+    for (const auto &[a, b, c] : {std::array<node, 3>{0, 1, 2}, {1, 0, 2}, {2, 1, 0}}) {
+        std::vector<double> attribute(3);
+        attribute[a] = 1.0;
+        attribute[b] = 2.0;
+        attribute[c] = 4.0;
+        for (bool directed : {false, true}) {
+            Graph G(3, false, directed);
+            G.addEdge(a, b);
+            G.addEdge(b, c);
+            G.addEdge(c, c);
+
+            Assortativity assort(G, attribute);
+            assort.run();
+            EXPECT_NEAR(assort.getCoefficient(), directed ? 0.75592895 : 0.30555556, 1e-8);
+        }
+    }
 }
 
 TEST_F(AssortativityGTest, testNominalAssortativityEdgeOrientations) {
