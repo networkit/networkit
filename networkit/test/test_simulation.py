@@ -5,10 +5,10 @@ import networkit as nk
 
 class TestSimulation(unittest.TestCase):
 	def testSEIRRejectsInvalidStartNode(self):
-		# GraphTools::randomNode returns none for an empty graph; infecting the
-		# resolved start node used to write out of bounds (segmentation fault).
+		# GraphTools::randomNode returns none for an empty graph; run() rejects a
+		# start node that is not in the graph.
 		sim = nk.simulation.EpidemicSimulationSEIR(nk.Graph(0), 5)
-		with self.assertRaises(ValueError):
+		with self.assertRaisesRegex(ValueError, "start node is not in the graph"):
 			sim.run()
 
 		G = nk.Graph(4)
@@ -17,7 +17,7 @@ class TestSimulation(unittest.TestCase):
 		for start in (2, 100):
 			with self.subTest(start=start):
 				sim = nk.simulation.EpidemicSimulationSEIR(G, 5, zero=start)
-				with self.assertRaises(ValueError):
+				with self.assertRaisesRegex(ValueError, "start node is not in the graph"):
 					sim.run()
 
 	def testSEIRStillRuns(self):

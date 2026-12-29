@@ -4,6 +4,7 @@
  *  Authors: Andreas Scharf (andreas.b.scharf@gmail.com)
  *
  */
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <networkit/graph/Graph.hpp>
 #include <networkit/simulation/EpidemicSimulationSEIR.hpp>
@@ -12,6 +13,9 @@
 #include <stdexcept>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class EpidemicSimulationSEIRTest : public ::testing::Test {
 protected:
@@ -317,17 +321,20 @@ TEST_F(EpidemicSimulationSEIRTest, testThrowsOnInvalidStartNode) {
     // out of bounds (debug/heap corruption in release).
     Graph empty(0);
     EpidemicSimulationSEIR simEmpty(empty, 5, 0.5, 2, 2, none);
-    EXPECT_THROW(simEmpty.run(), std::invalid_argument);
+    EXPECT_THAT([&] { simEmpty.run(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("start node is not in the graph")));
 
     Graph graph(4);
     graph.addEdge(0, 1);
     graph.removeNode(2);
 
     EpidemicSimulationSEIR simDeleted(graph, 5, 0.5, 2, 2, 2);
-    EXPECT_THROW(simDeleted.run(), std::invalid_argument);
+    EXPECT_THAT([&] { simDeleted.run(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("start node is not in the graph")));
 
     EpidemicSimulationSEIR simOutOfRange(graph, 5, 0.5, 2, 2, 100);
-    EXPECT_THROW(simOutOfRange.run(), std::invalid_argument);
+    EXPECT_THAT([&] { simOutOfRange.run(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("start node is not in the graph")));
 
     // Control: a valid start node still runs.
     EpidemicSimulationSEIR simValid(graph, 1, 0.5, 2, 2, 0);

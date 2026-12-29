@@ -32,6 +32,12 @@ public:
     EpidemicSimulationSEIR(const Graph &G, count tMax, double transP, count eTime, count iTime,
                            node start);
 
+    /**
+     * Runs the simulation.
+     *
+     * @throws std::invalid_argument if the start node is not in the graph
+     * (on an empty graph, the randomly chosen start node is none).
+     */
     void run() override;
 
     /**
