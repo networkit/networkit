@@ -91,11 +91,10 @@ TEST_F(GeneratorsBenchmark, benchmarkHyperbolicGeneratorWithSortedNodes) {
     // Calibrated setup: getTargetRadius(n, m, alpha, T) yields the
     // hyperbolic target radius in the NATIVE coordinate system; fillPoints
     // uses the same radius and the 4-arg generate takes (hyperbolic R,
-    // temperature T). The old call passed the EUCLIDEAN-converted radius
-    // (~0.9999) as R and R*t (~10.4) as the temperature: points filled up
-    // to s=1.0 violated assert(radii < R) (debug abort), and the implied
-    // edge probability (~0.5 for all pairs) would explode the graph in
-    // release (~2.5e9 edges at n=100k).
+    // temperature T). Passing the EUCLIDEAN-converted radius (~0.9999) as
+    // R, or a product (~10.4) as the temperature, violates assert(radii < R)
+    // (debug abort) and implies an edge probability that explodes the graph
+    // in release (~2.5e9 edges at n=100k).
     double R = HyperbolicSpace::getTargetRadius(n, n * k / 2, alpha, T);
     vector<double> angles(n);
     vector<double> radii(n);
