@@ -72,11 +72,11 @@ TEST_F(VizGTest, testPostscriptWriterOnRealGraph) {
 #endif
 
 TEST_F(VizGTest, testPivotMDSDeletedNodes) {
-    // Regression: dist/PQ/rowMean/CSRMatrix were sized by numberOfNodes()
-    // while indexed by node id (pivots and Dijkstra relaxations reach
-    // upperNodeIdBound()-1 on graphs with deleted nodes) -> out-of-bounds
-    // writes; the coordinates loop also left live ids >= numberOfNodes()
-    // without coordinates.
+    // dist/PQ/rowMean/CSRMatrix are sized by upperNodeIdBound(): on graphs
+    // with deleted nodes, pivots and Dijkstra relaxations reach
+    // upperNodeIdBound()-1 while numberOfNodes() is smaller, so sizing by
+    // the latter writes out of bounds, and the coordinates loop covers
+    // every live id.
     Graph G(6);
     G.addEdge(1, 2);
     G.addEdge(2, 3);

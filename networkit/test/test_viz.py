@@ -162,9 +162,9 @@ class TestViz(unittest.TestCase):
         self.assertIsInstance(ldme, float)
 
     def testPivotMDSDeletedNodes(self):
-        # Regression: dist/rowMean/CSRMatrix sized by numberOfNodes() but
-        # indexed by node id (OOB with deleted nodes); coordinates loop
-        # skipped live ids >= numberOfNodes().
+        # dist/rowMean/CSRMatrix are sized by upperNodeIdBound(); sizing
+        # them by numberOfNodes() indexes OOB with deleted nodes, and the
+        # coordinates loop covers every live id.
         G = nk.Graph(6)
         G.addEdge(1, 2)
         G.addEdge(2, 3)
