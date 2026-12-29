@@ -224,6 +224,8 @@ cdef class MaxentStress (GraphLayoutAlgorithm):
 		Node distance to take into account for computation. The higher k, the longer computation takes to complete.
 	coordinates: list(tuple(float, ...)), optional
 		Initial coordinates for warm start as 2D or 3D points. The algorithm will start from these positions and optimize the layout. For 2D: [(x1, y1), (x2, y2), ...]. For 3D: [(x1, y1, z1), (x2, y2, z2), ...]. Default: list()
+		The vector must cover all node ids (size >= upperNodeIdBound()) with
+		at least dim dimensions; raises ValueError otherwise.
 	tolerance: float, optional
 		The tolerance of the solver. Default: 1e-5
 	linearSolverType: networkit.viz.LinearSolverType, optional

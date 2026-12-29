@@ -70,14 +70,12 @@ MaxentStress::MaxentStress(const Graph &G, const count dim,
         this->solver = ConjugateGradient<CSRMatrix, DiagonalPreconditioner>(tolerance);
     }
     // Coordinates are indexed by ORIGINAL node id (coordinatesOf maps
-    // through originalIds on graphs with deleted nodes); the user vector
-    // used to be assigned directly, so a vector covering only the live
-    // nodes (or points with too few dimensions) was read/written out of
-    // bounds on such graphs.
+    // through originalIds on graphs with deleted nodes); a vector covering
+    // only the live nodes (or points with too few dimensions) would be
+    // read/written out of bounds on such graphs.
     if (coordinates.size() < G.upperNodeIdBound()) {
-        throw std::invalid_argument(
-            "MaxentStress: coordinates must cover all node ids "
-            "(size >= upperNodeIdBound())");
+        throw std::invalid_argument("MaxentStress: coordinates must cover all node ids "
+                                    "(size >= upperNodeIdBound())");
     }
     for (const auto &c : coordinates) {
         if (c.getDimensions() < dim) {

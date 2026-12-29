@@ -160,22 +160,23 @@ class TestViz(unittest.TestCase):
         self.assertIsInstance(ldme, float)
 
     def testMaxentStressUserCoordinatesValidation(self):
-        # Regression: per-live-node coordinates on a hole graph were
-        # indexed by ORIGINAL ids (OOB read/write, ASan-proven); the ctor
-        # now requires full id coverage + sufficient dimensions.
+        # The ctor requires coordinates covering the full id range with
+        # sufficient dimensions.
         G = nk.Graph(6)
         for i in range(5):
             G.addEdge(i, i + 1)
         G.removeNode(0)
-        self.assertRaises(
-            ValueError, nk.viz.MaxentStress, G, 2, 1, coordinates=[[0.0, 0.0]] * 5
+        self.assertRaisesRegex(
+            ValueError, "must cover all node ids",
+            nk.viz.MaxentStress, G, 2, 1, coordinates=[[0.0, 0.0]] * 5
         )
         coords = [[0.0, 0.0]] * G.upperNodeIdBound()
         ms = nk.viz.MaxentStress(G, 2, 1, coordinates=coords)
         ms.run()
         self.assertEqual(len(ms.getCoordinates()), G.upperNodeIdBound())
-        self.assertRaises(
-            ValueError, nk.viz.MaxentStress, G, 3, 1, coordinates=coords
+        self.assertRaisesRegex(
+            ValueError, "fewer dimensions", nk.viz.MaxentStress, G, 3, 1,
+            coordinates=coords
         )
 
 if __name__ == "__main__":

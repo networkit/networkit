@@ -63,7 +63,7 @@ public:
      * deleted nodes, slots of deleted nodes are unused), so the vector must
      * cover the full id range: size >= G.upperNodeIdBound(). Every point
      * must have at least `dim` dimensions. Both requirements are enforced
-     * with std::invalid_argument (a shorter vector used to be indexed out
+     * with std::invalid_argument (a shorter vector would be indexed out
      * of bounds on graphs with deleted nodes).
      */
     MaxentStress(const Graph &G, count dim, const std::vector<Point<double>> &coordinates, count k,
