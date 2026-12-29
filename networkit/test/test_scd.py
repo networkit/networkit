@@ -115,8 +115,7 @@ class TestSCDInvalidSeeds(unittest.TestCase):
 			nk.scd.CliqueDetect(self.G).expandOneCommunity(100)
 
 	def testCliqueDetectMultiEdgeSeeds(self):
-		# Regression: parallel edges inflated adjacency counts (debug
-		# assert-abort; release wrong community). Now distinct-seed counts.
+		# Parallel edges are counted once per distinct seed.
 		G = nk.Graph(5)
 		G.addEdge(0, 4)
 		G.addEdge(0, 4)

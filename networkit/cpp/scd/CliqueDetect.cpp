@@ -57,8 +57,8 @@ std::set<node> CliqueDetect::expandOneCommunity(const std::set<node> &seeds) {
         // Count for each neighbor to how many other seed nodes it is adjacent
         for (auto it = ++seeds.begin(); it != seeds.end(); ++it) {
             // Count each candidate once per DISTINCT seed: parallel edges
-            // used to inflate the count past seeds.size() (debug assert;
-            // release: wrong "adjacent to all seeds" decisions).
+            // would otherwise inflate the count past seeds.size() (debug
+            // assert; release: wrong "adjacent to all seeds" decisions).
             std::unordered_set<node> countedFromThisSeed;
             g->forNeighborsOf(*it, [&](node v, edgeweight weight) {
                 auto it = sn.find(v);

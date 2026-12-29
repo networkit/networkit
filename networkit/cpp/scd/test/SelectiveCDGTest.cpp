@@ -4,6 +4,8 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <stdexcept>
+
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/coarsening/ParallelPartitionCoarsening.hpp>
 #include <networkit/community/Conductance.hpp>
@@ -461,11 +463,11 @@ TEST_F(SelectiveCDGTest, testDeletedSeedIsRejected) {
     EXPECT_THAT([&]() -> void { LocalT(G).expandOneCommunity(deletedSeed); }, notANode);
     EXPECT_THAT([&]() -> void { CliqueDetect(G).expandOneCommunity(2); }, notANode);
     EXPECT_THAT([&]() -> void { TwoPhaseL(G).run(deletedSeed); }, notANode);
+}
+
 TEST_F(SelectiveCDGTest, testCliqueDetectMultiEdgeSeeds) {
-    // Regression: parallel edges to seeds inflated the adjacency counts
-    // past seeds.size() — a debug assert ("Graph has probably
-    // multi-edges!") aborted, and release builds made wrong
-    // "adjacent to all seeds" decisions. Counts are per distinct seed now.
+    // Parallel edges to seeds are counted once per distinct seed; the
+    // counts never exceed seeds.size().
     Graph G(5);
     G.addEdge(0, 4);
     G.addEdge(0, 4); // parallel
