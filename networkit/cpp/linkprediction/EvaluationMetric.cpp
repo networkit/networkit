@@ -37,30 +37,22 @@ EvaluationMetric::getCurve(std::vector<LinkPredictor::prediction> predictions,
     }
     PredictionsSorter::sortByScore(predictions);
 
-    // Generate ceil(i * n / intervals) without floating point or a large product.
-    // Starting the remainder at intervals - 1 rounds each rank up.
     const count n = predictions.size();
     const count intervals = std::min(n, numThresholds - 1);
-    const count step = n / intervals;
-    const count extra = n % intervals;
-    count remainder = intervals - 1;
-    index rank = 0;
     thresholds.assign(1, 0);
     for (index i = 1; i <= intervals; ++i) {
-        rank += step;
-        remainder += extra;
-        if (remainder >= intervals) {
-            ++rank;
-            remainder -= intervals;
-        }
+        // ceil(i * n / intervals), in integers to avoid rounding errors
+        const index rank = (i * n + intervals - 1) / intervals;
 
         // A score threshold includes the whole tie. Skip ranks already covered by it
         // so we walk each block at most once.
-        if (rank <= thresholds.back())
+        if (rank <= thresholds.back()) {
             continue;
+        }
         index threshold = rank;
-        while (threshold < n && predictions[threshold].second == predictions[rank - 1].second)
+        while (threshold < n && predictions[threshold].second == predictions[rank - 1].second) {
             ++threshold;
+        }
         thresholds.push_back(threshold);
     }
     this->predictions = predictions;
