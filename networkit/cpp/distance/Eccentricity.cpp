@@ -8,12 +8,13 @@
 #include <networkit/distance/Eccentricity.hpp>
 
 #include <stdexcept>
+
 #include <networkit/graph/BFS.hpp>
 
 namespace NetworKit {
 
 std::pair<node, count> Eccentricity::getValue(const Graph &G, node u) {
-    // Public entry point (also exposed to Python): a deleted/invalid node used to
+    // Public entry point (also exposed to Python): a deleted/invalid node would
     // hit a debug assert and read stale adjacency slots in release builds.
     if (!G.hasNode(u))
         throw std::invalid_argument("Eccentricity::getValue: node not in the graph");

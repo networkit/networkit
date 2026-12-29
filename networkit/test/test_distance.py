@@ -603,14 +603,14 @@ class TestDistance(unittest.TestCase):
 				bfs.run()
 				self.assertEqual(dyn.getDistances(), bfs.getDistances())
 
-	def test_eccentricity_get_value_deleted_node(self):
-		# Eccentricity::getValue is a public entry point; a deleted node used to
-		# hit a debug assert / read stale slots in release builds.
+	def testEccentricityGetValueDeletedNode(self):
+		# Eccentricity::getValue is a public entry point; it rejects nodes that
+		# are not in the graph.
 		G = nk.Graph(6)
 		for u in range(5):
 			G.addEdge(u, u + 1)
 		G.removeNode(2)
-		with self.assertRaises(ValueError):
+		with self.assertRaisesRegex(ValueError, "node not in the graph"):
 			nk.distance.Eccentricity.getValue(G, 2)
 		farthest, length = nk.distance.Eccentricity.getValue(G, 0)
 		# live graph is 0-1 plus the path 3-4-5: eccentricity of 0 is 1
