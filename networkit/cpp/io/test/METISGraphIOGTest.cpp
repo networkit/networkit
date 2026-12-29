@@ -217,6 +217,20 @@ TYPED_TEST(METISGraphIOGTest, testWriteAndReadBack) {
     EXPECT_THAT(GenericMETISGraphReader<GraphT>{}.read(path), IsSameGraphAs(expected));
 }
 
+TYPED_TEST(METISGraphIOGTest, testReadSkipsParallelEdges) {
+    using GraphT = typename TestFixture::GraphT;
+    using NodeT = typename TestFixture::NodeT;
+    const TemporaryDirectory directory;
+    const std::string path = directory.writeFile("parallel_edges.graph", "3 3\n"
+                                                                         "2 3 2\n"
+                                                                         "1 1\n"
+                                                                         "1\n");
+    const GraphT G = GenericMETISGraphReader<GraphT>{}.read(path);
+    EXPECT_EQ(G.degree(NodeT{0}), 2);
+    EXPECT_EQ(G.degree(NodeT{1}), 1);
+    EXPECT_EQ(G.degree(NodeT{2}), 1);
+}
+
 TYPED_TEST(METISGraphIOGTest, testReadThrowsIfNodeIdTooLarge) {
     using GraphT = typename TestFixture::GraphT;
     const TemporaryDirectory directory;
