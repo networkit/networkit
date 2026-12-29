@@ -7,6 +7,11 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
 
 ### Behavior changes
 
+- Centrality
+  - `TopCloseness::run()` returns on graphs with deleted nodes with `first_heu = true`. Before, it did not return.
+  - `TopCloseness` scales the scores with the number of nodes minus 1. Before, it used the upper bound of the node ids minus 1, which gives lower positive scores on graphs with deleted nodes.
+  - `TopCloseness` with `sec_heu = false` no longer returns a node with a lower closeness if a lower bound of its farness is equal to the k-th farness. This also removes such nodes from the list with `includeTrail = true`. In rare cases, that list now lacks a node with the k-th closeness because of rounding errors. The first node of `GroupCloseness` with `H = 0` can change, because it is the first node that `TopCloseness` returns.
+
 - Flow
   - `Dinic` throws `std::invalid_argument` (Python: `ValueError`) for invalid arguments instead of `std::runtime_error` (Python: `RuntimeError`). To migrate, catch `std::invalid_argument` or `ValueError` instead.
   - `Dinic::run()` throws `std::invalid_argument` if a capacity is infinite or NaN. Before, it accepted such capacities.
