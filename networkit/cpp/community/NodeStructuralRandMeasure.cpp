@@ -14,6 +14,15 @@ namespace NetworKit {
 
 double NodeStructuralRandMeasure::getDissimilarity(const Graph &G, const Partition &zeta,
                                                    const Partition &eta) {
+    // Partitions that leave nodes unassigned would be indexed with index::none; the
+    // asserts below only fire in debug builds and are out-of-bounds in release builds.
+    G.forNodes([&](node u) {
+        if (!zeta.contains(u) || !eta.contains(u)) {
+            throw std::invalid_argument(
+                "NodeStructuralRandMeasure: partitions must assign all nodes of the graph");
+        }
+    });
+
     Partition intersection = PartitionIntersection().calculate(zeta, eta);
 
     std::vector<count> size_zeta(zeta.upperBound(), 0);
@@ -25,11 +34,9 @@ double NodeStructuralRandMeasure::getDissimilarity(const Graph &G, const Partiti
         index C = zeta[u];
         index D = eta[u];
         index I = intersection[u];
-        // Unassigned nodes would index the size vectors at `none` (huge
-        // out-of-bounds write); the asserts only fired in debug builds.
-        if (C == none || D == none || I == none) {
-            throw std::invalid_argument("NodeStructuralRandMeasure::getDissimilarity: all nodes must be assigned to a cluster in both partitions");
-        }
+        assert(C != none);
+        assert(D != none);
+        assert(I != none);
         size_zeta[C] += 1;
         size_eta[D] += 1;
         size_intersection[I] += 1;

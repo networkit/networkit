@@ -34,12 +34,9 @@ double JaccardMeasure::getDissimilarity(const Graph &G, const Partition &zeta,
         index C = zeta[u];
         index D = eta[u];
         index I = intersection[u];
-        // Unassigned nodes would index the size vectors at `none` (huge
-        // out-of-bounds write); the asserts only fired in debug builds.
-        if (C == none || D == none || I == none) {
-            throw std::invalid_argument(
-                "JaccardMeasure::getDissimilarity: all nodes must be assigned to a cluster in both partitions");
-        }
+        assert(C != none);
+        assert(D != none);
+        assert(I != none);
         size_zeta[C] += 1;
         size_eta[D] += 1;
         size_intersection[I] += 1;

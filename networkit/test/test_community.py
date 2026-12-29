@@ -472,8 +472,9 @@ class TestCommunity(unittest.TestCase):
 		with self.assertRaises(ValueError):
 			Cov.getQuality(partial, G)
 	def testRandMeasuresRejectUnassignedNodes(self):
-		# Regression: unassigned partition nodes hit assert(C != none)
-		# (debug abort) / OOB writes in NSRM, ARM and JaccardMeasure.
+		# The measures reject partitions that leave nodes unassigned;
+		# indexing the size vectors at index::none would abort (debug) /
+		# write OOB (release) in NSRM, ARM and JaccardMeasure.
 		G = nk.Graph(4)
 		for u, v in [(0, 1), (1, 2), (2, 3), (3, 0)]:
 			G.addEdge(u, v)

@@ -5,8 +5,11 @@
  *      Author: cls
  */
 
+#include <stdexcept>
+
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/auxiliary/NumericTools.hpp>
 #include <networkit/auxiliary/Parallelism.hpp>
@@ -1197,8 +1200,9 @@ TEST_F(CommunityGTest, testLFM) {
 }
 
 TEST_F(CommunityGTest, testRandMeasuresRejectUnassignedNodes) {
-    // Regression: unassigned partition nodes hit assert(C != none) (debug
-    // abort) or indexed the size vectors at `none` (release OOB write) in
+    // The measures reject partitions that leave nodes unassigned: the
+    // pre-scan throws invalid_argument instead of indexing the size
+    // vectors at index::none (debug abort / release OOB write) in
     // NodeStructuralRandMeasure / AdjustedRandMeasure / JaccardMeasure.
     Graph G(4);
     G.addEdge(0, 1);
@@ -1211,9 +1215,15 @@ TEST_F(CommunityGTest, testRandMeasuresRejectUnassignedNodes) {
     NodeStructuralRandMeasure nsrm;
     AdjustedRandMeasure arm;
     JaccardMeasure jaccard;
-    EXPECT_THROW(nsrm.getDissimilarity(G, unassigned, unassigned), std::invalid_argument);
-    EXPECT_THROW(arm.getDissimilarity(G, unassigned, unassigned), std::invalid_argument);
-    EXPECT_THROW(jaccard.getDissimilarity(G, unassigned, unassigned), std::invalid_argument);
+    EXPECT_THAT([&] { nsrm.getDissimilarity(G, unassigned, unassigned); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("partitions must assign all nodes of the graph")));
+    EXPECT_THAT([&] { arm.getDissimilarity(G, unassigned, unassigned); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("partitions must assign all nodes of the graph")));
+    EXPECT_THAT([&] { jaccard.getDissimilarity(G, unassigned, unassigned); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("partitions must assign all nodes of the graph")));
 
     // assigned partitions still compute
     ClusteringGenerator generator;
