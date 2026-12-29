@@ -48,6 +48,7 @@ public:
      * @param dim  Dimension of the space.
      * @param n  Number of nodes in the graph.
      * @param k  Density parameter, determining the ratio of edges to nodes.
+     * @throws std::invalid_argument if dim or n is 0 or k <= 1.
      */
     MocnikGeneratorBasic(count dim, count n, double k);
 

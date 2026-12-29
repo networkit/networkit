@@ -12,6 +12,7 @@
 #include <fstream>
 #include <numbers>
 #include <numeric>
+#include <stdexcept>
 
 #include <networkit/generators/BarabasiAlbertGenerator.hpp>
 #include <networkit/generators/ChungLuGenerator.hpp>
@@ -1495,14 +1496,16 @@ TEST_F(GeneratorsGTest, testMocnikGeneratorBasic) {
     EXPECT_NEAR(G.numberOfEdges() * 1. / G.numberOfNodes(), std::pow(k, dim), 10000);
 }
 
-
 TEST_F(GeneratorsGTest, testMocnikGeneratorBasicInvalidParams) {
-    // generate() only guarded dim/n/k with asserts (debug abort, release: silently
-    // wrong generation). The constructor now throws for invalid parameters.
-    EXPECT_THROW(MocnikGeneratorBasic gen(2, 20, 1), std::invalid_argument);
-    EXPECT_THROW(MocnikGeneratorBasic gen(2, 20, 0.5), std::invalid_argument);
-    EXPECT_THROW(MocnikGeneratorBasic gen(0, 20, 2.0), std::invalid_argument);
-    EXPECT_THROW(MocnikGeneratorBasic gen(2, 0, 2.0), std::invalid_argument);
+    // The constructor requires dim > 0, n > 0, and k > 1.
+    EXPECT_THAT([&] { MocnikGeneratorBasic(2, 20, 1); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("dim > 0")));
+    EXPECT_THAT([&] { MocnikGeneratorBasic(2, 20, 0.5); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("dim > 0")));
+    EXPECT_THAT([&] { MocnikGeneratorBasic(0, 20, 2.0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("dim > 0")));
+    EXPECT_THAT([&] { MocnikGeneratorBasic(2, 0, 2.0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("dim > 0")));
     MocnikGeneratorBasic gen(2, 40, 2.0);
     Graph G = gen.generate();
     EXPECT_EQ(G.numberOfNodes(), 40u);

@@ -271,13 +271,11 @@ class TestGraph(unittest.TestCase):
         self.assertEqual(G.numberOfNodes(), n)
         self.assertEqual(G.numberOfEdges(), n * nbrs)
 
-
-    def test_mocnik_generator_basic_invalid_params(self):
-        # generate() only guarded dim/n/k with asserts; the constructor now
-        # throws for invalid parameters.
+    def testMocnikGeneratorBasicInvalidParams(self):
+        # MocnikGeneratorBasic requires dim > 0, n > 0, and k > 1.
         for args in [(2, 20, 1), (2, 20, 0.5), (0, 20, 2.0), (2, 0, 2.0)]:
             with self.subTest(args=args):
-                with self.assertRaises(ValueError):
+                with self.assertRaisesRegex(ValueError, "dim > 0"):
                     nk.generators.MocnikGeneratorBasic(*args)
         gen = nk.generators.MocnikGeneratorBasic(2, 40, 2.0)
         G = gen.generate()

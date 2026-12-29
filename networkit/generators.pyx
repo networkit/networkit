@@ -1229,11 +1229,13 @@ cdef class MocnikGeneratorBasic(StaticGraphGenerator):
 	Parameters
 	----------
 	dim : int
-		Dimension of the space.
+		Dimension of the space. Must be at least 1; raises ValueError otherwise.
 	n : int
-		Number of nodes in the graph.
+		Number of nodes in the graph. Must be at least 1; raises ValueError
+		otherwise.
 	k : float
-		Density parameter, determining the ratio of edges to nodes.
+		Density parameter, determining the ratio of edges to nodes. Must be
+		greater than 1; raises ValueError otherwise.
 	"""
 
 	def __cinit__(self, dim, n, k):
