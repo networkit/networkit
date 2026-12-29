@@ -414,16 +414,15 @@ class TestSuccessiveShortestPathMinCostFlow(unittest.TestCase):
 		self._check_flow_conservation(G, flow, supply)
 
 	def testEdmondsKarpAccessorsBeforeRunRaise(self):
-		# Regression: getMaxFlow()/getFlow(eid) lacked `except +` — the
-		# assureFinished runtime_error escaped Cython and called
-		# std::terminate (SIGABRT) instead of raising a Python exception.
+		# Accessors called before run() propagate the assureFinished error
+		# to Python as RuntimeError.
 		G = nk.Graph(4)
 		for e in [(0, 1), (1, 2), (2, 3), (3, 0)]:
 			G.addEdge(*e)
 		G.indexEdges()
 		ek = nk.flow.EdmondsKarp(G, 0, 3)
-		self.assertRaises(RuntimeError, ek.getMaxFlow)
-		self.assertRaises(RuntimeError, ek.getFlow, 0)
+		self.assertRaisesRegex(RuntimeError, "run must be called first", ek.getMaxFlow)
+		self.assertRaisesRegex(RuntimeError, "run must be called first", ek.getFlow, 0)
 		ek.run()
 		self.assertGreaterEqual(ek.getMaxFlow(), 1.0)
 
