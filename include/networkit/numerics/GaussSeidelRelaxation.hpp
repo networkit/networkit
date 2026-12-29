@@ -76,19 +76,23 @@ template <class Matrix>
 void GaussSeidelRelaxation<Matrix>::checkZeroDiagonalRows(const Matrix &A, const Vector &b,
                                                           const Vector &diagonal) {
     for (index i = 0; i < diagonal.getDimension(); ++i) {
-        if (diagonal[i] != 0.0)
+        if (diagonal[i] != 0.0) {
             continue;
+        }
         bool hasOffDiagonalEntry = false;
-        A.forNonZeroElementsInRow(i, [&](index column, double value) {
-            if (column != i && value != 0.0)
+        A.forNonZeroElementsInRow(i, [&](index column, double value) -> void {
+            if (column != i && value != 0.0) {
                 hasOffDiagonalEntry = true;
+            }
         });
-        if (hasOffDiagonalEntry)
+        if (hasOffDiagonalEntry) {
             throw std::runtime_error("GaussSeidelRelaxation::relax: zero diagonal entry in row "
                                      + std::to_string(i) + " that has off-diagonal entries");
-        if (b[i] != 0.0)
+        }
+        if (b[i] != 0.0) {
             throw std::runtime_error("GaussSeidelRelaxation::relax: row " + std::to_string(i)
                                      + " of the matrix is zero but the right-hand side is not");
+        }
     }
 }
 
@@ -103,14 +107,17 @@ Vector GaussSeidelRelaxation<Matrix>::relax(const Matrix &A, const Vector &b,
         return initialGuess;
 
     const count dimension = A.numberOfRows();
-    if (A.numberOfColumns() != dimension)
+    if (A.numberOfColumns() != dimension) {
         throw std::invalid_argument("GaussSeidelRelaxation::relax: the matrix must be square");
-    if (b.getDimension() != dimension || initialGuess.getDimension() != dimension)
+    }
+    if (b.getDimension() != dimension || initialGuess.getDimension() != dimension) {
         throw std::invalid_argument("GaussSeidelRelaxation::relax: b and initialGuess must have "
                                     "the dimension of the matrix");
-    if (b.isTransposed() || initialGuess.isTransposed())
+    }
+    if (b.isTransposed() || initialGuess.isTransposed()) {
         throw std::invalid_argument(
             "GaussSeidelRelaxation::relax: b and initialGuess must be column vectors");
+    }
 
     const Vector diagonal = A.diagonal();
     checkZeroDiagonalRows(A, b, diagonal);
@@ -123,8 +130,9 @@ Vector GaussSeidelRelaxation<Matrix>::relax(const Matrix &A, const Vector &b,
 
         for (index i = 0; i < dimension; ++i) {
             // The row is zero and reads 0 = 0, which holds for every value of x[i].
-            if (diagonal[i] == 0.0)
+            if (diagonal[i] == 0.0) {
                 continue;
+            }
             double sigma = 0.0;
             A.forNonZeroElementsInRow(i, [&](index column, double value) {
                 if (column != i) {
