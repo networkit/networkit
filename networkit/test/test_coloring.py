@@ -41,11 +41,9 @@ class TestColoring(unittest.TestCase):
 		self.checkProperColoring(G)
 
 	def testSpectralColoringDeletedNodes(self):
-		# Regression: the eigenvector budget was computed against
-		# numberOfNodes() while the matrix spans upperNodeIdBound(); deleted
-		# nodes contribute zero-row eigenvectors that wasted the budget, so
-		# run() raised "ran out of eigenvectors" although a proper coloring
-		# exists.
+		# The eigenvector budget is computed against upperNodeIdBound();
+		# deleted nodes contribute zero-row eigenvectors that are useless
+		# for splitting.
 		G = nk.Graph(8)
 		for u, v in [(1, 2), (2, 4), (4, 5), (5, 6), (6, 2), (1, 4)]:
 			G.addEdge(u, v)
@@ -54,17 +52,17 @@ class TestColoring(unittest.TestCase):
 		self.checkProperColoring(G)
 
 	def testSpectralColoringSelfLoopsThrow(self):
-		# Regression: self-loops make a proper coloring impossible; the old
-		# code only "ran out of eigenvectors" with a misleading message.
+		# Graphs with self-loops have no proper coloring; run() rejects
+		# them.
 		G = nk.Graph(3)
 		G.addEdge(0, 0)
 		G.addEdge(1, 2)
 		spCol = nk.coloring.SpectralColoring(G)
-		self.assertRaises(ValueError, spCol.run)
+		self.assertRaisesRegex(ValueError, "no proper coloring", spCol.run)
 
 	def testSpectralColoringEdgeless(self):
-		# Regression: edgeless graphs hit ARPACK error -9 ("Starting vector
-		# is zero"); a single color is valid and optimal instead.
+		# Edgeless graphs get a single color (valid and optimal); the zero
+		# adjacency matrix would make ARPACK fail.
 		for n in (2, 4):
 			G = nk.Graph(n)
 			spCol = nk.coloring.SpectralColoring(G)

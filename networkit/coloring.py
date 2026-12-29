@@ -120,6 +120,8 @@ class SpectralColoring(object):
 		run()
 
 		Main method of SpectralColoring. This computes a valid coloring.
+
+		Raises ValueError if the graph has self-loops.
 		"""
 		if self.graph.numberOfNodes() == 0:
 			self.coloring = {}
