@@ -14,6 +14,7 @@
  *
  */
 
+#include <stdexcept>
 #include <vector>
 
 #include <networkit/auxiliary/Log.hpp>

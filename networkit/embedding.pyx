@@ -44,11 +44,12 @@ cdef class Node2Vec(Algorithm):
 		For Q > 1 the random walk is biased towards nodes close to the previous one.
 		For Q < 1 the random walk is biased towards nodes which are further away from the previous one. 
 	L : int
-		The walk length.
+		The walk length. Must be at least 1; raises ValueError otherwise.
 	N : int
-		The number of walks per node.
+		The number of walks per node. Must be at least 1; raises ValueError otherwise.
 	D: int
-		The dimension of the calculated embedding. 
+		The dimension of the calculated embedding. Must be at least 1; raises
+		ValueError otherwise.
 	"""
 
 	cdef Graph _G
