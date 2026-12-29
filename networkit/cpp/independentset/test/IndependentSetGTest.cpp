@@ -84,10 +84,13 @@ TEST_F(IndependentSetGTest, testLubyWithDeletedNodes) {
     ASSERT_THAT(independentSet, SizeIs(G.upperNodeIdBound()));
     EXPECT_FALSE(independentSet[0]);
     EXPECT_TRUE(luby.isIndependentSet(independentSet, G));
+}
+
 TEST_F(IndependentSetGTest, testLubyWithDeletedNodesAndSelfLoops) {
-    // Regression: Luby::run sized its internal vectors by numberOfNodes()
-    // while indexing them by node id (out of bounds with deleted nodes) and
-    // never deactivated nodes with self-loops (infinite loop).
+    // Luby::run sizes its internal vectors by upperNodeIdBound() and must
+    // not activate nodes with self-loops: such nodes can never join the
+    // independent set, and keeping them active never empties the working
+    // set (the main loop would not terminate).
     Aux::Random::setSeed(42, true);
     Graph G(10);
     G.addEdge(0, 1);

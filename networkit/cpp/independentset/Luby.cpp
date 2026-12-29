@@ -19,9 +19,9 @@ std::vector<bool> Luby::run(const Graph &G) {
     // instead of pruning the graph, store here whether a node in G is still in G'
     std::vector<bool> V(G.upperNodeIdBound(), false);
 
-    // Deleted nodes are never active; nodes with self-loops can never be part
-    // of an independent set, so they must not stay active (this previously
-    // led to an infinite loop).
+    // Deleted nodes are never active; nodes with self-loops can never be
+    // part of an independent set, so they must not stay active — otherwise
+    // the main loop never terminates.
     G.forNodes([&](node u) { V[u] = !G.hasEdge(u, u); });
 
     // test if there are no active nodes left (G' is empty)
