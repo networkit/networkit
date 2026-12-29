@@ -487,11 +487,10 @@ TEST_F(ConnectedComponentsGTest, testDynWeaklyConnectedComponentsTiny) {
 }
 
 TEST_F(ConnectedComponentsGTest, testDynWeaklyConnectedComponentsRemoveAfterBidirectionalPair) {
-    // Regression: init() sized isTree to numberOfEdges() while edgesMap
-    // deduplicates opposite directed edges into single entries. The
-    // resulting id desync made addEdge set the tree flag of a wrong slot,
-    // so a subsequent edge removal was silently ignored and nodes stayed
-    // in the same component although the graph was disconnected.
+    // Opposite directed edges share a single entry in edgesMap, and isTree
+    // is sized to edgesMap.size() so both index spaces stay in sync; after
+    // adding and removing an edge, the component count must reflect the
+    // disconnection.
     Graph g(4, false, true); // directed
     g.addEdge(2, 3);
     g.addEdge(3, 2);

@@ -118,9 +118,9 @@ class TestComponent(unittest.TestCase):
 		self.assertListEqual(WCC.getComponents(),[[0, 1, 2, 3], [4, 5, 6, 7, 8, 9]])
 
 	def testDynWeaklyConnectedComponentsRemovalAfterBidirectionalPair(self):
-		# Regression: opposite directed edges share one edge id internally;
-		# an isTree index desync made a subsequent edge removal a silent
-		# no-op, leaving disconnected nodes in the same component.
+		# Opposite directed edges share one edge id internally; isTree is
+		# sized to that deduplicated count so a subsequent edge removal
+		# updates the components.
 		G = nk.Graph(4, directed=True)
 		G.addEdge(2, 3)
 		G.addEdge(3, 2)
