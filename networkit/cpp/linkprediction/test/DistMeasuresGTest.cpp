@@ -5,6 +5,7 @@
  *      Author: Henning
  */
 
+#include <cmath>
 #include <cstdio>
 #include <gtest/gtest.h>
 
@@ -40,9 +41,8 @@ TEST_F(DistMeasuresGTest, testAlgebraicDistanceIndex) {
 }
 
 TEST_F(DistMeasuresGTest, testAlgebraicDistanceIndexDeletedNodesAndIsolated) {
-    // Regression: loads was sized by numberOfNodes() while indexed by node
-    // id (out of bounds with deleted nodes), and isolated nodes produced
-    // NaN loads (0/0 in the update step) that run() masked to 0.
+    // loads is sized by upperNodeIdBound(); isolated nodes keep their
+    // initialized loads instead of dividing by zero.
     Graph G(6);
     G.addEdge(1, 2);
     G.addEdge(2, 3);

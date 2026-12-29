@@ -25,9 +25,8 @@ class TestLinkprediction(unittest.TestCase):
 		self.assertAlmostEqual(ADI.run(0,7), 0.31, delta=0.25)	
 	
 	def testAlgebraicDistanceIndexDeletedNodesAndIsolated(self):
-		# Regression: loads sized by numberOfNodes() but indexed by node id
-		# (OOB with deleted nodes); isolated nodes produced NaN loads that
-		# run() masked to 0.
+		# loads is sized by upperNodeIdBound(); isolated nodes keep their
+		# initialized loads.
 		G = nk.Graph(6)
 		G.addEdge(1, 2)
 		G.addEdge(2, 3)
