@@ -5,7 +5,10 @@
  *      Author: Michael Wegner (michael.wegner@student.kit.edu)
  */
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
+
+#include <stdexcept>
 
 #include <networkit/algebraic/CSRMatrix.hpp>
 #include <networkit/algebraic/algorithms/AlgebraicMatchingCoarsening.hpp>
@@ -15,6 +18,9 @@
 #include <networkit/matching/LocalMaxMatcher.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class AlgebraicMatchingCoarseningGTest : public testing::Test {};
 
@@ -53,11 +59,9 @@ TEST_F(AlgebraicMatchingCoarseningGTest, testContraction) {
 }
 
 TEST_F(AlgebraicMatchingCoarseningGTest, testDeletedNodes) {
-    // Regression: nodeMapping/triplets were sized by numberOfNodes() while
-    // indexed by node id (OOB on graphs with deleted nodes), and P was
-    // sized by numberOfNodes() while A = adjacencyMatrix(graph) is
-    // upperNodeIdBound()-sized — a P^T*A*P dimension mismatch (debug
-    // abort / release OOB reads).
+    // nodeMapping/triplets and P are sized by upperNodeIdBound(), matching
+    // node-id indexing and the adjacencyMatrix dimensions; a matching
+    // referencing a deleted node is rejected.
     Graph G(6);
     G.addEdge(1, 2);
     G.addEdge(2, 3);
@@ -77,8 +81,8 @@ TEST_F(AlgebraicMatchingCoarseningGTest, testDeletedNodes) {
     // A matching referencing a deleted node is rejected.
     Matching MB(G.upperNodeIdBound());
     MB.match(1, 0); // 0 was deleted
-    EXPECT_THROW(AlgebraicMatchingCoarsening<CSRMatrix> amcB(G, MB),
-                 std::invalid_argument);
+    EXPECT_THAT([&] { AlgebraicMatchingCoarsening<CSRMatrix>(G, MB); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
 }
 
 } /* namespace NetworKit */

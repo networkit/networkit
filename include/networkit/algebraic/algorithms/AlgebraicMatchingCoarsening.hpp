@@ -8,6 +8,8 @@
 #ifndef NETWORKIT_ALGEBRAIC_ALGORITHMS_ALGEBRAIC_MATCHING_COARSENING_HPP_
 #define NETWORKIT_ALGEBRAIC_ALGORITHMS_ALGEBRAIC_MATCHING_COARSENING_HPP_
 
+#include <stdexcept>
+
 #include <networkit/algebraic/AlgebraicGlobals.hpp>
 #include <networkit/coarsening/GraphCoarsening.hpp>
 #include <networkit/matching/Matching.hpp>
@@ -29,6 +31,8 @@ public:
      * @param graph
      * @param matching
      * @param noSelfLoops
+     * @throws std::invalid_argument if the matching references a node
+     * that is not in the graph.
      */
     AlgebraicMatchingCoarsening(const Graph &graph, const Matching &matching,
                                 bool noSelfLoops = false);
@@ -54,8 +58,8 @@ AlgebraicMatchingCoarsening<Matrix>::AlgebraicMatchingCoarsening(const Graph &gr
     // nodeMapping/triplets are indexed by node id — on graphs with deleted
     // nodes live ids reach upperNodeIdBound()-1 — and P must match the
     // dimensions of A = adjacencyMatrix(graph), which is upperNodeIdBound()-
-    // sized. Sizing these by numberOfNodes() was an out-of-bounds write
-    // (and a P^T*A*P dimension mismatch: debug abort / release OOB reads).
+    // sized; sizing them by numberOfNodes() would be an out-of-bounds write
+    // and a P^T*A*P dimension mismatch.
     nodeMapping.resize(graph.upperNodeIdBound());
     std::vector<Triplet> triplets;
     triplets.reserve(graph.numberOfNodes());
@@ -65,9 +69,8 @@ AlgebraicMatchingCoarsening<Matrix>::AlgebraicMatchingCoarsening(const Graph &gr
     graph.forNodes([&](node u) {
         index mate = matching.mate(u);
         if (mate != none && !G->hasNode(mate)) {
-            throw std::invalid_argument(
-                "AlgebraicMatchingCoarsening: matching references a node "
-                "that is not in the graph");
+            throw std::invalid_argument("AlgebraicMatchingCoarsening: matching references a node "
+                                        "that is not in the graph");
         }
         if ((mate == none) || (u < mate)) {
             // vertex u is carried over to the new level
