@@ -26,6 +26,7 @@ public:
      * time and O(n) memory per thread.
      * @param G the given graph
      * @param ratio the ratio of nodes that should be connected (0,1], default = 0.9
+     * @throws std::invalid_argument if \p ratio is not in (0, 1]
      */
     EffectiveDiameter(const Graph &G, double ratio = 0.9);
 

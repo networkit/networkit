@@ -190,6 +190,10 @@ class TestDistance(unittest.TestCase):
 		algo.run()
 		self.assertEqual(algo.getEffectiveDiameter(), 4.0)
 
+	def testEffectiveDiameterInvalidRatio(self):
+		with self.assertRaises(ValueError):
+			nk.distance.EffectiveDiameter(self.L, 1.5)
+
 	def testApproxEffectiveDiameter(self):
 		algo = nk.distance.EffectiveDiameterApproximation(self.L)
 		algo.run()

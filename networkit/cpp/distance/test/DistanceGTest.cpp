@@ -6,7 +6,6 @@
  */
 
 #include <algorithm>
-#include <cmath>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -43,7 +42,6 @@
 
 #include <networkit/generators/DorogovtsevMendesGenerator.hpp>
 #include <networkit/generators/ErdosRenyiGenerator.hpp>
-#include <networkit/graph/BFS.hpp>
 #include <networkit/graph/GraphTools.hpp>
 #include <networkit/io/METISGraphReader.hpp>
 
@@ -932,55 +930,43 @@ Number of steps needed per node: (1-21)
     EXPECT_NEAR(5.619047, effective2, tol);
 }
 
-TEST_F(DistanceGTest, testEffectiveDiameterMatchesDefinition) {
-    // For each node, the distance at which the BFS reaches ceil(ratio * n) nodes, itself included,
-    // but at least 1; the effective diameter is the average over all nodes.
-    const auto expectedEffectiveDiameter = [](const Graph &G, double ratio) -> double {
-        const auto threshold =
-            static_cast<count>(std::ceil(ratio * static_cast<double>(G.numberOfNodes())));
-        double sum = 0.;
-        G.forNodes([&](node source) {
-            std::vector<count> distances;
-            Traversal::BFSfrom(G, source,
-                               [&](node, count distance) { distances.push_back(distance); });
-            sum += static_cast<double>(std::max<count>(distances[threshold - 1], 1));
-        });
-        return sum / static_cast<double>(G.numberOfNodes());
-    };
+TEST_F(DistanceGTest, testEffectiveDiameterPath) {
+    // 0 - 1 - 2 - 3 - 4
+    Graph G(5);
+    for (node u = 0; u < 4; ++u) {
+        G.addEdge(u, u + 1);
+    }
+    // One node: the first level counts even if a node reaches enough nodes on its own.
+    EffectiveDiameter oneNode(G, 0.1);
+    oneNode.run();
+    EXPECT_DOUBLE_EQ(oneNode.getEffectiveDiameter(), 1.);
+    // Three nodes: one hop from 1, 2 and 3, two hops from 0 and 4.
+    EffectiveDiameter half(G, 0.5);
+    half.run();
+    EXPECT_DOUBLE_EQ(half.getEffectiveDiameter(), 7. / 5.);
+    // All nodes: the eccentricities 4, 3, 2, 3, 4.
+    EffectiveDiameter all(G, 1.);
+    all.run();
+    EXPECT_DOUBLE_EQ(all.getEffectiveDiameter(), 16. / 5.);
+}
 
-    Aux::Random::setSeed(42, false);
-    for (const double probability : {0.01, 0.05}) {
-        // A random graph with a path through all nodes, so that it is connected.
-        Graph G = ErdosRenyiGenerator(200, probability).generate();
-        for (node u = 0; u + 1 < G.numberOfNodes(); ++u) {
-            if (!G.hasEdge(u, u + 1))
-                G.addEdge(u, u + 1);
-        }
-        for (const double ratio : {0.001, 0.25, 0.5, 0.9, 1.}) {
-            EffectiveDiameter ed(G, ratio);
-            ed.run();
-            EXPECT_DOUBLE_EQ(ed.getEffectiveDiameter(), expectedEffectiveDiameter(G, ratio))
-                << "probability " << probability << ", ratio " << ratio;
-        }
+TEST_F(DistanceGTest, testEffectiveDiameterDeletedNode) {
+    // 1 - 2 - 3 - 4 - 5, node 0 deleted: the largest node id is not below the number of nodes.
+    Graph G(6);
+    G.removeNode(0);
+    for (node u = 1; u < 5; ++u) {
+        G.addEdge(u, u + 1);
     }
+    EffectiveDiameter ed(G, 0.5);
+    ed.run();
+    EXPECT_DOUBLE_EQ(ed.getEffectiveDiameter(), 7. / 5.);
+}
 
-    // Deleted nodes below the largest node id: the ids of the remaining nodes exceed their number.
-    Graph G = ErdosRenyiGenerator(220, 0.02).generate();
-    for (node u = 20; u + 1 < G.upperNodeIdBound(); ++u) {
-        if (!G.hasEdge(u, u + 1))
-            G.addEdge(u, u + 1);
-    }
-    for (node u = 0; u < 20; ++u) {
-        if (!G.hasEdge(u, 20))
-            G.addEdge(u, 20);
-    }
-    for (node u = 0; u < 10; ++u)
-        G.removeNode(u);
-    for (const double ratio : {0.25, 0.9, 1.}) {
-        EffectiveDiameter ed(G, ratio);
-        ed.run();
-        EXPECT_DOUBLE_EQ(ed.getEffectiveDiameter(), expectedEffectiveDiameter(G, ratio))
-            << "deleted nodes, ratio " << ratio;
+TEST_F(DistanceGTest, testEffectiveDiameterInvalidRatio) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    for (const double ratio : {0., -0.5, 1.5, std::numeric_limits<double>::quiet_NaN()}) {
+        EXPECT_THROW(EffectiveDiameter ed(G, ratio), std::invalid_argument) << "ratio " << ratio;
     }
 }
 

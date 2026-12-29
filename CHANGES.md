@@ -11,6 +11,10 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
   - `GMLGraphReader` now reads edge `weight` attributes and returns a weighted graph when they are present. Previously all weights were dropped. Reading a GML file throws `std::runtime_error` if an edge `weight` is not a finite number: `nan`, `inf`, a value that does not parse (such as `abc`), or a value out of range (such as `1e400`).
   - `GMLGraphWriter` now writes edge `weight` attributes for weighted graphs.
 
+- Distance
+  - `EffectiveDiameter` now throws `std::invalid_argument` (`ValueError` in Python) if `ratio` is not in (0, 1]. Previously such a ratio was accepted.
+  - `EffectiveDiameter` now counts all nodes of a graph with deleted nodes. Previously it ignored the nodes whose ids are not below the number of nodes, so the result for such graphs changes.
+
 ## Changes in NetworKit 11.0
 
 ### Function/Class removed

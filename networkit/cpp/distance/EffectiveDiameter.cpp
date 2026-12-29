@@ -6,6 +6,7 @@
  */
 
 #include <cmath>
+#include <stdexcept>
 #include <vector>
 
 #include <networkit/components/ConnectedComponents.hpp>
@@ -15,6 +16,9 @@ namespace NetworKit {
 
 EffectiveDiameter::EffectiveDiameter(const Graph &G, const double ratio)
     : Algorithm(), G(&G), ratio(ratio) {
+    if (!(ratio > 0. && ratio <= 1.)) {
+        throw std::invalid_argument("EffectiveDiameter: ratio must be in (0, 1]");
+    }
     if (G.isDirected())
         throw std::runtime_error("current implementation can only deal with undirected graphs");
     ConnectedComponents cc(G);
@@ -43,8 +47,9 @@ void EffectiveDiameter::run() {
 
 #pragma omp for schedule(dynamic, 16)
         for (omp_index source = 0; source < static_cast<omp_index>(z); ++source) {
-            if (!G->hasNode(static_cast<node>(source)))
+            if (!G->hasNode(static_cast<node>(source))) {
                 continue;
+            }
             ++search;
             queue.clear();
             queue.push_back(static_cast<node>(source));
@@ -65,9 +70,9 @@ void EffectiveDiameter::run() {
                         }
                     });
                 }
-                // The second condition only holds if ratio > 1: no level reaches the threshold.
-                if (queue.size() >= threshold || queue.size() == levelEnd)
+                if (queue.size() >= threshold) {
                     break;
+                }
                 levelBegin = levelEnd;
             }
             sum += h;
