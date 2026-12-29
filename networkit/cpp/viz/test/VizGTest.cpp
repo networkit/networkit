@@ -5,8 +5,10 @@
  *      Author: Henning
  */
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <stdexcept>
 #include <vector>
 
 #include <networkit/auxiliary/Random.hpp>
@@ -18,6 +20,9 @@
 #include <networkit/viz/PostscriptWriter.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class VizGTest : public testing::Test {};
 
@@ -71,25 +76,23 @@ TEST_F(VizGTest, testPostscriptWriterOnRealGraph) {
 #endif
 
 TEST_F(VizGTest, testPostscriptWriterValidatesSizes) {
-    // Regression: write() asserted coordinates.size() == upperNodeIdBound()
-    // (debug-only); release builds read coordinates[u]/clustering[u] out
-    // of bounds on mismatched sizes (e.g. numberOfNodes()-sized coordinates
-    // on graphs with deleted nodes). Both overloads now throw
-    // std::invalid_argument.
+    // write() requires coordinates with exactly upperNodeIdBound() entries
+    // and a clustering that covers all node ids; both overloads reject
+    // mismatches with std::invalid_argument.
     Graph G(6);
     G.addEdge(1, 2);
     G.removeNode(0); // upper=6, numberOfNodes=5
 
     std::vector<Point2D> wrongSize(5); // the natural mistake
-    EXPECT_THROW(PostscriptWriter().write(G, wrongSize, "output/ps_test.ps"),
-                 std::invalid_argument);
+    EXPECT_THAT([&] { PostscriptWriter().write(G, wrongSize, "output/ps_test.ps"); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("coordinates must have")));
 
     std::vector<Point2D> rightSize(6);
     EXPECT_NO_THROW(PostscriptWriter().write(G, rightSize, "output/ps_test.ps"));
 
     Partition tooSmall(5);
-    EXPECT_THROW(PostscriptWriter().write(G, rightSize, tooSmall, "output/ps_test.ps"),
-                 std::invalid_argument);
+    EXPECT_THAT([&] { PostscriptWriter().write(G, rightSize, tooSmall, "output/ps_test.ps"); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("clustering must cover")));
 
     Partition covering(6);
     EXPECT_NO_THROW(PostscriptWriter().write(G, rightSize, covering, "output/ps_test.ps"));

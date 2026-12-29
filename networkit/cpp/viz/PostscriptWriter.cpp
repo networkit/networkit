@@ -144,16 +144,15 @@ void PostscriptWriter::init(std::ofstream &file) const {
 
 void PostscriptWriter::write(const Graph &g, const std::vector<Point2D> &coordinates,
                              const Partition &clustering, std::string_view path) {
-    // was a debug-only assert; release builds read coordinates[u] and
-    // clustering[u] out of bounds when the sizes do not match the node id
-    // range (e.g. numberOfNodes()-sized coordinates on graphs with holes).
+    // coordinates must span the full node id range and the clustering must
+    // cover all node ids; mismatched sizes would index out of bounds (e.g.
+    // numberOfNodes()-sized coordinates on graphs with holes).
     if (g.upperNodeIdBound() != coordinates.size()) {
         throw std::invalid_argument(
             "PostscriptWriter: coordinates must have exactly upperNodeIdBound() entries");
     }
     if (clustering.numberOfElements() < g.upperNodeIdBound()) {
-        throw std::invalid_argument(
-            "PostscriptWriter: clustering must cover all node ids");
+        throw std::invalid_argument("PostscriptWriter: clustering must cover all node ids");
     }
 
     std::ofstream file(path.data());
