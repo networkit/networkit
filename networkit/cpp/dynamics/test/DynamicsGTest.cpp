@@ -245,33 +245,22 @@ public:
     count nodeAdditions = 0;
     count edgeAdditions = 0;
 
-    void onNodeAddition(node) override {
-        nodeAdditions++;
-    }
-    void onNodeRemoval(node) override {
-    }
-    void onNodeRestoration(node) override {
-    }
-    void onEdgeAddition(node, node, edgeweight) override {
-        edgeAdditions++;
-    }
-    void onEdgeRemoval(node, node, edgeweight) override {
-    }
-    void onWeightUpdate(node, node, edgeweight, edgeweight) override {
-    }
-    void onWeightIncrement(node, node, edgeweight, edgeweight) override {
-    }
-    void onTimeStep() override {
-    }
+    void onNodeAddition(node) override { nodeAdditions++; }
+    void onNodeRemoval(node) override {}
+    void onNodeRestoration(node) override {}
+    void onEdgeAddition(node, node, edgeweight) override { edgeAdditions++; }
+    void onEdgeRemoval(node, node, edgeweight) override {}
+    void onWeightUpdate(node, node, edgeweight, edgeweight) override {}
+    void onWeightIncrement(node, node, edgeweight, edgeweight) override {}
+    void onTimeStep() override {}
 };
 
 } // namespace
 
 TEST_F(DynamicsGTest, testGraphEventProxyUnregisterObserver) {
-    // Regression: GraphEventProxy had no unregisterObserver — an observer
-    // that goes out of scope leaves a dangling pointer that every
-    // subsequent mutation calls (undefined behavior). The nullary
-    // constructor also left the public G member indeterminate.
+    // unregisterObserver removes one registration (a no-op when the
+    // observer is not registered); the nullary constructor initializes the
+    // public G member to nullptr.
     Graph G(3, true);
     GraphEventProxy GEP(G);
 
