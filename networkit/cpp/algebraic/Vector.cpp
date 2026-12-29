@@ -7,6 +7,8 @@
 
 #include <networkit/algebraic/Vector.hpp>
 
+#include <stdexcept>
+
 #include <networkit/algebraic/DynamicMatrix.hpp>
 
 namespace NetworKit {
@@ -58,7 +60,9 @@ bool Vector::operator==(const Vector &other) const {
 }
 
 double Vector::innerProduct(const Vector &v1, const Vector &v2) {
-    assert(v1.getDimension() == v2.getDimension());
+    if (v1.getDimension() != v2.getDimension()) {
+        throw std::invalid_argument("Vector::innerProduct: dimension mismatch");
+    }
     double inner_prod = 0.;
 #ifndef NETWORKIT_OMP2
 #pragma omp parallel for reduction(+ : inner_prod)
@@ -71,9 +75,12 @@ double Vector::innerProduct(const Vector &v1, const Vector &v2) {
 }
 
 double Vector::operator*(const Vector &other) const {
-    assert(isTransposed()
-           && !other.isTransposed()); // vectors must be transposed correctly for inner product
-    assert(getDimension() == other.getDimension()); // dimensions of vectors must match
+    if (!isTransposed() || other.isTransposed()) {
+        throw std::invalid_argument("Vector::operator*: incompatible vector orientation");
+    }
+    if (getDimension() != other.getDimension()) {
+        throw std::invalid_argument("Vector::operator*: dimension mismatch");
+    }
 
     return innerProduct(*this, other);
 }
@@ -108,8 +115,12 @@ Vector Vector::operator+(double value) const {
 }
 
 Vector &Vector::operator+=(const Vector &other) {
-    assert(isTransposed() == other.isTransposed()); // vectors must be transposed correctly
-    assert(getDimension() == other.getDimension()); // dimensions of vectors must match
+    if (isTransposed() != other.isTransposed()) {
+        throw std::invalid_argument("Vector::operator+=: incompatible vector orientation");
+    }
+    if (getDimension() != other.getDimension()) {
+        throw std::invalid_argument("Vector::operator+=: dimension mismatch");
+    }
 
 #pragma omp parallel for
     for (omp_index i = 0; i < static_cast<omp_index>(getDimension()); i++) {
@@ -137,8 +148,12 @@ Vector Vector::operator-(const double value) const {
 }
 
 Vector &Vector::operator-=(const Vector &other) {
-    assert(isTransposed() == other.isTransposed()); // vectors must be transposed correctly
-    assert(getDimension() == other.getDimension()); // dimensions of vectors must match
+    if (isTransposed() != other.isTransposed()) {
+        throw std::invalid_argument("Vector::operator-=: incompatible vector orientation");
+    }
+    if (getDimension() != other.getDimension()) {
+        throw std::invalid_argument("Vector::operator-=: dimension mismatch");
+    }
 
 #pragma omp parallel for
     for (omp_index i = 0; i < static_cast<omp_index>(getDimension()); i++) {

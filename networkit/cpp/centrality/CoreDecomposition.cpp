@@ -180,8 +180,8 @@ void CoreDecomposition::runWithBucketQueues() {
     index z = G.upperNodeIdBound();
     std::vector<node> queue(G.numberOfNodes());
     std::vector<index> nodePtr(z);
-    std::vector<index> degreeBegin(G.numberOfNodes());
     std::vector<count> degree(z); // tracks degree during algo
+    count maxDegree = 0;
 
     bool directed = G.isDirected();
 
@@ -195,8 +195,12 @@ void CoreDecomposition::runWithBucketQueues() {
         }
 
         degree[u] = deg;
-        ++degreeBegin[deg];
+        maxDegree = std::max(maxDegree, deg);
     });
+
+    // In a directed graph or with parallel edges, a degree can be larger than the number of nodes.
+    std::vector<index> degreeBegin(maxDegree + 1);
+    G.forNodes([&](node u) { ++degreeBegin[degree[u]]; });
 
     index sum = 0; // 2) exclusive in-place prefix sum
     for (index i = 0; i < degreeBegin.size(); ++i) {
@@ -305,15 +309,10 @@ Cover CoreDecomposition::getCover() const {
 Partition CoreDecomposition::getPartition() const {
     if (!hasRun)
         throw std::runtime_error("call run method first");
-    // initialize Partition
-    index z = G.upperNodeIdBound();
-    Partition shellData;
-    if (shellData.numberOfElements() != z) {
-        shellData = Partition(z);
-        shellData.allToSingletons();
-    }
-    // enter values from scoreData into shellData
-    G.forNodes([&](node u) { shellData.moveToSubset((index)scoreData[u], (index)u); });
+    // Deleted nodes stay unassigned.
+    Partition shellData(G.upperNodeIdBound());
+    shellData.setUpperBound(maxCore + 1);
+    G.forNodes([&](node u) { shellData.addToSubset(static_cast<index>(scoreData[u]), u); });
     return shellData;
 }
 

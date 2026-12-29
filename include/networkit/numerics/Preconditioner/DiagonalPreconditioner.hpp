@@ -8,6 +8,8 @@
 #ifndef NETWORKIT_NUMERICS_PRECONDITIONER_DIAGONAL_PRECONDITIONER_HPP_
 #define NETWORKIT_NUMERICS_PRECONDITIONER_DIAGONAL_PRECONDITIONER_HPP_
 
+#include <stdexcept>
+
 #include <networkit/algebraic/CSRMatrix.hpp>
 
 namespace NetworKit {
@@ -25,9 +27,12 @@ public:
     /**
      * Constructs a diagonal preconditioner for the matrix @a A.
      * @param A
+     * @throws std::invalid_argument if @a A is not square.
      */
     DiagonalPreconditioner(const CSRMatrix &A) : inv_diag(A.numberOfRows()) {
-        assert(A.numberOfColumns() == A.numberOfRows());
+        if (A.numberOfColumns() != A.numberOfRows()) {
+            throw std::invalid_argument("DiagonalPreconditioner: matrix must be square");
+        }
 
         // Diagonal preconditioner just needs to store the inverse diagonal of A
         inv_diag = A.diagonal();
@@ -42,9 +47,13 @@ public:
 
     /**
      * Returns the preconditioned right-hand-side \f$P(b) = D(A)^{-1}b\f$.
+     * @param b
+     * @throws std::invalid_argument if @a b has a different dimension than the matrix.
      */
     Vector rhs(const Vector &b) const {
-        assert(b.getDimension() == inv_diag.getDimension());
+        if (b.getDimension() != inv_diag.getDimension()) {
+            throw std::invalid_argument("DiagonalPreconditioner::rhs: vector dimension mismatch");
+        }
         Vector out(b.getDimension());
         for (index i = 0; i < b.getDimension(); ++i) {
             out[i] = inv_diag[i] * b[i];

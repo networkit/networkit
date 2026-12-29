@@ -580,7 +580,7 @@ class TestGraph(unittest.TestCase):
 
             G.detachEdgeAttribute("attribute")
 
-    def testNodeAttributeReadWrite(self):
+    def testNodeAttributeGet(self):
         G = nk.Graph(5)
 
         for attType in [int, float, str]:
@@ -818,12 +818,6 @@ class TestGraph(unittest.TestCase):
                 self.assertEqual(forest.weight(3, 4), 0.0)
                 self.assertEqual(forest.totalEdgeWeight(), 1.25)
                 self.assertEqual(msf.getTotalWeight(), 1.25)
-
-    def testSpanningForest(self):
-        G = self.getSmallGraph()
-        sf = nk.graph.SpanningForest(G)
-        sf.run()
-        self.assertEqual(G.numberOfNodes(), sf.getForest().numberOfNodes())
 
     def testRandomMaximumSpanningForest(self):
         G = self.getSmallGraph()

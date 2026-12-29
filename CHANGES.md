@@ -7,9 +7,28 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
 
 ### Behavior changes
 
+- Flow
+  - `Dinic` throws `std::invalid_argument` (Python: `ValueError`) for invalid arguments instead of `std::runtime_error` (Python: `RuntimeError`). To migrate, catch `std::invalid_argument` or `ValueError` instead.
+  - `Dinic::run()` throws `std::invalid_argument` if a capacity is infinite or NaN. Before, it accepted such capacities.
+  - `Dinic` counts the capacity of each parallel edge. Before, it saw only one of the parallel edges between two nodes.
+  - `SuccessiveShortestPathMinCostFlow::run()` ignores edges with capacity 0 when it looks for a negative-cost cycle. Before, it threw `std::runtime_error` for a negative-cost cycle that no flow can use.
+
+- Community
+  - `kCoreCommunityDetection` runs on all nodes with core number at least `k`. Before, it left out the nodes with a core number above the number of distinct core numbers, so it returned a partition of only a part of the k-core or raised `RuntimeError` for a `k` that has a core.
+
 - GML I/O
   - `GMLGraphReader` now reads edge `weight` attributes and returns a weighted graph when they are present. Previously all weights were dropped. Reading a GML file throws `std::runtime_error` if an edge `weight` is not a finite number: `nan`, `inf`, a value that does not parse (such as `abc`), or a value out of range (such as `1e400`).
   - `GMLGraphWriter` now writes edge `weight` attributes for weighted graphs.
+
+- I/O
+  - `PartitionReader::read` throws `std::runtime_error` for a cluster id that is not a number, is negative but not `-1`, or does not fit into `index`, and for an empty line. Before, it read such a line as `std::atoi` parsed it. A line `-1` still leaves its node unassigned.
+  - `LineFileReader::read` no longer appends an empty line after the last line break of a file, and returns an empty list for an empty file. Blank lines inside the file are kept.
+  - `readGraph`, `readGraphs` and `getReader` pass additional parameters such as `directed` to the readers for SNAP, LFR, KONECT and Thrill files. Before, they ignored them. A parameter that such a reader does not have raises `TypeError`. The other formats that are not edge lists still ignore additional parameters, now with a warning.
+  - `readGraph` without a format reads a file that it guesses as SNAP with `Format.EdgeList` if it gets `separator`, also as the first positional parameter, or `firstNode`. Before, it ignored them and read a SNAP file. `Format.EdgeList` needs `separator`, and `firstNode` unless `continuous=False`; without them, `readGraph` raises `TypeError`.
+  - `getReader` and `readGraph` accept the keyword `continuous=False` together with a positional `firstNode` for `Format.EdgeList`. Before, this raised `TypeError`.
+
+- Profiling
+  - `Stat` returns NaN as the interquartile mean of a sample that contains NaN. Before, the result depended on where sorting left the NaN values.
 
 - Distance
   - `EffectiveDiameter` now throws `std::invalid_argument` (`ValueError` in Python) if `ratio` is not in (0, 1]. Previously such a ratio was accepted.

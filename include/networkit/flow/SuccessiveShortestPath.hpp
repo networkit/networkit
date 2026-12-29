@@ -46,7 +46,8 @@ public:
      *
      * \details
      * This method implements the classic Successive Shortest Path (SSP) algorithm:
-     *  - Initializes node potentials using Bellman–Ford to reweight edges
+     *  - Initializes node potentials using Bellman–Ford on the edges with positive
+     *    capacity to reweight edges
      *    (ensuring non-negative reduced costs).
      *  - Iteratively selects a supply node with positive imbalance.
      *  - Runs Dijkstra on the residual network (with reduced costs) to find
@@ -60,7 +61,7 @@ public:
      * each edge, and \c getTotalCost() can be used to retrieve the total cost.
      *
      * \throws std::runtime_error if:
-     *  - a negative-cost cycle is detected in the residual graph,
+     *  - a negative-cost cycle of edges with positive capacity exists,
      *  - or if there exists remaining supply/demand that cannot be routed to any demand/supply.
      */
     void run() override;
@@ -101,7 +102,8 @@ private:
 
         auto operator<=>(const NodeWithCost &) const = default;
     };
-    std::vector<cost> computeNodePotentials(count numberOfNodes) const;
+    std::vector<cost> computeNodePotentials(count nodeIdBound,
+                                            const Graph::EdgeDoubleAttribute &capacities) const;
     void updateNodePotentials(std::span<cost> nodePotential, std::span<const cost> distances,
                               node target) const;
     void dijkstraOnResidualGraph(node start, std::span<const cost> nodePotential,

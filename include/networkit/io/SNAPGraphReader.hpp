@@ -8,6 +8,8 @@
 #ifndef NETWORKIT_IO_SNAP_GRAPH_READER_HPP_
 #define NETWORKIT_IO_SNAP_GRAPH_READER_HPP_
 
+#include <stdexcept>
+#include <string_view>
 #include <unordered_map>
 
 #include <networkit/graph/Graph.hpp>
@@ -44,6 +46,8 @@ public:
      * Given the path of an input file, read the graph contained.
      *
      * @param[in]  path  input file path
+     * @throws std::runtime_error if the input is malformed or contains a negative,
+     * invalid, or out-of-range node ID.
      */
     Graph read(std::string_view path) override;
 };

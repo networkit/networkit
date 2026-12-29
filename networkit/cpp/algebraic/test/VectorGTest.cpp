@@ -4,9 +4,15 @@
  *  Created on: 13.03.2014
  *      Author: Michael Wegner (michael.wegner@student.kit.edu)
  */
+#include <cmath>
+#include <cstdint>
+#include <sstream>
+#include <stdexcept>
+#include <vector>
+
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
-#include <cmath>
 #include <networkit/algebraic/AlgebraicGlobals.hpp>
 #include <networkit/algebraic/DynamicMatrix.hpp>
 #include <networkit/algebraic/Vector.hpp>
@@ -299,5 +305,84 @@ TEST(VectorGTest, testPrint) {
     ss << v;
     EXPECT_EQ(ss.str(), "[1, 2, 3, 4, 5]");
 }
+
+namespace {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
+
+class VectorHardeningGTest : public testing::Test {};
+
+TEST_F(VectorHardeningGTest, testInnerProductRejectsDimensionMismatch) {
+    Vector v1 = {1.0, 2.0};
+    Vector v2 = {1.0};
+    EXPECT_THAT([&] { Vector::innerProduct(v1, v2); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("Vector::innerProduct: dimension mismatch")));
+}
+
+TEST_F(VectorHardeningGTest, testDotProductRejectsInvalidOperands) {
+    Vector row = Vector({1.0, 2.0}, true);
+    Vector shortColumn = {1.0};
+    Vector otherRow = Vector({1.0, 2.0}, true);
+    Vector column = {1.0, 2.0};
+    Vector nonTransposed = {1.0, 2.0};
+
+    EXPECT_THAT([&] { row *shortColumn; }, ThrowsMessage<std::invalid_argument>(
+                                               HasSubstr("Vector::operator*: dimension mismatch")));
+    EXPECT_THAT([&] { row *otherRow; }, ThrowsMessage<std::invalid_argument>(HasSubstr(
+                                            "Vector::operator*: incompatible vector orientation")));
+    EXPECT_THAT([&] { nonTransposed *column; },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("Vector::operator*: incompatible vector orientation")));
+}
+
+TEST_F(VectorHardeningGTest, testVectorAdditionRejectsInvalidOperands) {
+    Vector v1 = {1.0, 2.0};
+    Vector shortVector = {1.0};
+    Vector row = Vector({1.0, 2.0}, true);
+    Vector column = {1.0, 2.0};
+
+    EXPECT_THAT([&] { v1 + shortVector; }, ThrowsMessage<std::invalid_argument>(HasSubstr(
+                                               "Vector::operator+=: dimension mismatch")));
+    EXPECT_THAT([&] { v1 += shortVector; }, ThrowsMessage<std::invalid_argument>(HasSubstr(
+                                                "Vector::operator+=: dimension mismatch")));
+    EXPECT_THAT([&] { row + column; }, ThrowsMessage<std::invalid_argument>(HasSubstr(
+                                           "Vector::operator+=: incompatible vector orientation")));
+    EXPECT_THAT([&] { row += column; },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("Vector::operator+=: incompatible vector orientation")));
+}
+
+TEST_F(VectorHardeningGTest, testVectorSubtractionRejectsInvalidOperands) {
+    Vector v1 = {1.0, 2.0};
+    Vector shortVector = {1.0};
+    Vector row = Vector({1.0, 2.0}, true);
+    Vector column = {1.0, 2.0};
+
+    EXPECT_THAT([&] { v1 - shortVector; }, ThrowsMessage<std::invalid_argument>(HasSubstr(
+                                               "Vector::operator-=: dimension mismatch")));
+    EXPECT_THAT([&] { v1 -= shortVector; }, ThrowsMessage<std::invalid_argument>(HasSubstr(
+                                                "Vector::operator-=: dimension mismatch")));
+    EXPECT_THAT([&] { row - column; }, ThrowsMessage<std::invalid_argument>(HasSubstr(
+                                           "Vector::operator-=: incompatible vector orientation")));
+    EXPECT_THAT([&] { row -= column; },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("Vector::operator-=: incompatible vector orientation")));
+}
+
+TEST_F(VectorHardeningGTest, testVectorMatrixMultiplicationRejectsInvalidOperands) {
+    DynamicMatrix matrix(2, 3, 0.0);
+    Vector wrongDimension = Vector({1.0, 2.0, 3.0}, true);
+    Vector wrongOrientation = {1.0, 2.0};
+
+    EXPECT_THAT([&] { wrongDimension *matrix; }, ThrowsMessage<std::invalid_argument>(HasSubstr(
+                                                     "Vector::operator*: dimension mismatch")));
+    EXPECT_THAT([&] { wrongOrientation *matrix; },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("Vector::operator*: vector must be transposed")));
+}
+
+} // namespace
 
 } /* namespace NetworKit */

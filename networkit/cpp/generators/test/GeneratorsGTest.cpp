@@ -732,7 +732,7 @@ TEST_F(GeneratorsGTest, testRmatGenerator) {
     double d = 0.25;
 
     RmatGenerator rmat(scale, edgeFactor, a, b, c, d);
-    Graph G = rmat.generate();
+    const Graph G = rmat.generate();
 
     EXPECT_EQ(G.numberOfNodes(), n);
     EXPECT_LE(G.numberOfEdges(), n * edgeFactor);
@@ -837,7 +837,7 @@ TEST_F(GeneratorsGTest, testRmatGeneratorReduceNodes) {
     int reducedNodes = 4;
 
     RmatGenerator rmat(scale, edgeFactor, a, b, c, d, false, reducedNodes);
-    Graph G = rmat.generate();
+    const Graph G = rmat.generate();
 
     EXPECT_EQ(G.numberOfNodes(), n - reducedNodes);
     EXPECT_LE(G.numberOfEdges(), n * edgeFactor);

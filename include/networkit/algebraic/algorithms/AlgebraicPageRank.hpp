@@ -8,6 +8,9 @@
 #ifndef NETWORKIT_ALGEBRAIC_ALGORITHMS_ALGEBRAIC_PAGE_RANK_HPP_
 #define NETWORKIT_ALGEBRAIC_ALGORITHMS_ALGEBRAIC_PAGE_RANK_HPP_
 
+#include <utility>
+#include <vector>
+
 #include <networkit/auxiliary/Parallel.hpp>
 #include <networkit/centrality/Centrality.hpp>
 
@@ -38,7 +41,9 @@ public:
         Vector invOutDeg = GraphBLAS::rowReduce(A);
 #pragma omp parallel for
         for (omp_index i = 0; i < static_cast<omp_index>(invOutDeg.getDimension()); ++i) {
-            invOutDeg[i] = 1.0 / invOutDeg[i];
+            if (invOutDeg[i] != 0.0) {
+                invOutDeg[i] = 1.0 / invOutDeg[i];
+            }
         }
 
         std::vector<Triplet> mTriplets(A.nnz());

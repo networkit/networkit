@@ -2,6 +2,7 @@
 import os
 import tempfile
 import unittest
+import warnings
 
 import networkit as nk
 
@@ -90,6 +91,31 @@ class TestMTXGraphReader(unittest.TestCase):
         self.assertTrue(graph.hasEdge(16, 3))
 
 
+class TestSNAPGraphReader(unittest.TestCase):
+    def read_text(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "graph.txt")
+            with open(path, "w") as stream:
+                stream.write(text)
+            return nk.graphio.SNAPGraphReader(
+                directed=False, remapNodes=False
+            ).read(path)
+
+    def testMalformedNodeIdsRaise(self):
+        for text in ("-1 0\n", "9223372036854775808 0\n", "garbage 0\n"):
+            with self.subTest(text=text):
+                with self.assertRaisesRegex(RuntimeError, "nodeId|node id"):
+                    self.read_text(text)
+
+    def testSparseIdsWithoutRemapping(self):
+        for text in ("2 0\n", "+2 0\n"):
+            with self.subTest(text=text):
+                graph = self.read_text(text)
+                self.assertEqual(graph.numberOfNodes(), 3)
+                self.assertEqual(graph.numberOfEdges(), 1)
+                self.assertTrue(graph.hasEdge(2, 0))
+
+
 class TestRBGraphReader(unittest.TestCase):
     def testRead(self):
         reader = nk.graphio.RBGraphReader()
@@ -99,6 +125,61 @@ class TestRBGraphReader(unittest.TestCase):
         self.assertTrue(graph.isDirected())
         self.assertTrue(graph.hasEdge(0, 0))
         self.assertEqual(graph.weight(1, 4), 10)
+
+    def read_with_third_line(self, third_line):
+        with open("input/tiny_05.rb") as stream:
+            lines = stream.readlines()
+        lines[2] = third_line + "\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "graph.rb")
+            with open(path, "w") as stream:
+                stream.writelines(lines)
+            return nk.graphio.RBGraphReader().read(path)
+
+    def testRejectsMalformedHeader(self):
+        for third_line, message in (("RUA", "Invalid RB header"), ("r 5 5 11", "format token")):
+            with self.subTest(third_line=third_line):
+                with self.assertRaisesRegex(RuntimeError, message):
+                    self.read_with_third_line(third_line)
+
+
+class TestLineFileReader(unittest.TestCase):
+    def read_text(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "lines.txt")
+            with open(path, "w") as stream:
+                stream.write(text)
+            return nk.graphio.LineFileReader().read(path)
+
+    def testEmptyFile(self):
+        self.assertEqual(self.read_text(""), [])
+
+    def testTrailingNewlineAndBlankLine(self):
+        self.assertEqual(self.read_text("first\n\nthird\n"), [b"first", b"", b"third"])
+
+    def testExistingFixture(self):
+        lines = nk.graphio.LineFileReader().read("input/example2.dgs")
+        expected = [
+            b"DGS004",
+            b"authorGraph 0 0",
+            b"an 1",
+            b"an 2",
+            b"ae 1-2 1 2 weight=1",
+            b"st 1",
+            b"ce 1-2 weight=2",
+            b"de 1-2",
+            b"dn 1",
+            b"dn 2",
+            b"an 3",
+            b"an 4",
+            b"ae 3-4 3 4 weight=5",
+            b"an 5",
+            b"ae 5-3 5 3 weight=2",
+            b"an 6",
+            b"dn 6",
+            b"rn 6",
+        ]
+        self.assertEqual(lines, expected)
 
 
 class TestGraphIO(unittest.TestCase):
@@ -316,6 +397,168 @@ class TestGraphIO(unittest.TestCase):
         self.assertEqual(Q[2], 7)
         self.assertEqual(Q[3], none_value)
         self.assertEqual(Q.upperBound(), 8)
+
+
+class TestReadGraphReaderOptions(unittest.TestCase):
+    # Issue #444: readGraph passes additional parameters to the readers that have them.
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.dir = directory.name
+
+    def writeFile(self, filename, text):
+        path = os.path.join(self.dir, filename)
+        with open(path, "w") as f:
+            f.write(text)
+        return path
+
+    def writeEdgeListGuessedAsSNAP(self):
+        path = self.writeFile("graph.edgelist", "1 2\n2 3\n")
+        self.assertEqual(nk.graphio.guessFileFormat(path), nk.Format.SNAP)
+        return path
+
+    def testSNAPReceivesKeywordOptions(self):
+        path = self.writeFile("graph.snap", "5 7\n")
+        graph = nk.readGraph(path, nk.Format.SNAP, directed=True, remapNodes=False)
+        self.assertTrue(graph.isDirected())
+        self.assertEqual(list(graph.iterEdges()), [(5, 7)])
+
+    def testSNAPWithoutOptionsIsUndirected(self):
+        path = self.writeFile("graph.snap", "5 7\n")
+        self.assertFalse(nk.readGraph(path, nk.Format.SNAP).isDirected())
+
+    def testSNAPReceivesPositionalOption(self):
+        path = self.writeFile("graph.snap", "5 7\n")
+        self.assertTrue(nk.readGraph(path, nk.Format.SNAP, True).isDirected())
+
+    def testGuessedSNAPReceivesPositionalOption(self):
+        path = self.writeFile("graph.snap", "5 7\n")
+        self.assertTrue(nk.readGraph(path, None, True).isDirected())
+
+    def testReadGraphsPassesOptions(self):
+        self.writeFile("graph.snap", "5 7\n")
+        graphs = nk.graphio.readGraphs(self.dir, "graph.snap", nk.Format.SNAP, directed=True)
+        self.assertEqual([graph.isDirected() for graph in graphs.values()], [True])
+
+    def testReadGraphsRejectsUnknownOption(self):
+        self.writeFile("graph.snap", "5 7\n")
+        with self.assertRaisesRegex(TypeError, "separator"):
+            nk.graphio.readGraphs(self.dir, "graph.snap", nk.Format.SNAP, separator=" ")
+
+    def testLFRReceivesOptions(self):
+        path = self.writeFile("graph.lfr", "% c\n5\t7\n")
+        graph = nk.readGraph(
+            path, nk.Format.LFR, commentPrefix="%", continuous=False, directed=True
+        )
+        self.assertTrue(graph.isDirected())
+        self.assertEqual(list(graph.iterEdges()), [(0, 1)])
+
+    def testKONECTReceivesOptions(self):
+        path = self.writeFile("graph.konect", "% asym multiweighted\n5 7 3\n5 7 4\n")
+        graph = nk.readGraph(
+            path,
+            nk.Format.KONECT,
+            remapNodes=True,
+            handlingmethod=nk.graphio.MultipleEdgesHandling.SUM_WEIGHTS_UP,
+        )
+        self.assertEqual(graph.numberOfNodes(), 2)
+        self.assertEqual([w for _, _, w in graph.iterEdgesWeights()], [7])
+
+    def testThrillReceivesNodeCount(self):
+        graph = nk.readGraph("input/celegans_metabolic.thrill", nk.Format.ThrillBinary, n=500)
+        self.assertEqual(graph.numberOfNodes(), 500)
+
+    def testThrillRejectsUnknownOption(self):
+        with self.assertRaisesRegex(TypeError, "directed"):
+            nk.readGraph("input/celegans_metabolic.thrill", nk.Format.ThrillBinary, directed=True)
+
+    def testMETISWarnsAboutIgnoredOptions(self):
+        with self.assertWarnsRegex(UserWarning, "METIS.*: 1 positional, directed$"):
+            graph = nk.readGraph("input/airfoil1.graph", nk.Format.METIS, 1, directed=True)
+        self.assertFalse(graph.isDirected())
+
+    def testMETISWithoutOptionsDoesNotWarn(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            nk.readGraph("input/airfoil1.graph", nk.Format.METIS)
+
+    def testFormatsWithoutParametersWarn(self):
+        for fileformat in (
+            nk.Format.GraphML,
+            nk.Format.GEXF,
+            nk.Format.GML,
+            nk.Format.GraphToolBinary,
+            nk.Format.MAT,
+            nk.Format.NetworkitBinary,
+            nk.Format.MatrixMarket,
+            nk.Format.RB,
+        ):
+            with self.subTest(fileformat=fileformat):
+                with self.assertWarnsRegex(UserWarning, "ignoring: directed$"):
+                    nk.graphio.getReader(fileformat, directed=True)
+
+    def testGuessedSNAPWithEdgeListKeywordsReadsEdgeList(self):
+        path = self.writeEdgeListGuessedAsSNAP()
+        graph = nk.readGraph(path, separator=" ", firstNode=1, directed=True)
+        self.assertTrue(graph.isDirected())
+        self.assertEqual(list(graph.iterEdges()), [(0, 1), (1, 2)])
+
+    def testGuessedSNAPWithPositionalSeparatorReadsEdgeList(self):
+        path = self.writeEdgeListGuessedAsSNAP()
+        # The SNAP reader would remap the nodes to 0, 1, 2.
+        graph = nk.readGraph(path, None, " ", 0)
+        self.assertEqual(list(graph.iterEdges()), [(1, 2), (2, 3)])
+
+    def testGuessedSNAPWithContinuousFalseReadsEdgeList(self):
+        path = self.writeEdgeListGuessedAsSNAP()
+        for args, kwargs in (((), {"separator": " "}), ((" ",), {}), ((" ", 1), {})):
+            with self.subTest(args=args, kwargs=kwargs):
+                graph = nk.readGraph(path, None, *args, continuous=False, directed=True, **kwargs)
+                self.assertTrue(graph.isDirected())
+                self.assertEqual(list(graph.iterEdges()), [(0, 1), (1, 2)])
+
+    def testEdgeListContinuousFalseWithPositionalFirstNode(self):
+        path = self.writeEdgeListGuessedAsSNAP()
+        graph = nk.readGraph(path, nk.Format.EdgeList, " ", 1, continuous=False)
+        self.assertEqual(list(graph.iterEdges()), [(0, 1), (1, 2)])
+
+    def testGuessedSNAPWithOneEdgeListOptionRaises(self):
+        path = self.writeEdgeListGuessedAsSNAP()
+        for option in ({"separator": " "}, {"firstNode": 1}):
+            with self.subTest(option=option):
+                with self.assertRaisesRegex(TypeError, "at least 2 positional"):
+                    nk.readGraph(path, **option)
+
+class TestPartitionReader(unittest.TestCase):
+    def read_text(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "partition.txt")
+            with open(path, "w") as stream:
+                stream.write(text)
+            return nk.graphio.PartitionReader().read(path)
+
+    def testMalformedClusterIdsRaise(self):
+        for text in ("garbage\n", "-2\n", "+-1\n", "2x\n", "18446744073709551616\n", "\n"):
+            with self.subTest(text=text):
+                with self.assertRaisesRegex(RuntimeError, "cluster id"):
+                    self.read_text(text)
+
+    def testValidClusterIdsAndNone(self):
+        partition = self.read_text("# comment\n0\n 2 \n+1\n18446744073709551615\n2\t5\n-1\n")
+        self.assertEqual(partition.getVector(), [0, 2, 1, nk.none, 2, nk.none])
+        self.assertEqual(partition.upperBound(), 3)
+
+    def testNoneRoundtrip(self):
+        partition = nk.Partition(2)
+        partition.setUpperBound(3)
+        partition.addToSubset(1, 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "partition.clust")
+            nk.graphio.PartitionWriter().write(partition, path)
+            read = nk.graphio.PartitionReader().read(path)
+        self.assertEqual(read.getVector(), [nk.none, 1])
+        self.assertEqual(read.upperBound(), 2)
 
 
 class TestMatIO(unittest.TestCase):

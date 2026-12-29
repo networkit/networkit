@@ -4,71 +4,47 @@
  *  Authors: Andreas Scharf (andreas.b.scharf@gmail.com)
  *
  */
-#include <gmock/gmock-matchers.h>
+#include <limits>
+#include <stdexcept>
+
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/flow/Dinic.hpp>
 #include <networkit/graph/Graph.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
+
 class DinicGTest : public testing::Test {
 public:
     DinicGTest() = default;
 };
 
-TEST_F(DinicGTest, testConstructorThrowsForUndirectedGraph) {
-    Graph graph(2, true, false);
-    try {
-        Dinic test(graph, /* source */ 0, /*target */ 1);
-        FAIL() << "Expected std::runtime_error";
-    } catch (const std::runtime_error &e) {
-        EXPECT_STREQ(e.what(), "Dinic algorithm requires directed graph!");
-    } catch (...) {
-        FAIL() << "Expected std::runtime_error but got a different exception.";
-    }
-}
+TEST_F(DinicGTest, testConstructorThrowsForInvalidArguments) {
+    const Graph undirected(2, true, false);
+    EXPECT_THAT([&] { Dinic(undirected, 0, 1); }, ThrowsMessage<std::invalid_argument>(HasSubstr(
+                                                      "Dinic algorithm requires directed graph!")));
 
-TEST_F(DinicGTest, testConstructorThrowsForUnweightedGraph) {
-    Graph graph(2, false, true);
-    try {
-        Dinic test(graph, /* source */ 0, /*target */ 1);
-        FAIL() << "Expected std::runtime_error";
-    } catch (const std::runtime_error &e) {
-        EXPECT_STREQ(e.what(), "Dinic algorithm requires weighted graph!");
-    } catch (...) {
-        FAIL() << "Expected std::runtime_error but got a different exception.";
-    }
-}
+    const Graph unweighted(2, false, true);
+    EXPECT_THAT([&] { Dinic(unweighted, 0, 1); }, ThrowsMessage<std::invalid_argument>(HasSubstr(
+                                                      "Dinic algorithm requires weighted graph!")));
 
-TEST_F(DinicGTest, testConstructorThrowsForSameSourceAndTarget) {
-    Graph graph(2, true, true);
-    try {
-        Dinic test(graph, /* source */ 0, /*target */ 0);
-        FAIL() << "Expected std::runtime_error";
-    } catch (const std::runtime_error &e) {
-        EXPECT_STREQ(e.what(),
-                     "Dinic algorithm requires `source` and `target` node to be different!");
-    } catch (...) {
-        FAIL() << "Expected std::runtime_error but got a different exception.";
-    }
-}
-
-TEST_F(DinicGTest, testConstructorThrowsForOutOfRangeSource) {
-    Graph graph(3, true, true);
-    EXPECT_THROW(Dinic test(graph, /* source */ 99, /* target */ 0), std::runtime_error);
-}
-
-TEST_F(DinicGTest, testConstructorThrowsForOutOfRangeTarget) {
-    Graph graph(3, true, true);
-    EXPECT_THROW(Dinic test(graph, /* source */ 0, /* target */ 99), std::runtime_error);
-}
-
-TEST_F(DinicGTest, testConstructorThrowsForDeletedEndpoint) {
     Graph graph(4, true, true);
     graph.removeNode(3);
-
-    EXPECT_THROW(Dinic deletedSource(graph, /* source */ 3, /* target */ 0), std::runtime_error);
-    EXPECT_THROW(Dinic deletedTarget(graph, /* source */ 0, /* target */ 3), std::runtime_error);
+    EXPECT_THAT([&] { Dinic(graph, 0, 0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr(
+                    "Dinic algorithm requires `source` and `target` node to be different!")));
+    EXPECT_THAT([&] { Dinic(graph, 99, 0); }, ThrowsMessage<std::invalid_argument>(HasSubstr(
+                                                  "Dinic: source node is not in the graph")));
+    EXPECT_THAT([&] { Dinic(graph, 3, 0); }, ThrowsMessage<std::invalid_argument>(HasSubstr(
+                                                 "Dinic: source node is not in the graph")));
+    EXPECT_THAT([&] { Dinic(graph, 0, 99); }, ThrowsMessage<std::invalid_argument>(HasSubstr(
+                                                  "Dinic: target node is not in the graph")));
+    EXPECT_THAT([&] { Dinic(graph, 0, 3); }, ThrowsMessage<std::invalid_argument>(HasSubstr(
+                                                 "Dinic: target node is not in the graph")));
 }
 
 TEST_F(DinicGTest, testRunNotCalledThrows) {
@@ -84,13 +60,17 @@ TEST_F(DinicGTest, testRunNotCalledThrows) {
     }
 }
 
-TEST_F(DinicGTest, testNegativeWeightsThrows) {
-    Graph G(3, true, true);
-    G.addEdge(0, 1, 1);
-    G.addEdge(1, 2, -1);
+TEST_F(DinicGTest, testInvalidCapacitiesThrow) {
+    for (const edgeweight capacity : {-1.0, std::numeric_limits<edgeweight>::infinity(),
+                                      std::numeric_limits<edgeweight>::quiet_NaN()}) {
+        Graph G(3, true, true);
+        G.addEdge(0, 1, 1.0);
+        G.addEdge(1, 2, capacity);
 
-    Dinic test(G, 0, 2);
-    EXPECT_THROW(test.run(), std::runtime_error);
+        Dinic algo(G, 0, 2);
+        EXPECT_THAT([&] { algo.run(); }, ThrowsMessage<std::invalid_argument>(HasSubstr(
+                                             "Dinic requires finite, non-negative capacities!")));
+    }
 }
 
 TEST_F(DinicGTest, ThreeDisjointPaths) {
@@ -255,7 +235,7 @@ TEST_F(DinicGTest, testNumericalStabilityDecimalSplits) {
     G.addEdge(1, 5, 0.4);
     G.addEdge(5, 6, 0.4);
 
-    // Add a sub-epsilon direct edge that should be ignored by tolerance gating.
+    // A direct edge with a tiny capacity adds no measurable flow.
     G.addEdge(0, 6, 1e-18);
 
     Dinic algo(G, 0, 6);
@@ -277,7 +257,7 @@ TEST_F(DinicGTest, testNumericalStabilityTinyScale) {
     G.addEdge(1, 5, 0.4 * scale);
     G.addEdge(5, 6, 0.4 * scale);
 
-    // Add a sub-epsilon direct edge that should be ignored by tolerance gating.
+    // A direct edge with a tiny capacity adds no measurable flow.
     G.addEdge(0, 6, 1e-18);
 
     Dinic algo(G, 0, 6);
@@ -292,6 +272,57 @@ TEST_F(DinicGTest, testValidSparseNodeIds) {
     G.addEdge(2, 3, 2.0);
 
     Dinic algo(G, 0, 3);
+    algo.run();
+
+    EXPECT_DOUBLE_EQ(algo.getMaxFlow(), 2.0);
+}
+
+TEST_F(DinicGTest, testParallelEdgesAddUpCapacity) {
+    Graph G(3, true, true);
+    G.addEdge(0, 1, 1.0);
+    G.addEdge(0, 1, 1.0);
+    G.addEdge(1, 2, 5.0);
+
+    Dinic algo(G, 0, 2);
+    algo.run();
+
+    EXPECT_DOUBLE_EQ(algo.getMaxFlow(), 2.0);
+}
+
+TEST_F(DinicGTest, testMixedCapacityScales) {
+    Graph G(9, true, true);
+    G.addEdge(0, 1, 20.0);
+    G.addEdge(1, 2, 20.0);
+    G.addEdge(2, 3, 20.0);
+    G.addEdge(2, 1, 7.0);
+    G.addEdge(1, 4, 30.0);
+    G.addEdge(4, 3, 30.0);
+    G.addEdge(0, 5, 15.0);
+    G.addEdge(5, 2, 15.0);
+    G.addEdge(0, 6, 12.0);
+    G.addEdge(6, 2, 12.0);
+    G.addEdge(7, 8, 1e13);
+
+    Dinic algo(G, 0, 3);
+    algo.run();
+
+    EXPECT_DOUBLE_EQ(algo.getMaxFlow(), 47.0);
+}
+
+TEST_F(DinicGTest, testSecondPhaseCancelsFlowThroughReverseArc) {
+    // The first phase sends one unit along 0-1-2-6. The second phase must cancel the flow on 1->2
+    // through its reverse arc and route along 0-3-2-1-4-5-6.
+    Graph G(7, true, true);
+    G.addEdge(0, 1, 1.0);
+    G.addEdge(0, 3, 1.0);
+    G.addEdge(1, 2, 1.0);
+    G.addEdge(1, 4, 1.0);
+    G.addEdge(2, 6, 1.0);
+    G.addEdge(3, 2, 1.0);
+    G.addEdge(4, 5, 1.0);
+    G.addEdge(5, 6, 1.0);
+
+    Dinic algo(G, 0, 6);
     algo.run();
 
     EXPECT_DOUBLE_EQ(algo.getMaxFlow(), 2.0);

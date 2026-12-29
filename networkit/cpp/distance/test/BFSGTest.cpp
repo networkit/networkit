@@ -52,6 +52,42 @@ TYPED_TEST_P(BFSGTest, testBFSThrowsInvalidTarget) {
                 ThrowsMessage<std::runtime_error>(HasSubstr("node not in the graph")));
 }
 
+TYPED_TEST_P(BFSGTest, testBFSThrowsOnEmptyGraph) {
+    using GraphT = AdjListGraph<typename TestFixture::NodeT, typename TestFixture::EdgeWeightT>;
+    using NodeT = typename TestFixture::NodeT;
+    const GraphT G(0);
+    EXPECT_THAT([&]() { BreadthFirstSearch<GraphT> bfs(G, NodeT{0}); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("node not in the graph")));
+}
+
+TYPED_TEST_P(BFSGTest, testBFSThrowsOnOutOfRangeSource) {
+    using GraphT = AdjListGraph<typename TestFixture::NodeT, typename TestFixture::EdgeWeightT>;
+    using NodeT = typename TestFixture::NodeT;
+    const GraphT G(1);
+    EXPECT_THAT([&]() { BreadthFirstSearch<GraphT> bfs(G, NodeT{99}); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("node not in the graph")));
+}
+
+TYPED_TEST_P(BFSGTest, testBFSThrowsOnDeletedSource) {
+    using GraphT = AdjListGraph<typename TestFixture::NodeT, typename TestFixture::EdgeWeightT>;
+    using NodeT = typename TestFixture::NodeT;
+    GraphT G(3);
+    G.addEdge(NodeT{0}, NodeT{2});
+    G.removeNode(NodeT{1});
+    EXPECT_THAT([&]() { BreadthFirstSearch<GraphT> bfs(G, NodeT{1}); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("node not in the graph")));
+}
+
+TYPED_TEST_P(BFSGTest, testBFSSingleNodeGraph) {
+    using GraphT = AdjListGraph<typename TestFixture::NodeT, typename TestFixture::EdgeWeightT>;
+    using NodeT = typename TestFixture::NodeT;
+    const GraphT G(1);
+    BreadthFirstSearch<GraphT> bfs(G, NodeT{0});
+    bfs.run();
+    EXPECT_EQ(bfs.distance(NodeT{0}), 0);
+    EXPECT_EQ(bfs.getReachableNodes(), count{1});
+}
+
 TYPED_TEST_P(BFSGTest, testBFSThrowsStorepathNotTrueCallPredecessor) {
     using GraphT = AdjListGraph<typename TestFixture::NodeT, typename TestFixture::EdgeWeightT>;
     using NodeT = typename TestFixture::NodeT;
@@ -116,6 +152,8 @@ TYPED_TEST_P(BFSGTest, testDirectedBFS) {
 }
 
 REGISTER_TYPED_TEST_SUITE_P(BFSGTest, testBFSThrowsInvalidSource, testBFSThrowsInvalidTarget,
+                            testBFSThrowsOnEmptyGraph, testBFSThrowsOnOutOfRangeSource,
+                            testBFSThrowsOnDeletedSource, testBFSSingleNodeGraph,
                             testBFSThrowsStorepathNotTrueCallPredecessor, testShortestPaths,
                             testDirectedBFS);
 

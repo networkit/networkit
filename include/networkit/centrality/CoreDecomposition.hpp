@@ -60,7 +60,8 @@ public:
     Cover getCover() const;
 
     /**
-     * Get the k-shells as a partition object
+     * Get the k-shells as a partition object. The subset id of a node is its core number;
+     * deleted nodes are not assigned to any subset.
      *
      * @return the k-shells as a Partition
      */

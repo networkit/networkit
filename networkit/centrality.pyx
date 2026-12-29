@@ -2339,7 +2339,8 @@ cdef class CoreDecomposition(Centrality):
 		""" 
 		getPartition()
 		
-		Get the k-shells as a partition object.
+		Get the k-shells as a partition object. The subset id of a node is its
+		core number; deleted nodes are not assigned to any subset.
 
 		Returns
 		-------
@@ -2693,6 +2694,59 @@ cdef class ForestCentrality(Centrality):
 			Approximation of the diagonal of the laplacian's pseudoinverse.
 		"""
 		return (<_ForestCentrality*>self._this).getDiagonal()
+
+cdef extern from "<networkit/centrality/VoteRank.hpp>":
+
+	cdef cppclass _VoteRank "NetworKit::VoteRank<NetworKit::Graph>" (_Centrality):
+		_VoteRank(_Graph, count k) except +
+		const vector[node] &spreaders() except +
+
+cdef class VoteRank(Centrality):
+	"""
+	VoteRank(G, k=None)
+
+	Identifies a set of influential spreaders with the VoteRank algorithm from "Identifying a set of
+	influential spreaders in complex networks" by J. Zhang et al. (2016). Nodes vote for their
+	neighbors and the node with the most votes is elected in each round. The elected node stops
+	voting and its neighbors lose 1 / (average degree) of their voting ability, which keeps the
+	spreaders apart.
+
+	In directed graphs a node receives the votes of its out-neighbors, an elected node weakens
+	them, and the average degree is the average out-degree. Edge weights are ignored. A node does
+	not vote for itself: self-loops are ignored, also in the average degree.
+
+	run() raises OverflowError if the votes of a node do not fit into 64 bits. Votes are counted
+	exactly as integers, so this needs a graph with billions of edges.
+
+	The score of a spreader is the number of votes it received when it was elected, the score of
+	any other node is 0. Scores do not increase from one round to the next and ties go to the
+	smaller node id, so ranking() starts with the spreaders in order of election.
+
+	Parameters
+	----------
+	G : networkit.Graph
+		The graph.
+	k : int, optional
+		Maximum number of spreaders. The algorithm stops earlier if no node gets votes. By default
+		it continues until then.
+	"""
+
+	def __cinit__(self, Graph G, k=None):
+		self._G = G
+		self._this = new _VoteRank(G._this, _none if k is None else <count>k)
+
+	def spreaders(self):
+		"""
+		spreaders()
+
+		Returns the elected spreaders, in order of election.
+
+		Returns
+		-------
+		list(int)
+			The spreaders, the most influential one first.
+		"""
+		return (<_VoteRank*>(self._this)).spreaders()
 
 cdef extern from "<networkit/centrality/ApproxSpanningEdge.hpp>":
 	cdef cppclass _ApproxSpanningEdge "NetworKit::ApproxSpanningEdge"(_Algorithm):

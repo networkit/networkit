@@ -7,6 +7,10 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
+#include <utility>
+#include <vector>
+
 #include <networkit/algebraic/CSRMatrix.hpp>
 #include <networkit/algebraic/algorithms/AlgebraicPageRank.hpp>
 #include <networkit/auxiliary/Timer.hpp>
@@ -91,6 +95,19 @@ TEST(AlgebraicPageRankGTest, testPageRankCentrality) {
     EXPECT_NEAR(0.2552, std::fabs(cen[5]), tol);
     EXPECT_NEAR(0.0753, std::fabs(cen[6]), tol);
     EXPECT_NEAR(0.0565, std::fabs(cen[7]), tol);
+}
+
+TEST(AlgebraicPageRankGTest, testZeroWeightEdge) {
+    Graph G(2, true, true);
+    G.addEdge(0, 1, 0.0);
+
+    AlgebraicPageRank<CSRMatrix> apr(G);
+    apr.run();
+
+    const auto &scores = apr.scores();
+    ASSERT_EQ(scores.size(), 2);
+    EXPECT_DOUBLE_EQ(scores[0], 0.5);
+    EXPECT_DOUBLE_EQ(scores[1], 0.5);
 }
 
 } /* namespace NetworKit */

@@ -10,6 +10,8 @@
 
 #ifndef NETWORKIT_WINDOWS
 
+#include <stdexcept>
+#include <string_view>
 #include <vector>
 
 #include <networkit/graph/Graph.hpp>
@@ -26,6 +28,14 @@ class DibapGraphReader final : public GraphReader {
 public:
     DibapGraphReader() = default;
 
+    /**
+     * Reads a graph from a DibaP file.
+     *
+     * @param[in] path  Path to the DibaP file.
+     * @return The graph read from the file.
+     * @throws std::runtime_error if the file cannot be opened, is malformed, or contains a
+     *         negative vertex count.
+     */
     Graph read(std::string_view path) override;
 
     const std::vector<Point<coordinate>> &getCoordinates() const noexcept { return coordinates; }

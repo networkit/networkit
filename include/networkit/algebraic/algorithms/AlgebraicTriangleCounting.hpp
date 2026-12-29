@@ -8,6 +8,8 @@
 #ifndef NETWORKIT_ALGEBRAIC_ALGORITHMS_ALGEBRAIC_TRIANGLE_COUNTING_HPP_
 #define NETWORKIT_ALGEBRAIC_ALGORITHMS_ALGEBRAIC_TRIANGLE_COUNTING_HPP_
 
+#include <stdexcept>
+
 #include <networkit/base/Algorithm.hpp>
 
 namespace NetworKit {
@@ -35,10 +37,14 @@ public:
     /**
      * Returns the score of node @a u.
      * @param u
+     * @throws std::invalid_argument if @a u is out of range.
      */
     count score(node u) const {
         assureFinished();
-        assert(u < A.numberOfRows());
+        if (u >= nodeScores.size()) {
+            throw std::invalid_argument(
+                "AlgebraicTriangleCounting::score: node index out of range");
+        }
         return nodeScores[u];
     }
 

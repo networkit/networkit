@@ -75,7 +75,10 @@
 
 namespace NetworKit {
 
+using ::testing::ElementsAre;
+using ::testing::ElementsAreArray;
 using ::testing::HasSubstr;
+using ::testing::Pair;
 using ::testing::ThrowsMessage;
 
 class CentralityGTest : public testing::TestWithParam<std::pair<bool, bool>> {
@@ -1712,7 +1715,7 @@ TEST_F(CentralityGTest, benchCoreDecompositionLocal) {
         timer.stop();
         INFO("Time for ParK of ", filename, ": ", timer.elapsedTag());
 
-        CoreDecomposition coreDec2(G, true);
+        CoreDecomposition coreDec2(G, false, true);
         timer.start();
         coreDec2.run();
         timer.stop();
@@ -1781,6 +1784,56 @@ TEST_F(CentralityGTest, testCoreDecompositionDirected) {
     EXPECT_EQ(4u, coreness[13]) << "expected coreness";
     EXPECT_EQ(3u, coreness[14]) << "expected coreness";
     EXPECT_EQ(2u, coreness[15]) << "expected coreness";
+}
+
+TEST_F(CentralityGTest, testCoreDecompositionDirectedDegreeAboveNumberOfNodes) {
+    // Each node has degree 2(n - 1) in the complete graph, except for the removed node.
+    constexpr count n = 40;
+    Graph G(n, false, true);
+    G.forNodes([&](node u) {
+        G.forNodes([&](node v) {
+            if (u != v)
+                G.addEdge(u, v);
+        });
+    });
+    G.removeNode(0);
+
+    CoreDecomposition coreDec(G);
+    coreDec.run();
+    std::vector<double> expected(n, 2.0 * (n - 2));
+    expected[0] = 0;
+    EXPECT_THAT(coreDec.scores(), ElementsAreArray(expected));
+    EXPECT_EQ(coreDec.maxCoreNumber(), 2 * (n - 2));
+}
+
+TEST_F(CentralityGTest, testCoreDecompositionParallelEdgesWithBucketQueues) {
+    // The parallel edges give nodes 0 and 1 a degree above the number of nodes.
+    constexpr count parallelEdges = 3;
+    Graph G(3);
+    for (count i = 0; i < parallelEdges; ++i)
+        G.addEdge(0, 1);
+    G.addEdge(1, 2);
+
+    CoreDecomposition coreDec(G, false, /*enforceBucketQueueAlgorithm=*/true);
+    coreDec.run();
+    EXPECT_THAT(coreDec.scores(), ElementsAre(parallelEdges, parallelEdges, 1));
+}
+
+TEST_F(CentralityGTest, testCoreDecompositionPartitionSkipsDeletedNodes) {
+    // Triangle 1-2-3 (core 2), isolated node 4 (core 0), deleted node 0.
+    Graph G(5);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(1, 3);
+    G.removeNode(0);
+
+    CoreDecomposition coreDec(G);
+    coreDec.run();
+    const Partition shells = coreDec.getPartition();
+
+    EXPECT_THAT(shells.getVector(), ElementsAre(none, index{2}, index{2}, index{2}, index{0}));
+    EXPECT_THAT(shells.subsetSizeMap(),
+                ElementsAre(Pair(index{0}, count{1}), Pair(index{2}, count{3})));
 }
 
 TEST_F(CentralityGTest, testLocalClusteringCoefficientUndirected) {

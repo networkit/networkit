@@ -530,7 +530,8 @@ cdef class LineFileReader:
 	"""
 	LineFileReader()
 	
-	Reads a file and puts each line in a list of strings.
+	Reads a file and puts each line in a list of strings. Empty or unreadable files return an empty list.
+	A final newline does not add an empty line; blank lines within the file are preserved.
 	"""
 	cdef _LineFileReader _this
 
@@ -538,7 +539,8 @@ cdef class LineFileReader:
 		"""
 		read(path)
 		
-		Reads a file and returns list of strings.
+		Reads a file and returns list of strings. Empty or unreadable files return an empty list.
+		A final newline does not add an empty line; blank lines within the file are preserved.
 		
 		Parameters
 		----------
@@ -605,7 +607,8 @@ cdef class PartitionReader:
 	PartitionReader()
 
 	Reads a partition from a file.
-	File format: line i contains subset id of element i.
+	File format: line i contains subset id of element i. A subset id of -1 or
+	none leaves the element unassigned.
 	 """
 	cdef _PartitionReader _this
 
@@ -624,6 +627,12 @@ cdef class PartitionReader:
 		-------
 		networkit.Partition
 			The resulting partition.
+
+		Raises
+		------
+		RuntimeError
+			If the file cannot be read, or if a line does not start with a
+			non-negative subset id that fits into 64 bits, or -1.
 		"""
 		return Partition().setThis(self._this.read(stdstring(path)))
 
@@ -1117,12 +1126,16 @@ def getReader(fileformat, *kargs, **kwargs):
 	`*kargs` : tuple()
 		Additional input parameter (depending on the file format).
 	`**kwargs` : dict()
-		Additional input parameter (depending on the file format).
+		Additional input parameter (depending on the file format). Format.EdgeList, SNAP, KONECT and
+		ThrillBinary take the parameters of their readers :code:`EdgeListReader`, :code:`SNAPGraphReader`,
+		:code:`KONECTGraphReader` and :code:`ThrillGraphBinaryReader`. The other edge list formats and LFR take
+		those of :code:`EdgeListReader` after :code:`firstNode`. A parameter that the reader does not
+		have raises a TypeError. The other formats ignore additional parameters with a warning.
 	"""
 
 	# special case for custom Edge Lists
 	if fileformat == Format.EdgeList:
-		if "continuous" in kwargs and kwargs["continuous"] == False:
+		if "continuous" in kwargs and kwargs["continuous"] == False and len(kargs) < 2:
 			kwargs["firstNode"] = 0
 		return EdgeListReader(*kargs, **kwargs)
 
@@ -1130,18 +1143,18 @@ def getReader(fileformat, *kargs, **kwargs):
 		Format.METIS:			lambda: METISGraphReader(),
 		Format.GraphML:			lambda: GraphMLReader(),
 		Format.GEXF:			lambda: GEXFReader(),
-		Format.SNAP:			lambda: SNAPGraphReader(),
+		Format.SNAP:			lambda: SNAPGraphReader(*kargs,**kwargs),
 		Format.EdgeListCommaOne:	lambda: EdgeListReader(',',1,*kargs,**kwargs),
 		Format.EdgeListSpaceOne:	lambda: EdgeListReader(' ',1,*kargs,**kwargs),
 		Format.EdgeListSpaceZero:	lambda: EdgeListReader(' ',0,*kargs,**kwargs),
 		Format.EdgeListTabOne:		lambda: EdgeListReader('\t',1,*kargs,**kwargs),
 		Format.EdgeListTabZero:		lambda: EdgeListReader('\t',0,*kargs,**kwargs),
-		Format.LFR:			lambda: EdgeListReader('\t',1),
-		Format.KONECT:			lambda: KONECTGraphReader(),
+		Format.LFR:			lambda: EdgeListReader('\t',1,*kargs,**kwargs),
+		Format.KONECT:			lambda: KONECTGraphReader(*kargs,**kwargs),
 		Format.GML:			lambda: GMLGraphReader(),
 		Format.GraphToolBinary:		lambda: GraphToolBinaryReader(),
 		Format.MAT:			lambda: MatReader(),
-		Format.ThrillBinary:		lambda: ThrillGraphBinaryReader(),
+		Format.ThrillBinary:		lambda: ThrillGraphBinaryReader(*kargs,**kwargs),
 		Format.NetworkitBinary:         lambda: NetworkitBinaryReader(),
 		Format.MatrixMarket: lambda: MTXGraphReader(),
 		Format.RB: lambda: RBGraphReader(),
@@ -1149,6 +1162,24 @@ def getReader(fileformat, *kargs, **kwargs):
 
 	if fileformat not in readers:
 		raise Exception("unrecognized format/format not supported as input: {0}".format(fileformat))
+
+	# MatWriter always gets the default key from writeGraph, so the key of MatReader is not a parameter here.
+	formatsWithoutParameters = (
+		Format.METIS,
+		Format.GraphML,
+		Format.GEXF,
+		Format.GML,
+		Format.GraphToolBinary,
+		Format.MAT,
+		Format.NetworkitBinary,
+		Format.MatrixMarket,
+		Format.RB,
+	)
+	if fileformat in formatsWithoutParameters and (kargs or kwargs):
+		ignored = list(kwargs)
+		if kargs:
+			ignored.insert(0, "{0} positional".format(len(kargs)))
+		warn("{0} has no additional parameters, ignoring: {1}".format(fileformat, ", ".join(ignored)))
 	return readers[fileformat]()
 
 def guessFileFormat(filepath: str) -> Format:
@@ -1337,7 +1368,10 @@ def readGraph(path, fileformat=None, *kargs, **kwargs):
 		pass the generic Format.EdgeList accompanied by the defining paramaters as follows:
 		:code:`separator, firstNode, commentPrefix, continuous, directed`. :code:`commentPrefix, 
 		continuous=True and directed` are optional because of their default values. 
-		:code:`firstNode` is not needed when :code:`continuous=True`.
+		:code:`firstNode` is not needed when :code:`continuous=False`.
+		If no format is given, a file that is guessed as an edge list or as SNAP is read with Format.EdgeList when
+		:code:`separator` or :code:`firstNode` is passed.
+		See :code:`getReader` for the parameters of the other formats.
 	"""
 
 	if ("~" in path):
@@ -1356,7 +1390,11 @@ def readGraph(path, fileformat=None, *kargs, **kwargs):
 				Format.EdgeListTabZero,
 			)
 			edgeListOptions = ("separator", "firstNode")
-			if fileformat in edgeListFormats and (kargs or any(option in kwargs for option in edgeListOptions)):
+			hasEdgeListOptions = any(option in kwargs for option in edgeListOptions)
+			# An edge list can also be guessed as SNAP. A string is the separator, because no SNAP parameter is one.
+			readsEdgeList = hasEdgeListOptions or (len(kargs) > 0 and isinstance(kargs[0], str))
+			if (fileformat in edgeListFormats and (kargs or hasEdgeListOptions)
+				or fileformat == Format.SNAP and readsEdgeList):
 				fileformat = Format.EdgeList
 		reader = getReader(fileformat, *kargs, **kwargs)
 
@@ -1392,7 +1430,9 @@ def readGraphs(dirPath, pattern, fileformat, some=None, exclude=None, **kwargs):
 		pass the generic Format.EdgeList accompanied by the defining paramaters as follows:
 		:code:`separator, firstNode, commentPrefix, continuous, directed`. :code:`commentPrefix, 
 		continuous=True and directed` are optional because of their default values. 
-		:code:`firstNode` is not needed when :code:`continuous=True`.
+		:code:`firstNode` is not needed when :code:`continuous=False`.
+		See :code:`getReader` for the parameters of the other formats, and for the ones that raise a TypeError or
+		are ignored with a warning.
 	"""
 	graphs = {}
 	graph_id = 0
