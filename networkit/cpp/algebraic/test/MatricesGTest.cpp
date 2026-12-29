@@ -797,13 +797,18 @@ TYPED_TEST(MatricesGTest, testMatrixAssignmentOperator) {
 TYPED_TEST(MatricesGTest, TripletConstructorOutOfRangeThrows) {
     using Matrix = typename TestFixture::Matrix;
 
-    // Regression: the triplet constructors wrote out of bounds for
-    // triplets outside the declared dimensions (Dense/CSR: no checks at
-    // all; Dynamic: debug-only assert). They now throw invalid_argument.
+    // The triplet constructors validate dimensions up front and throw
+    // invalid_argument; without the checks, out-of-range triplets write
+    // out of bounds (Dense/CSR: no checks at all; Dynamic: debug-only
+    // assert).
     const std::vector<Triplet> badRow{{5, 0, 1.0}};
-    EXPECT_THROW(Matrix(2, 2, badRow), std::invalid_argument);
+    EXPECT_THAT([&] { Matrix(2, 2, badRow); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("triplet out of range for the matrix dimensions")));
     const std::vector<Triplet> badCol{{0, 7, 1.0}};
-    EXPECT_THROW(Matrix(2, 2, badCol), std::invalid_argument);
+    EXPECT_THAT([&] { Matrix(2, 2, badCol); },
+                ThrowsMessage<std::invalid_argument>(
+                    HasSubstr("triplet out of range for the matrix dimensions")));
     const std::vector<Triplet> good{{0, 1, 1.0}, {1, 0, 2.0}};
     EXPECT_NO_THROW(Matrix(2, 2, good));
 }
