@@ -4,6 +4,8 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <stdexcept>
+
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/coarsening/ParallelPartitionCoarsening.hpp>
 #include <networkit/community/Conductance.hpp>
@@ -462,11 +464,11 @@ TEST_F(SelectiveCDGTest, testDeletedSeedIsRejected) {
     EXPECT_THAT([&]() -> void { LocalT(G).expandOneCommunity(deletedSeed); }, notANode);
     EXPECT_THAT([&]() -> void { CliqueDetect(G).expandOneCommunity(2); }, notANode);
     EXPECT_THAT([&]() -> void { TwoPhaseL(G).run(deletedSeed); }, notANode);
+}
+
 TEST_F(SelectiveCDGTest, testSCDGroundTruthComparisonValidatesCoverAndSeeds) {
-    // Regression: run() indexed the ground-truth cover and the foundSizes
-    // vector by node id without validation; a too-small cover (e.g. sized
-    // numberOfNodes() on a graph with deleted nodes) was an out-of-bounds
-    // read (segfault) and an out-of-range seed an out-of-bounds write.
+    // run() requires a ground-truth cover covering all node ids and in-range
+    // found seeds; both are validated.
     Graph G(6);
     G.addEdge(0, 1);
     G.addEdge(1, 2);
@@ -479,14 +481,15 @@ TEST_F(SelectiveCDGTest, testSCDGroundTruthComparisonValidatesCoverAndSeeds) {
     Cover smallCover(G.numberOfNodes()); // smaller than upperNodeIdBound()
     smallCover.allToSingletons();
     std::map<node, std::set<node>> found{{1, {1}}};
-    EXPECT_THROW(SCDGroundTruthComparison(G, smallCover, found, false),
-                 std::invalid_argument);
+    EXPECT_THAT([&] { SCDGroundTruthComparison(G, smallCover, found, false); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("must provide an entry")));
 
     Cover full(G.upperNodeIdBound());
     full.allToSingletons();
     std::map<node, std::set<node>> badSeed{{99, {1}}};
     SCDGroundTruthComparison cmpBad(G, full, badSeed, false);
-    EXPECT_THROW(cmpBad.run(), std::invalid_argument);
+    EXPECT_THAT([&] { cmpBad.run(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("out of range")));
 
     std::map<node, std::set<node>> ok{{1, {1}}};
     SCDGroundTruthComparison cmpOk(G, full, ok, false);

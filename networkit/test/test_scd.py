@@ -115,9 +115,8 @@ class TestSCDInvalidSeeds(unittest.TestCase):
 			nk.scd.CliqueDetect(self.G).expandOneCommunity(100)
 
 	def testSCDGroundTruthComparisonValidation(self):
-		# Regression: the cover was indexed by node id without validation
-		# (segfault on graphs with deleted nodes) and out-of-range found
-		# seeds were out-of-bounds writes.
+		# The ground-truth cover must cover all node ids and the found
+		# seeds must be in range.
 		G = nk.Graph(6)
 		for u, v in [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 0)]:
 			G.addEdge(u, v)
@@ -125,12 +124,13 @@ class TestSCDInvalidSeeds(unittest.TestCase):
 
 		small = nk.structures.Cover(G.numberOfNodes())
 		small.allToSingletons()
-		self.assertRaises(ValueError, nk.scd.SCDGroundTruthComparison, G, small, {1: {1}}, False)
+		self.assertRaisesRegex(ValueError, "must provide an entry",
+			nk.scd.SCDGroundTruthComparison, G, small, {1: {1}}, False)
 
 		full = nk.structures.Cover(G.upperNodeIdBound())
 		full.allToSingletons()
 		bad = nk.scd.SCDGroundTruthComparison(G, full, {99: {1}}, False)
-		self.assertRaises(ValueError, bad.run)
+		self.assertRaisesRegex(ValueError, "out of range", bad.run)
 
 		ok = nk.scd.SCDGroundTruthComparison(G, full, {1: {1}}, False)
 		ok.run()
