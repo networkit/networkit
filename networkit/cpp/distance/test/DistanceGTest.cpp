@@ -48,6 +48,9 @@
 #include "../VertexDiameterBound.hpp"
 
 namespace NetworKit {
+
+using ::testing::ElementsAre;
+
 class DistanceGTest : public testing::TestWithParam<std::pair<bool, bool>> {
 
 protected:
@@ -1177,7 +1180,7 @@ TEST_P(DistanceGTest, testMultiTargetBFSStopsWithinLevel) {
     const std::vector<node> targets{1, 3};
     MultiTargetBFS mtBFS(G, 0, targets.begin(), targets.end());
     mtBFS.run();
-    EXPECT_EQ(mtBFS.getDistances(), (std::vector<edgeweight>{1, 2}));
+    EXPECT_THAT(mtBFS.getDistances(), ElementsAre(1, 2));
 }
 
 TEST_P(DistanceGTest, testMultiTargetDijkstra) {
