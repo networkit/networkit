@@ -471,11 +471,11 @@ class TestCommunity(unittest.TestCase):
 			partial[u] = 0
 		with self.assertRaises(ValueError):
 			Cov.getQuality(partial, G)
-	def test_louvain_map_equation_weighted_mixed_magnitudes(self):
-		# Regression test for the exact-equality assert in tryLocalMove
-		# (vol == weightedDegree(u, true)), which aborted debug/extension builds
-		# on healthy graphs because the incremental sum and the accessor sum can
-		# differ in the last ulps.
+
+	def testLouvainMapEquationWeightedMixedMagnitudes(self):
+		# Mixed-magnitude weighted graph: the incremental sum and the accessor
+		# sum can differ in the last ulps; the tolerance-based assert accepts
+		# that.
 		G = nk.Graph(36, weighted=True)
 		G.addEdge(5, 34, 48.31633938655414)
 		G.addEdge(17, 9, 70.51063540230379)
