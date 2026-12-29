@@ -25,7 +25,8 @@ namespace MatrixTools {
 /**
  * Checks if @a matrix is symmetric.
  * @param matrix
- * @return True if @a matrix is symmetric, otherwise false.
+ * @return True if @a matrix is symmetric, otherwise false; non-square
+ * matrices are never symmetric.
  */
 template <class Matrix>
 bool isSymmetric(const Matrix &matrix) {
@@ -105,11 +106,12 @@ bool isLaplacian(const Matrix &matrix) {
  * Computes a graph having the given @a laplacian.
  * @param laplacian
  * @return The graph having a Laplacian equal to @a laplacian.
+ * @throws std::invalid_argument if @a laplacian is not a Laplacian.
  */
 template <class Matrix>
 NetworKit::Graph laplacianToGraph(const Matrix &laplacian) {
-    // was a debug-only assert; release builds silently constructed a
-    // bogus graph (including negative edge weights) from a non-Laplacian.
+    // A non-Laplacian would silently construct a bogus graph (including
+    // negative edge weights); reject it.
     if (!isLaplacian(laplacian)) {
         throw std::invalid_argument("laplacianToGraph: matrix is not a Laplacian");
     }

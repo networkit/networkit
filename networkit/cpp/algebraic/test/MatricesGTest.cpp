@@ -29,19 +29,7 @@ namespace NetworKit {
 
 namespace {
 
-using ::testing::HasSubstr;
-using ::testing::IsEmpty;
-using ::testing::ThrowsMessage;
-
 using ::testing::ElementsAre;
-using ::testing::HasSubstr;
-using ::testing::IsEmpty;
-using ::testing::ThrowsMessage;
-
-using ::testing::HasSubstr;
-using ::testing::IsEmpty;
-using ::testing::ThrowsMessage;
-
 using ::testing::HasSubstr;
 using ::testing::IsEmpty;
 using ::testing::ThrowsMessage;
@@ -1526,11 +1514,9 @@ TYPED_TEST(MatricesGTest, testBigMatrixMultiplication) {
 }
 
 TEST(MatrixToolsRectGTest, testRectangularInputs) {
-    // Regression: isSymmetric read matrix(j, i) for j >= numberOfRows on
-    // rectangular matrices (CSR: assert-abort; Dense: silent OOB read),
-    // while matrixToGraph explicitly accepts rectangular inputs.
-    // isSymmetric now returns false for non-square matrices;
-    // laplacianToGraph throws instead of asserting.
+    // Rectangular matrices are not symmetric (matrixToGraph accepts them as
+    // directed graphs); isSymmetric returns false for non-square inputs and
+    // laplacianToGraph rejects non-Laplacian matrices.
     DenseMatrix A(2, 5, 0.0); // (nRows, nCols, zero) — the 2-arg form is ambiguous
     A.setValue(0, 1, 1.0);
     A.setValue(1, 3, 2.0);
@@ -1540,10 +1526,11 @@ TEST(MatrixToolsRectGTest, testRectangularInputs) {
     Graph Gg = MatrixTools::matrixToGraph(A);
     EXPECT_TRUE(Gg.isDirected());
     EXPECT_EQ(Gg.numberOfEdges(), 2);
-    EXPECT_THROW(MatrixTools::laplacianToGraph(A), std::invalid_argument);
+    EXPECT_THAT([&] { MatrixTools::laplacianToGraph(A); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("not a Laplacian")));
 
-    // CSR variant: operator() asserts on out-of-range rows (debug abort
-    // without the fix).
+    // CSR variant: operator() bounds-checks rows (out-of-range reads abort
+    // in debug builds).
     CSRMatrix B(2, 5, std::vector<Triplet>{{0, 1, 1.0}, {1, 3, 2.0}});
     EXPECT_FALSE(MatrixTools::isSymmetric(B));
     EXPECT_FALSE(MatrixTools::isLaplacian(B));
