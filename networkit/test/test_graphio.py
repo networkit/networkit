@@ -228,11 +228,10 @@ class TestGraphIO(unittest.TestCase):
             self.checkStatic(G, G1)
 
     def testSnapWriterDeletedNodes(self):
-        # Regression: the SNAP writer emitted ORIGINAL node ids with a
-        # numberOfNodes header -> self-inconsistent file on hole graphs.
-        # (SNAPGraphReader expects real SNAP files and cannot parse the
-        # writer's makeshift "p" format — a pre-existing mismatch; the
-        # file content is verified directly here.)
+        # The SNAP writer compacts node ids like the other writers do,
+        # so the file stays consistent on hole graphs. (SNAPGraphReader
+        # expects real SNAP files and cannot parse the writer's makeshift
+        # "p" format; the file content is verified directly here.)
         G = nk.Graph(8)
         G.addEdge(1, 2)
         G.addEdge(2, 4)

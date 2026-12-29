@@ -15,9 +15,9 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
-#include <sstream>
 #include <iostream>
 #include <limits>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <unordered_set>
@@ -2315,14 +2315,12 @@ TEST_F(IOGTest, testWriteReadNonContinuousDirectedEdgesIndexed) {
 }
 
 TEST_F(IOGTest, testSNAPGraphWriterDeletedNodes) {
-    // Regression: write() emitted ORIGINAL node ids while the header
-    // declared numberOfNodes(); on graphs with deleted nodes the edges
-    // referenced ids beyond the declared count (a self-inconsistent
-    // file). Ids are compacted now, like the other writers do.
-    // NOTE: SNAPGraphReader expects real SNAP files (no "p" header) and
-    // cannot parse the writer's makeshift format — that writer/reader
-    // mismatch predates this fix (see the writer's FIXME comment); this
-    // test verifies the file content directly.
+    // write() compacts node ids to 0..numberOfNodes()-1 like the other
+    // writers do, so the file stays consistent on graphs with deleted
+    // nodes. NOTE: SNAPGraphReader expects real SNAP files (no "p"
+    // header) and cannot parse the writer's makeshift format (see the
+    // writer's FIXME comment); this test verifies the file content
+    // directly.
     Graph G(8);
     G.addEdge(1, 2);
     G.addEdge(2, 4);
