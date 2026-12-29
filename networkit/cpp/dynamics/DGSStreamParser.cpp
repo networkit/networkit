@@ -170,9 +170,9 @@ std::vector<GraphEvent> DGSStreamParser::getStream() {
     } else {
         // direct format
         // Strictly parses a non-negative decimal id and applies the
-        // file's base offset. std::stoul ACCEPTED "-1" (returning
-        // ULONG_MAX) and offset() wrapped silently — both produced
-        // invalid event ids that flowed into the graph (whose
+        // file's base offset. std::stoul ACCEPTS "-1" (returning
+        // ULONG_MAX) and offset() wraps silently — both would produce
+        // invalid event ids that flow into the graph (whose
         // addEdge/removeNode guards are assert-only).
         auto parseId = [&](const std::string &tok) -> node {
             const char *begin = tok.data();
