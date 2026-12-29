@@ -38,7 +38,7 @@ double HyperbolicSpace::nativeDistance(double firstangle, double firstR, double 
         // The naive form cancels catastrophically for large radii (the
         // products are ~e^(a+b)/4 while the result is ~cosh(a-b)); at
         // r ~ 22 the rounding error (~1000) exceeds the true value, so
-        // coshDist fell below 1 and the guard silently returned 0.
+        // coshDist can fall below 1 and the guard silently returns 0.
         double sinHalf = std::sin(deltaPhi / 2);
         double coshDist = std::cosh(firstR - secondR)
                           + 2 * std::sinh(firstR) * std::sinh(secondR) * sinHalf * sinHalf;

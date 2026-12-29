@@ -122,28 +122,28 @@ TEST_F(GeometricGTest, testHyperbolicTargetRadiusFailedBracketStillConverges) {
 TEST_F(GeometricGTest, testHyperbolicTargetRadiusCold) {
     const double radius = HyperbolicSpace::getTargetRadius(1000, 5000);
     EXPECT_NEAR(HyperbolicSpace::getExpectedDegree(1000, 1, radius), 10, 0.01);
+}
+
 TEST_F(GeometricGTest, testNativeDistanceLargeRadiusStability) {
-    // Regression: the naive form
+    // The naive form
     //     cosh(r1)cosh(r2) - sinh(r1)sinh(r2)cos(dphi)
     // cancels catastrophically for large radii: at r ~ 22 the products
     // are ~5e18 (ULP ~1000) while the true coshDist is ~50, so the
-    // subtraction returned garbage below 1 and the guard silently mapped
-    // it to distance 0. QuadNode sampling then tripped
-    // assert(distance >= distancePair.first) and debug builds aborted
-    // (debugHyperbolicHighTemperatureGraphs).
-    // Invariant broken by the cancellation: |r1 - r2| is a strict lower
-    // bound for the hyperbolic distance (equality iff equal angles).
+    // subtraction can drop below 1 and the guard silently maps it to
+    // distance 0, tripping QuadNode's sampling assert. The stable form
+    // preserves the invariant |r1 - r2| <= distance (equality iff equal
+    // angles).
 
     struct Pair {
         double a1, r1, a2, r2;
     };
     const Pair pairs[] = {
-        // the exact pair that aborted debugHyperbolicHighTemperatureGraphs
+        // a pair that trips the debugHyperbolicHighTemperatureGraphs sampling assert
         {4.2504013352897401, 22.85932849596513, 4.2504013304825836, 21.569539828926963},
         {0.0, 25.0, 1e-9, 24.0},
         {3.0, 20.0, 3.0 + 1e-12, 26.0},
     };
-    for (const auto& pr : pairs) {
+    for (const auto &pr : pairs) {
         double d = HyperbolicSpace::nativeDistance(pr.a1, pr.r1, pr.a2, pr.r2);
         double dRev = HyperbolicSpace::nativeDistance(pr.a2, pr.r2, pr.a1, pr.r1);
         EXPECT_GE(d, std::abs(pr.r1 - pr.r2) - 1e-9) << "radial lower bound violated";

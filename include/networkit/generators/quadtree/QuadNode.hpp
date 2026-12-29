@@ -31,10 +31,10 @@ namespace {
 //   cosh(a)cosh(b) - sinh(a)sinh(b)cos(Phi)
 //     = cosh(a-b) + 2 sinh(a) sinh(b) sin^2(Phi/2)
 // The naive form cancels catastrophically when a+b is large: the products
-// are ~e^(a+b)/4 and their rounding error exceeds the ~cosh(a-b) result
-// (at r ~ 22 the garbage fell below 1 and sampled distances collapsed to
+// are ~e^(a+b)/4 and their rounding error exceeds the ~cosh(a-b) result —
+// at r ~ 22 the error drops it below 1 and sampled distances collapse to
 // 0, tripping the sampling assert; the same identity is applied in
-// HyperbolicSpace::nativeDistance). This form is a sum of non-negative
+// HyperbolicSpace::nativeDistance. This form is a sum of non-negative
 // terms and stays accurate.
 inline double coshLawOfCosines(double a, double b, double phiDiff) {
     double s = std::sin(0.5 * phiDiff);
@@ -417,7 +417,7 @@ public:
          *   cosh(a)cosh(b) - sinh(a)sinh(b)cos(Phi)
          *     = cosh(a-b) + 2 sinh(a)sinh(b) sin^2(Phi/2)
          * (coshLawOfCosines); the naive form cancels catastrophically for
-         * large radii (high temperatures) and produced garbage bounds and
+         * large radii (high temperatures) and produces garbage bounds and
          * distances (QuadNode assert aborts / silently wrong graphs).
          */
 
