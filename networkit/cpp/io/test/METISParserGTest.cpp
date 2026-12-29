@@ -127,10 +127,10 @@ TEST(METISParserGTest, testReaderThrowsOnMalformedWeightedLine) {
 }
 
 } // namespace
+
 TEST(METISParserGTest, testThrowsOnShortHeader) {
-    // Regression (io audit H6): getHeader indexed tokens[0]/tokens[1]
-    // unchecked — a header line with <2 tokens ("5") or a comments-only
-    // file read OOB (release: garbage n/m → huge Graph allocation).
+    // A header line with fewer than two tokens (or a comments-only file)
+    // is rejected.
     const TemporaryDirectory directory;
     EXPECT_THAT(
         [&]() -> void {
