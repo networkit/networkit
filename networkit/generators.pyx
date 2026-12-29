@@ -507,7 +507,9 @@ cdef class HyperbolicGenerator(StaticGraphGenerator):
 	gamma : float, optional
 		Exponent of power-law degree distribution. Default: 3.0
 	T : float, optional
-		Temperature of statistical model. Default: 0.0
+		Temperature of statistical model. Default: 0.0. Degenerate
+		combinations (e.g. an effective exponent of 2 or a very large T)
+		raise RuntimeError.
 	"""
 
 	def __cinit__(self,  n, k=6, gamma=3, T=0):

@@ -272,12 +272,11 @@ class TestGraph(unittest.TestCase):
         self.assertEqual(G.numberOfEdges(), n * nbrs)
 
     def testDegenerateTemperatureRaises(self):
-        # Regression: exact T=2.0 (xiInv=0 -> R=inf) aborted the quadtree
-        # (debug) / produced garbage (release); very large T -> R < 0.
-        # Both are now rejected with RuntimeError.
-        with self.assertRaises(RuntimeError):
+        # A degenerate temperature is rejected with RuntimeError (the T=1
+        # singularity is rejected by the ctor).
+        with self.assertRaisesRegex(RuntimeError, "not finite and positive"):
             nk.generators.HyperbolicGenerator(200, 10, 3, 2.0)
-        with self.assertRaises(RuntimeError):
+        with self.assertRaisesRegex(RuntimeError, "not finite and positive"):
             nk.generators.HyperbolicGenerator(200, 10, 3, 100.0)
         g = nk.generators.HyperbolicGenerator(100, 5, 3, 0.5)
         G = g.generate()

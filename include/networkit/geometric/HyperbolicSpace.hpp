@@ -9,7 +9,6 @@
 #define NETWORKIT_GEOMETRIC_HYPERBOLIC_SPACE_HPP_
 
 #include <cmath>
-#include <stdexcept>
 #include <map>
 #include <numbers>
 #include <stdexcept>
@@ -216,6 +215,11 @@ public:
             + " and alpha = " + std::to_string(alpha) + ".");
     }
 
+    /**
+     * @throws std::runtime_error if the temperature/parameters degenerate
+     * the hyperbolic normalization (the target radius is not finite and
+     * positive).
+     */
     static double getTargetRadius(double n, double m, double alpha = 1, double T = 0,
                                   double epsilon = 0.01) {
         double result;
@@ -238,10 +242,10 @@ public:
         }
         // Degenerate parameters (e.g. T for which the effective exponent
         // becomes 2: xiInv = 0 -> v = 0 -> R = inf; or very large T:
-        // xiInv^2 grows until v > n -> R < 0) used to flow into
-        // fillPoints and the quadtree: debug builds aborted at
-        // assert(middleR < maxR) (QuadNode split) or assert(radii[i] < R),
-        // release builds silently produced empty or garbage graphs.
+        // xiInv^2 grows until v > n -> R < 0) flow into fillPoints and the
+        // quadtree: debug builds abort at assert(middleR < maxR) (QuadNode
+        // split) or assert(radii[i] < R), release builds silently produce
+        // empty or garbage graphs.
         if (!std::isfinite(result) || result <= 0) {
             throw std::runtime_error(
                 "Target radius is not finite and positive - the temperature/"
