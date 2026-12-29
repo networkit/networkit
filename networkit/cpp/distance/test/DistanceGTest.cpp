@@ -1166,6 +1166,20 @@ TEST_P(DistanceGTest, testMultiTargetBFS) {
     }
 }
 
+TEST_P(DistanceGTest, testMultiTargetBFSStopsWithinLevel) {
+    // Both targets are found before the search has expanded all nodes at distance 1.
+    Graph G(6, isWeighted(), isDirected());
+    G.addEdge(0, 1);
+    G.addEdge(0, 2);
+    G.addEdge(1, 3);
+    G.addEdge(1, 4);
+    G.addEdge(2, 5);
+    const std::vector<node> targets{1, 3};
+    MultiTargetBFS mtBFS(G, 0, targets.begin(), targets.end());
+    mtBFS.run();
+    EXPECT_EQ(mtBFS.getDistances(), (std::vector<edgeweight>{1, 2}));
+}
+
 TEST_P(DistanceGTest, testMultiTargetDijkstra) {
     Aux::Random::setSeed(42, true);
     const auto G = generateERGraph(100, 0.15);
