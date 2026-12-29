@@ -271,10 +271,9 @@ class TestGraph(unittest.TestCase):
         self.assertEqual(G.numberOfNodes(), n)
         self.assertEqual(G.numberOfEdges(), n * nbrs)
 
-
     def testBarabasiAlbertGeneratorZeroSeed(self):
-        # Regression: n0=0 (python default) with k=0 underflowed the
-        # unsigned n0 - 1 in the seed init into a runaway loop (bus error).
+        # n0=0 (python default) with k=0 underflows the unsigned n0 - 1 in
+        # the seed init into a runaway loop; the generator guards it.
         g = nk.generators.BarabasiAlbertGenerator(0, 5)
         G = g.generate()
         self.assertEqual(G.numberOfNodes(), 5)

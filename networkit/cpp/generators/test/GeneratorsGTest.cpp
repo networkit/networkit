@@ -1524,11 +1524,11 @@ TEST_F(GeneratorsGTest, testPowerLawDegreeSequenceFromGraph) {
 }
 
 } // namespace
-} // namespace NetworKit
+
 TEST_F(GeneratorsGTest, testBarabasiAlbertGeneratorZeroSeed) {
-    // Regression: n0=0 (the python default) underflowed the unsigned
-    // n0 - 1 in the seed initialization into a runaway loop (bus error).
-    // n0=0 now starts from no seed nodes.
+    // n0=0 (the python default) underflows the unsigned n0 - 1 in the seed
+    // initialization into a runaway loop; the guards start from no seed
+    // nodes.
     {
         BarabasiAlbertGenerator gen(0, 5); // k=0, nMax=5, n0=0
         Graph G = gen.generate();
@@ -1548,4 +1548,4 @@ TEST_F(GeneratorsGTest, testBarabasiAlbertGeneratorZeroSeed) {
     EXPECT_GT(G2.numberOfEdges(), 0);
 }
 
-} /* namespace NetworKit */
+} // namespace NetworKit
