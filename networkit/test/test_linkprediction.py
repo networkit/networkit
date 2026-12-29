@@ -137,19 +137,20 @@ class TestLinkprediction(unittest.TestCase):
 		self.assertEqual(VI.run(0,7), 3.0)													
 
 	def testLinkPredictorValidationBeforeParallel(self):
-		# Regression: validation used to throw inside the OpenMP parallel
-		# region (exceptions escaping OMP call std::terminate -> abort) or
-		# dereference a null graph.
+		# runOn()/runAll() validate the graph and node pairs before the OpenMP
+		# parallel region (an exception escaping an OMP region calls
+		# std::terminate).
 		G = nk.Graph(5)
 		G.addEdge(0, 1)
 		cni = nk.linkprediction.CommonNeighborsIndex(G)
-		self.assertRaises(ValueError, cni.runOn, [(0, 100)])
+		self.assertRaisesRegex(ValueError, "Invalid node provided.", cni.runOn, [(0, 100)])
 		self.assertEqual(len(cni.runOn([(0, 1)])), 1)
 		D = nk.Graph(4, directed=True)
 		D.addEdge(0, 1)
-		self.assertRaises(ValueError, nk.linkprediction.CommonNeighborsIndex(D).runAll)
+		self.assertRaisesRegex(ValueError, "Only undirected graphs",
+			nk.linkprediction.CommonNeighborsIndex(D).runAll)
 		katz = nk.linkprediction.KatzIndex()
-		self.assertRaises(RuntimeError, katz.runOn, [(0, 1)])
+		self.assertRaisesRegex(RuntimeError, "Set a graph first.", katz.runOn, [(0, 1)])
 
 if __name__ == "__main__":
 	unittest.main()

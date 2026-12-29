@@ -6,6 +6,7 @@
  */
 
 #include <algorithm>
+#include <stdexcept>
 
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/auxiliary/Parallel.hpp>

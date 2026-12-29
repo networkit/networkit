@@ -5,6 +5,7 @@
  *      Author: Kolja Esders (kolja.esders@student.kit.edu)
  */
 
+#include <stdexcept>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -33,6 +34,9 @@
 #include <networkit/linkprediction/VDegreeIndex.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class LinkPredictionGTest : public testing::Test {
 public:
@@ -338,21 +342,23 @@ TEST_F(LinkPredictionGTest, testSameCommunityIndex) {
 }
 
 TEST_F(LinkPredictionGTest, testRunOnRunAllValidateBeforeParallelRegion) {
-    // Regression: run()/runOn()/runAll() validation used to throw inside
-    // the OpenMP parallel region (or dereference a null graph); an
-    // exception escaping an OMP region calls std::terminate (the process
-    // aborts instead of reporting the bad input).
+    // runOn()/runAll() validate the graph and node pairs before the OpenMP
+    // parallel region; an exception escaping an OMP region would call
+    // std::terminate.
     CommonNeighborsIndex cni(G);
-    EXPECT_THROW(cni.runOn({{0, 100}}), std::invalid_argument);
+    EXPECT_THAT([&] { cni.runOn({{0, 100}}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("Invalid node provided.")));
     EXPECT_NO_THROW(cni.runOn({{0, 1}}));
 
     Graph directed(4, false, true); // (n, weighted, directed)
     directed.addEdge(0, 1);
     CommonNeighborsIndex dni(directed);
-    EXPECT_THROW(dni.runAll(), std::invalid_argument);
+    EXPECT_THAT([&] { dni.runAll(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("Only undirected graphs")));
 
     KatzIndex katz; // no graph set
-    EXPECT_THROW(katz.runOn({{0, 1}}), std::logic_error);
+    EXPECT_THAT([&] { katz.runOn({{0, 1}}); },
+                ThrowsMessage<std::logic_error>(HasSubstr("Set a graph first.")));
 }
 
 } // namespace NetworKit
