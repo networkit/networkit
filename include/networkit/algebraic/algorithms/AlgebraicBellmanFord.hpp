@@ -29,6 +29,7 @@ public:
      * source node.
      * @param graph
      * @param source
+     * @throws std::invalid_argument if @a source is not in the graph.
      */
     AlgebraicBellmanFord(const Graph &graph, node source)
         : At(Matrix::adjacencyMatrix(graph, MinPlusSemiring::zero()).transpose()), source(source),
@@ -50,10 +51,11 @@ public:
      * Returns the distance from the source node to @a t.
      * @param  t Target node.
      * @return The distance from source to target node @a t.
+     * @throws std::invalid_argument if @a t is not in
+     * 0..numberOfRows()-1.
      */
     inline edgeweight distance(node t) const {
-        // was a debug-only assert; release builds read distances[t] out of
-        // bounds.
+        // Valid indices are 0..numberOfRows()-1, in every build mode.
         if (t >= static_cast<node>(At.numberOfRows())) {
             throw std::invalid_argument("AlgebraicBellmanFord: node index out of range");
         }

@@ -5,7 +5,10 @@
  *      Author: Michael Wegner (michael.wegner@student.kit.edu)
  */
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
+
+#include <stdexcept>
 
 #include <networkit/auxiliary/Timer.hpp>
 #include <networkit/graph/Graph.hpp>
@@ -18,6 +21,9 @@
 #include <networkit/distance/Dijkstra.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class AlgebraicBellmanFordGTest : public testing::Test {
 public:
@@ -104,22 +110,27 @@ std::vector<double> AlgebraicBellmanFordGTest::classicBF(const Graph &graph, nod
 }
 
 TEST_F(AlgebraicBellmanFordGTest, testInvalidSourceAndDistanceThrow) {
-    // Regression: the ctor accepted an invalid source and distance() was
-    // assert-only (debug abort; release OOB read of distances[t]).
+    // The constructor rejects invalid sources and distance() rejects
+    // out-of-range indices in every build mode.
     Graph G(4, false, true);
     G.addEdge(0, 1);
     G.addEdge(1, 2);
     G.addEdge(2, 3);
     G.removeNode(0); // live {1,2,3}
 
-    EXPECT_THROW(AlgebraicBellmanFord<CSRMatrix> bf(G, 0), std::invalid_argument);
-    EXPECT_THROW(AlgebraicBellmanFord<CSRMatrix> bf(G, 99), std::invalid_argument);
+    EXPECT_THAT([&] { AlgebraicBellmanFord<CSRMatrix>(G, 0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
+    EXPECT_THAT([&] { AlgebraicBellmanFord<CSRMatrix>(G, 99); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
 
     AlgebraicBellmanFord<CSRMatrix> bf(G, 1);
     bf.run();
     EXPECT_EQ(0, bf.distance(1));
-    EXPECT_THROW(bf.distance(4), std::invalid_argument); // == numberOfRows
-    EXPECT_THROW(bf.distance(99), std::invalid_argument);
+    // t == numberOfRows must be rejected too
+    EXPECT_THAT([&] { bf.distance(4); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("node index out of range")));
+    EXPECT_THAT([&] { bf.distance(99); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("node index out of range")));
 }
 
 } /* namespace NetworKit */

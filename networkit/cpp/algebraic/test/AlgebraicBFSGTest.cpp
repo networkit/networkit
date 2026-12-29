@@ -5,7 +5,10 @@
  *      Author: Michael Wegner (michael.wegner@student.kit.edu)
  */
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
+
+#include <stdexcept>
 
 #include <networkit/algebraic/CSRMatrix.hpp>
 #include <networkit/algebraic/algorithms/AlgebraicBFS.hpp>
@@ -16,26 +19,32 @@
 
 namespace NetworKit {
 
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
+
 class AlgebraicBFSGTest : public testing::Test {};
 
 TEST(AlgebraicBFSGTest, testInvalidSourceAndDistanceThrow) {
-    // Regression: the ctor accepted an invalid source (run() wrote
-    // distances[source] unchecked) and distance() asserted
-    // "v <= At.numberOfRows()" — off by one AND debug-only (release read
-    // distances[v] out of bounds).
+    // The constructor rejects invalid sources and distance() rejects
+    // indices at or beyond numberOfRows in every build mode.
     Graph G(5, false, true);
     G.addEdge(1, 2);
     G.addEdge(2, 3);
     G.removeNode(0); // live {1,2,3,4}
 
-    EXPECT_THROW(AlgebraicBFS<CSRMatrix> bfs(G, 0), std::invalid_argument);
-    EXPECT_THROW(AlgebraicBFS<CSRMatrix> bfs(G, 99), std::invalid_argument);
+    EXPECT_THAT([&] { AlgebraicBFS<CSRMatrix>(G, 0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
+    EXPECT_THAT([&] { AlgebraicBFS<CSRMatrix>(G, 99); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
 
     AlgebraicBFS<CSRMatrix> bfs(G, 1);
     bfs.run();
     EXPECT_EQ(0, bfs.distance(1));
-    EXPECT_THROW(bfs.distance(5), std::invalid_argument); // == numberOfRows
-    EXPECT_THROW(bfs.distance(99), std::invalid_argument);
+    // v == numberOfRows must be rejected too
+    EXPECT_THAT([&] { bfs.distance(5); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("node index out of range")));
+    EXPECT_THAT([&] { bfs.distance(99); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("node index out of range")));
 }
 
 TEST(AlgebraicBFSGTest, testOnToyGraph) {
