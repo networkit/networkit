@@ -722,8 +722,8 @@ class TestGraphTools(unittest.TestCase):
 			self.assertEqual(len(set(nodes)), 5)
 			self.assertTrue(all(G.hasNode(u) for u in nodes))
 	def testGetCompactedGraphInvalidMap(self):
-		# Regression: incomplete maps dereferenced end() (release UB) and
-		# out-of-range values produced OOB remapping; both now ValueError.
+		# Incomplete maps dereference end() (release UB) and out-of-range
+		# values remap OOB; both raise ValueError.
 		G = nk.Graph(4)
 		G.addEdge(0, 1)
 		G.addEdge(2, 3)

@@ -381,8 +381,9 @@ GraphT getCompactedGraph(
     const count numNodes = nodeIdMap.size();
     return getRemappedGraph(graph, numNodes, [&](NodeT u) {
         const auto it = nodeIdMap.find(u);
-        // was a debug-only assert; release builds dereferenced end() and
-        // fed garbage target ids into the remapping (out-of-bounds adds).
+        // A debug-only assert does not protect release builds, which would
+        // dereference end() and feed garbage target ids into the remapping
+        // (out-of-bounds adds).
         if (it == nodeIdMap.cend()) {
             throw std::invalid_argument(
                 "getCompactedGraph: nodeIdMap must contain an entry for every node");
