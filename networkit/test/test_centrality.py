@@ -6,6 +6,8 @@ import networkit as nk
 import numpy as np
 import scipy
 import random
+import subprocess
+import sys
 from contextlib import contextmanager
 from itertools import permutations, product
 
@@ -503,16 +505,9 @@ class TestCentrality(unittest.TestCase):
 		self.assertEqual(dynOne.getbcx(), 4.0)	"""
 
     def testDynBetweennessOneNodeShutdownNoDoubleFree(self):
-        # Regression: DynBetweennessOneNode.__dealloc__ deleted the C++
-        # object without nulling the pointer; the base class
-        # Algorithm.__dealloc__ then ran in the MRO chain and deleted the
-        # same dangling pointer again -> double free -> SIGSEGV at
-        # interpreter shutdown (this is why the DynBetweennessOneNode
-        # tests above are commented out upstream). The check runs a child
-        # process and asserts a clean exit code.
-        import subprocess
-        import sys
-
+        # DynBetweennessOneNode.__dealloc__ nulls its pointer after deletion
+        # so the base class Algorithm.__dealloc__ cannot delete it twice; a
+        # clean child-process exit code verifies the shutdown path.
         code = (
             "import networkit as nk\n"
             "G = nk.Graph(4)\n"
