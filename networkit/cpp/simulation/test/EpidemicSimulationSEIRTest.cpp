@@ -310,10 +310,10 @@ TEST_F(EpidemicSimulationSEIRTest, testStartNoneChoosesRandomNode) {
     EXPECT_EQ(SEIR[3], 0);
     expectTotal(SEIR, 4);
 }
+
 TEST_F(EpidemicSimulationSEIRTest, testReRunResetsStats) {
-    // Regression: run() appended to the member stats on every call and
-    // mutated the member start to the random zero node — a second run
-    // doubled the timeline and silently reused the first run's start.
+    // A re-run resets the stats timeline and preserves the constructor's
+    // start node (run() does not mutate members).
     Graph G(6);
     G.addEdge(0, 1);
     G.addEdge(1, 2);
@@ -328,7 +328,7 @@ TEST_F(EpidemicSimulationSEIRTest, testReRunResetsStats) {
 
     sim.run();
     const auto &data = sim.getData();
-    EXPECT_EQ(20u, data.size()); // without the fix: 40 (appended)
+    EXPECT_EQ(20u, data.size()); // a re-run resets instead of appending
 
     // an explicit start is preserved across runs (no member mutation)
     for (const auto &row : data) {
