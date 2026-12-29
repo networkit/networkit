@@ -539,39 +539,21 @@ void TopHarmonicCloseness::computeNeighborhoodBasedBound() {
                 }
             }
 
-            const count nOld = visited[u];
             visited[u] += nodesAtK[u];
             sumHCloseness[u] += static_cast<double>(nodesAtK[u]) / static_cast<double>(level);
 
             if (G->isDirected()) {
-                if (visited[u] >= reachL[u]) {
-                    if (nOld < reachL[u]) {
-                        // We have to consider the case in which the number of reachable
-                        // vertices is reachL.
-                        hCloseness[u] = sumHCloseness[u]
-                                        - static_cast<double>(visited[u] - reachL[u])
-                                              / static_cast<double>(level);
-                    }
+                if (nodesAtK[u] == 0)
+                    reachU[u] = visited[u];
 
-                    if (nodesAtK[u] == 0)
-                        reachU[u] = visited[u];
-
-                    if (visited[u] >= reachU[u]) {
-                        // We have to consider the case in which the number of reachable
-                        // vertices is reachU.
-                        hCloseness[u] = std::min(hCloseness[u],
-                                                 sumHCloseness[u]
-                                                     - static_cast<double>(visited[u] - reachU[u])
-                                                           / static_cast<double>(level));
-                        finished[u] = true;
-                        nFinished++;
-
-                        assert(visited[u] >= reachL[u] || nodesAtK[u] != 0);
-                    } else { // reachL < N < reachU
-                        // We have to consider the case in which the number of reachable is
-                        // N[u].
-                        hCloseness[u] = std::min(hCloseness[u], sumHCloseness[u]);
-                    }
+                // The harmonic closeness grows with the number of reachable vertices, so only the
+                // upper bound reachU gives an upper bound of the closeness.
+                if (visited[u] >= reachU[u]) {
+                    hCloseness[u] =
+                        sumHCloseness[u]
+                        - static_cast<double>(visited[u] - reachU[u]) / static_cast<double>(level);
+                    finished[u] = true;
+                    ++nFinished;
                 }
             } else if (visited[u] >= reachableNodes[u]) {
                 hCloseness[u] = std::min(hCloseness[u],

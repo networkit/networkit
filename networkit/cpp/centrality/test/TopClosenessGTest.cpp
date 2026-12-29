@@ -12,6 +12,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <networkit/auxiliary/Parallelism.hpp>
 #include <networkit/centrality/Closeness.hpp>
 #include <networkit/centrality/HarmonicCloseness.hpp>
 #include <networkit/centrality/TopCloseness.hpp>
@@ -213,6 +214,30 @@ TEST_P(TopHarmonicClosenessGTest, testTopHarmonicClosenessLargeDiameter) {
                 EXPECT_NEAR(scores[i], ranking[i].second, 1e-9);
         }
     }
+}
+
+TEST_P(TopHarmonicClosenessGTest, testTopHarmonicClosenessDirectedReachability) {
+    // Node 0 starts two disjoint paths of length 3, node 7 has three out-neighbors.
+    Graph G(11, false, true);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(0, 4);
+    G.addEdge(4, 5);
+    G.addEdge(5, 6);
+    G.addEdge(7, 8);
+    G.addEdge(7, 9);
+    G.addEdge(7, 10);
+
+    // With more threads node 0 may be processed before the early stop.
+    const int maxThreads = Aux::getMaxNumberOfThreads();
+    Aux::setNumberOfThreads(1);
+    TopHarmonicCloseness topHC(G, 1, useNBBound());
+    topHC.run();
+    Aux::setNumberOfThreads(maxThreads);
+    EXPECT_EQ(topHC.topkNodesList(), std::vector<node>{0});
+    // 2 * (1 + 1/2 + 1/3), node 7 has only 3
+    EXPECT_NEAR(topHC.topkScoresList()[0], 11.0 / 3, 1e-9);
 }
 
 TEST_P(TopHarmonicClosenessGTest, testTopHarmonicClosenessWithNodeList) {
