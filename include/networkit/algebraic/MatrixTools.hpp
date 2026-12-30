@@ -25,16 +25,10 @@ namespace MatrixTools {
 /**
  * Checks if @a matrix is symmetric.
  * @param matrix
- * @return True if @a matrix is symmetric, otherwise false; non-square
- * matrices are never symmetric.
+ * @return True if @a matrix is square and symmetric, otherwise false.
  */
 template <class Matrix>
 bool isSymmetric(const Matrix &matrix) {
-    // A non-square matrix is not symmetric. Comparing matrix(j, i) for
-    // j >= numberOfRows would read out of bounds (CSR: assert-abort;
-    // Dense: silent OOB read) — and matrixToGraph explicitly accepts
-    // rectangular inputs (sizing the graph by max(rows, cols)), so a
-    // rectangular matrix simply means "directed".
     if (matrix.numberOfRows() != matrix.numberOfColumns()) {
         return false;
     }
@@ -110,8 +104,6 @@ bool isLaplacian(const Matrix &matrix) {
  */
 template <class Matrix>
 NetworKit::Graph laplacianToGraph(const Matrix &laplacian) {
-    // A non-Laplacian would silently construct a bogus graph (including
-    // negative edge weights); reject it.
     if (!isLaplacian(laplacian)) {
         throw std::invalid_argument("laplacianToGraph: matrix is not a Laplacian");
     }

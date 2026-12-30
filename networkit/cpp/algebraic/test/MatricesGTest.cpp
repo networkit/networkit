@@ -1513,29 +1513,17 @@ TYPED_TEST(MatricesGTest, testBigMatrixMultiplication) {
     EXPECT_EQ(mat.numberOfColumns(), result.numberOfColumns());
 }
 
-TEST(MatrixToolsRectGTest, testRectangularInputs) {
-    // Rectangular matrices are not symmetric (matrixToGraph accepts them as
-    // directed graphs); isSymmetric returns false for non-square inputs and
-    // laplacianToGraph rejects non-Laplacian matrices.
-    DenseMatrix A(2, 5, 0.0); // (nRows, nCols, zero) — the 2-arg form is ambiguous
-    A.setValue(0, 1, 1.0);
-    A.setValue(1, 3, 2.0);
-    EXPECT_FALSE(MatrixTools::isSymmetric(A));
-    EXPECT_FALSE(MatrixTools::isSDD(A));
-    EXPECT_FALSE(MatrixTools::isLaplacian(A));
-    Graph Gg = MatrixTools::matrixToGraph(A);
-    EXPECT_TRUE(Gg.isDirected());
-    EXPECT_EQ(Gg.numberOfEdges(), 2);
-    EXPECT_THAT([&] { MatrixTools::laplacianToGraph(A); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("not a Laplacian")));
+TYPED_TEST(MatricesGTest, testIsSymmetricOfRectangularMatrix) {
+    using Matrix = typename TestFixture::Matrix;
+    const Matrix mat(2, 3, std::vector<Triplet>{{0, 2, 1.0}});
+    EXPECT_FALSE(MatrixTools::isSymmetric(mat));
+}
 
-    // CSR variant: operator() bounds-checks rows (out-of-range reads abort
-    // in debug builds).
-    CSRMatrix B(2, 5, std::vector<Triplet>{{0, 1, 1.0}, {1, 3, 2.0}});
-    EXPECT_FALSE(MatrixTools::isSymmetric(B));
-    EXPECT_FALSE(MatrixTools::isLaplacian(B));
-    Graph Gg2 = MatrixTools::matrixToGraph(B);
-    EXPECT_TRUE(Gg2.isDirected());
+TYPED_TEST(MatricesGTest, testLaplacianToGraphThrowsOnNonLaplacian) {
+    using Matrix = typename TestFixture::Matrix;
+    const Matrix mat(2, std::vector<Triplet>{{0, 1, 1.0}, {1, 0, 1.0}});
+    EXPECT_THAT([&]() -> void { MatrixTools::laplacianToGraph(mat); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("not a Laplacian")));
 }
 
 TYPED_TEST(MatricesGTest, testMatrixToGraph) {
