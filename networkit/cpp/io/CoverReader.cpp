@@ -24,9 +24,6 @@ Cover CoverReader::read(std::string_view path, Graph &G) {
             std::stringstream linestream(line);
             while (linestream >> current) {
                 if (current >= G.upperNodeIdBound()) {
-                    // addToSubset's guard is debug-only; an out-of-range id
-                    // would write out of bounds in release. EdgeListCoverReader
-                    // validates the same way.
                     throw std::runtime_error("Node id in the input too large");
                 }
                 communities.addToSubset(i, current);

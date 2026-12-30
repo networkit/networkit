@@ -593,18 +593,10 @@ TEST_F(IOGTest, testCoverReader) {
     EXPECT_EQ(1u, zeta[3].size());
 }
 
-TEST_F(IOGTest, testCoverReaderThrowsOnOutOfRangeNodeId) {
-    // Node ids from the cover file must be within the graph's id range;
-    // the reader rejects out-of-range ids (EdgeListCoverReader validates
-    // likewise).
-    Graph G(3);
-    G.addEdge(0, 1);
-    {
-        std::ofstream malformed("output/coverReader_malformed.cover");
-        malformed << "0 1\n2 99999\n";
-    }
-    CoverReader reader;
-    EXPECT_THAT([&] { reader.read("output/coverReader_malformed.cover", G); },
+TEST_F(IOGTest, testCoverReaderThrowsOnNodeIdAboveUpperBound) {
+    const TemporaryDirectory directory;
+    Graph G(1);
+    EXPECT_THAT([&]() -> void { CoverReader{}.read(directory.writeFile("graph.cover", "1\n"), G); },
                 ThrowsMessage<std::runtime_error>(HasSubstr("Node id in the input too large")));
 }
 
