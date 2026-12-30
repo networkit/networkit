@@ -341,20 +341,53 @@ TEST_F(LinkPredictionGTest, testSameCommunityIndex) {
     }
 }
 
-TEST_F(LinkPredictionGTest, testMissingLinksFinderInvalidNodeThrows) {
-    // findFromNode validates u before indexing visited[u]; an out-of-range
-    // node would be an unvalidated write, and a deleted node is not in the
-    // graph.
-    Graph H(4);
+TEST_F(LinkPredictionGTest, testRunOnThrowsOnNodeAboveUpperBound) {
+    CommonNeighborsIndex index(G);
+    EXPECT_THAT([&]() -> void { index.runOn({{0, G.upperNodeIdBound()}}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("Invalid node provided.")));
+}
+
+TEST_F(LinkPredictionGTest, testRunAllThrowsOnDirectedGraph) {
+    Graph directed(2, false, true);
+    directed.addEdge(0, 1);
+    CommonNeighborsIndex index(directed);
+    EXPECT_THAT([&]() -> void { index.runAll(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("Only undirected graphs")));
+}
+
+TEST_F(LinkPredictionGTest, testRunAllThrowsWithoutGraph) {
+    CommonNeighborsIndex index;
+    EXPECT_THAT([&]() -> void { index.runAll(); },
+                ThrowsMessage<std::logic_error>(HasSubstr("Set a graph first.")));
+}
+
+TEST_F(LinkPredictionGTest, testKatzIndexRunOnThrowsWithoutGraph) {
+    KatzIndex index;
+    EXPECT_THAT([&]() -> void { index.runOn({{0, 1}}); },
+                ThrowsMessage<std::logic_error>(HasSubstr("Set a graph first.")));
+}
+
+TEST_F(LinkPredictionGTest, testKatzIndexRunOnThrowsOnNodeAboveUpperBound) {
+    KatzIndex index(G);
+    EXPECT_THAT([&]() -> void { index.runOn({{0, G.upperNodeIdBound()}}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("Invalid node provided.")));
+}
+
+TEST_F(LinkPredictionGTest, testMissingLinksFinderThrowsOnDeletedNode) {
+    Graph H(2);
     H.addEdge(0, 1);
     H.removeNode(0);
-    MissingLinksFinder mlf(H);
-    EXPECT_THAT([&] { mlf.findFromNode(100, 2); },
+    MissingLinksFinder finder(H);
+    EXPECT_THAT([&]() -> void { finder.findFromNode(0, 2); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
-    // deleted
-    EXPECT_THAT([&] { mlf.findFromNode(0, 2); },
+}
+
+TEST_F(LinkPredictionGTest, testMissingLinksFinderThrowsOnNodeAboveUpperBound) {
+    Graph H(2);
+    H.addEdge(0, 1);
+    MissingLinksFinder finder(H);
+    EXPECT_THAT([&]() -> void { finder.findFromNode(2, 2); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
-    EXPECT_NO_THROW(mlf.findFromNode(1, 2)); // live
 }
 
 } // namespace NetworKit

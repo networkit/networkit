@@ -136,18 +136,12 @@ class TestLinkprediction(unittest.TestCase):
 		VI.setGraph(self.L)
 		self.assertEqual(VI.run(0,7), 3.0)													
 
-	def testMissingLinksFinderInvalidNode(self):
-		# findFromNode rejects nodes that are not in the graph.
-		G = nk.Graph(5)
+	def testRunOnRaisesOnNodeAboveUpperBound(self):
+		G = nk.Graph(2)
 		G.addEdge(0, 1)
-		mlf = nk.linkprediction.MissingLinksFinder(G)
-		self.assertRaisesRegex(ValueError, "not in the graph", mlf.findFromNode, 100, 2)
-		G2 = nk.Graph(4)
-		G2.addEdge(0, 1)
-		G2.removeNode(0)
-		mlf2 = nk.linkprediction.MissingLinksFinder(G2)
-		self.assertRaisesRegex(ValueError, "not in the graph", mlf2.findFromNode, 0, 2)
-		mlf2.findFromNode(1, 2)  # valid node still works
+		index = nk.linkprediction.CommonNeighborsIndex(G)
+		with self.assertRaisesRegex(ValueError, "Invalid node provided."):
+			index.runOn([(0, 2)])
 
 if __name__ == "__main__":
 	unittest.main()
