@@ -2040,6 +2040,11 @@ cdef class DynKatzCentrality(Centrality):
 		Set whether the update will only update top-k nodes. Default: False
 	tolerance : float, optional
 		The tolerance for convergence. Default: 1e-9
+
+	Raises
+	------
+	ValueError
+		If k is 0 or larger than the number of nodes.
 	"""
 
 	def __cinit__(self, Graph G, k, groupOnly=False, tolerance=1e-9):

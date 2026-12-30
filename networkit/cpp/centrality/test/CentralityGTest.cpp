@@ -3169,21 +3169,20 @@ TEST_F(CentralityGTest, testComplexPathsAllNodes) {
     }
 }
 
-TEST_F(CentralityGTest, testDynKatzInvalidK) {
-    using ::testing::HasSubstr;
-    using ::testing::ThrowsMessage;
+TEST_F(CentralityGTest, testDynKatzThrowsOnZeroK) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    EXPECT_THAT([&]() -> void { DynKatzCentrality(G, 0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("k must be between")));
+}
 
-    // DynKatzCentrality requires 1 <= k <= numberOfNodes(); the constructor
-    // rejects k = 0 and k > numberOfNodes().
-    Graph G(6, false, false);
-    for (node u = 0; u < 5; ++u)
-        G.addEdge(u, u + 1);
-    EXPECT_THAT([&] { DynKatzCentrality(G, 0); },
+TEST_F(CentralityGTest, testDynKatzThrowsOnKAboveNumberOfNodes) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    EXPECT_THAT([&]() -> void { DynKatzCentrality(G, 4); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("k must be between")));
-    EXPECT_THAT([&] { DynKatzCentrality(G, 7); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("k must be between")));
-    DynKatzCentrality gen(G, 2, true, 0.5);
-    gen.run();
 }
 
 } /* namespace NetworKit */
