@@ -41,9 +41,6 @@ class TestColoring(unittest.TestCase):
 		self.checkProperColoring(G)
 
 	def testSpectralColoringDeletedNodes(self):
-		# The eigenvector budget is computed against upperNodeIdBound();
-		# deleted nodes contribute zero-row eigenvectors that are useless
-		# for splitting.
 		G = nk.Graph(8)
 		for u, v in [(1, 2), (2, 4), (4, 5), (5, 6), (6, 2), (1, 4)]:
 			G.addEdge(u, v)
@@ -51,9 +48,7 @@ class TestColoring(unittest.TestCase):
 			G.removeNode(u)
 		self.checkProperColoring(G)
 
-	def testSpectralColoringSelfLoopsThrow(self):
-		# Graphs with self-loops have no proper coloring; run() rejects
-		# them.
+	def testSpectralColoringRaisesOnSelfLoop(self):
 		G = nk.Graph(3)
 		G.addEdge(0, 0)
 		G.addEdge(1, 2)
@@ -61,15 +56,9 @@ class TestColoring(unittest.TestCase):
 		self.assertRaisesRegex(ValueError, "no proper coloring", spCol.run)
 
 	def testSpectralColoringEdgeless(self):
-		# Edgeless graphs get a single color (valid and optimal); the zero
-		# adjacency matrix would make ARPACK fail.
-		for n in (2, 4):
-			G = nk.Graph(n)
-			spCol = nk.coloring.SpectralColoring(G)
-			spCol.run()
-			coloring = spCol.getColoring()
-			self.assertEqual(set(coloring), set(G.iterNodes()))
-			self.assertEqual(len(set(coloring.values())), 1)
+		spCol = nk.coloring.SpectralColoring(nk.Graph(3))
+		spCol.run()
+		self.assertEqual(spCol.getColoring(), {0: 0, 1: 0, 2: 0})
 
 	def testSpectralColoringExhaustedEigenvectors(self):
 		spCol = nk.coloring.SpectralColoring(nk.Graph(2))
