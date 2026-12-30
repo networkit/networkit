@@ -1,7 +1,7 @@
+#include <gtest/gtest.h>
+
 #include <cmath>
 #include <vector>
-
-#include <gtest/gtest.h>
 
 #include <networkit/algebraic/CSRMatrix.hpp>
 #include <networkit/algebraic/Vector.hpp>
@@ -44,7 +44,7 @@ TEST_F(ConjugateGradientGTest, testZeroPreconditionedProduct) {
     EXPECT_DOUBLE_EQ(result[1], 0.);
 }
 
-TEST_F(ConjugateGradientGTest, testZeroAndNegativeCurvature) {
+TEST_F(ConjugateGradientGTest, testZeroCurvature) {
     ConjugateGradient<CSRMatrix, IdentityPreconditioner> solver;
     solver.setup(CSRMatrix(2, {{0, 0, 1}, {1, 1, -1}}));
     Vector result(2);
@@ -53,9 +53,12 @@ TEST_F(ConjugateGradientGTest, testZeroAndNegativeCurvature) {
     EXPECT_DOUBLE_EQ(status.residual, std::sqrt(2.));
     EXPECT_DOUBLE_EQ(result[0], 0.);
     EXPECT_DOUBLE_EQ(result[1], 0.);
+}
 
-    // A negative denominator alone does not prevent this system from converging.
-    result = Vector(2);
+TEST_F(ConjugateGradientGTest, testNegativeCurvature) {
+    ConjugateGradient<CSRMatrix, IdentityPreconditioner> solver;
+    solver.setup(CSRMatrix(2, {{0, 0, 1}, {1, 1, -1}}));
+    Vector result(2);
     EXPECT_TRUE(solver.solve({0., 1.}, result).converged);
     EXPECT_DOUBLE_EQ(result[0], 0.);
     EXPECT_DOUBLE_EQ(result[1], -1.);

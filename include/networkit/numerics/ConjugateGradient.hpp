@@ -127,17 +127,20 @@ SolverStatus ConjugateGradient<Matrix, Preconditioner>::solve(const Vector &rhs,
         }
 
         // The preconditioned product also divides the next direction update.
-        if (sqr_residual_precond == 0. || !std::isfinite(sqr_residual_precond))
+        if (sqr_residual_precond == 0. || !std::isfinite(sqr_residual_precond)) {
             break;
+        }
 
         tmp = matrix * conjugate_dir;
         const double curvature = Vector::innerProduct(conjugate_dir, tmp);
-        if (curvature == 0. || !std::isfinite(curvature))
+        if (curvature == 0. || !std::isfinite(curvature)) {
             break;
+        }
 
         const double step = sqr_residual_precond / curvature;
-        if (step == 0. || !std::isfinite(step))
+        if (step == 0. || !std::isfinite(step)) {
             break;
+        }
 
         result += step * conjugate_dir;
         residual_dir -= step * tmp;
@@ -146,8 +149,9 @@ SolverStatus ConjugateGradient<Matrix, Preconditioner>::solve(const Vector &rhs,
         residual_precond = precond.rhs(residual_dir);
         double new_sqr_residual_precond = Vector::innerProduct(residual_dir, residual_precond);
         const double beta = new_sqr_residual_precond / sqr_residual_precond;
-        if (!std::isfinite(beta))
+        if (!std::isfinite(beta)) {
             break;
+        }
         conjugate_dir = beta * conjugate_dir + residual_precond;
         sqr_residual_precond = new_sqr_residual_precond;
     }
