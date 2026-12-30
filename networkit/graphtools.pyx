@@ -184,6 +184,11 @@ cdef class GraphTools:
 		-------
 		int
 			A random neighbor of `u`.
+
+		Raises
+		------
+		ValueError
+			If `u` is not in `G`.
 		"""
 		return randomNeighbor(G._this, u)
 

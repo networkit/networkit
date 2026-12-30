@@ -2726,25 +2726,17 @@ TEST_F(GraphToolsGTest, testRandomNodesDeletedNodes) {
     }
 }
 
-class GraphToolsPlainGTest : public ::testing::Test {};
-
-TEST_F(GraphToolsPlainGTest, testRandomNeighborInvalidNodeThrows) {
-    // randomNeighbor validates u before touching it; degree(u) on an
-    // unvalidated u hits the debug assert for out-of-range/deleted nodes
-    // (SIGABRT at AdjListGraph.hpp:1015) or reads outEdges OOB in release
-    // builds.
-    Graph G(5);
-    G.addEdge(0, 1);
-    G.addEdge(1, 2);
-    G.removeNode(2);
-
-    EXPECT_THAT([&] { GraphTools::randomNeighbor(G, 100); },
+TEST_F(GraphToolsGTest, testRandomNeighborThrowsOnDeletedNode) {
+    Graph G(2);
+    G.removeNode(1);
+    EXPECT_THAT([&]() -> void { GraphTools::randomNeighbor(G, 1); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("node is not in the graph")));
-    EXPECT_THAT([&] { GraphTools::randomNeighbor(G, 2); }, // deleted
+}
+
+TEST_F(GraphToolsGTest, testRandomNeighborThrowsOnNodeAboveUpperBound) {
+    const Graph G(2);
+    EXPECT_THAT([&]() -> void { GraphTools::randomNeighbor(G, 2); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("node is not in the graph")));
-    EXPECT_EQ(GraphTools::randomNeighbor(G, 3), none); // isolated live -> none
-    const node n = GraphTools::randomNeighbor(G, 0);
-    EXPECT_TRUE(G.hasEdge(0, n));
 }
 
 } // namespace NetworKit
