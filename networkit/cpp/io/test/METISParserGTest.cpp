@@ -126,24 +126,19 @@ TEST(METISParserGTest, testReaderThrowsOnMalformedWeightedLine) {
                     HasSubstr("METIS value x is not valid for the requested type")));
 }
 
-} // namespace
-
-TEST(METISParserGTest, testThrowsOnShortHeader) {
-    // A header line with fewer than two tokens (or a comments-only file)
-    // is rejected.
+TEST(METISParserGTest, testThrowsOnHeaderWithOneNumber) {
     const TemporaryDirectory directory;
-    EXPECT_THAT(
-        [&]() -> void {
-            METISParser parser(directory.writeFile("graph.metis", "5\n"));
-            parser.getHeader();
-        },
-        ThrowsMessage<std::runtime_error>(HasSubstr("METIS header")));
-    EXPECT_THAT(
-        [&]() -> void {
-            METISParser parser(directory.writeFile("graph.metis", "% only a comment\n"));
-            parser.getHeader();
-        },
-        ThrowsMessage<std::runtime_error>(HasSubstr("METIS header")));
+    METISParser parser(directory.writeFile("graph.metis", "5\n"));
+    EXPECT_THAT([&]() -> void { parser.getHeader(); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("METIS header")));
 }
 
+TEST(METISParserGTest, testThrowsOnFileWithOnlyComments) {
+    const TemporaryDirectory directory;
+    METISParser parser(directory.writeFile("graph.metis", "% comment\n"));
+    EXPECT_THAT([&]() -> void { parser.getHeader(); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("METIS header")));
+}
+
+} // namespace
 } // namespace NetworKit

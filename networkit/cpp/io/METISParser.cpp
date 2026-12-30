@@ -38,8 +38,6 @@ std::tuple<count, count, index, count> METISParser::getHeader() {
 
         std::vector<count> tokens = METISParserDetails::parseLine<count>(line);
         if (tokens.size() < 2) {
-            // tokens[0]/tokens[1] below require at least two tokens; a shorter
-            // header line or a comments-only file would read out of bounds.
             throw std::runtime_error("METIS header line is too short (expected at least 'n m')");
         }
         n = tokens[0];
