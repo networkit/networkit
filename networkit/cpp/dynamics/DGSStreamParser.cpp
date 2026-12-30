@@ -55,19 +55,15 @@ std::vector<GraphEvent> DGSStreamParser::getStream() {
 
         while (std::getline(dgsFile, line)) {
             ++lineCount;
-            // skip blank/whitespace-only lines (split yields no tokens;
-            // indexing split[0] reads out of bounds)
+            // Skip blank and whitespace-only lines.
             if (line.find_first_not_of(" \t\r\n") == std::string::npos) {
                 continue;
             }
             const std::vector<std::string> split = Aux::StringTools::split(line);
-            auto malformed = [&]() {
+            auto malformed = [&]() -> void {
                 ERROR("malformed line (", lineCount, ") : ", line);
                 throw std::runtime_error("malformed line in .DGS file");
             };
-            if (split.empty()) {
-                malformed();
-            }
             std::string_view tag = split[0];
 
             // parse commands
@@ -170,19 +166,15 @@ std::vector<GraphEvent> DGSStreamParser::getStream() {
 
         while (std::getline(dgsFile, line)) {
             ++lineCount;
-            // skip blank/whitespace-only lines (split yields no tokens;
-            // indexing split[0] reads out of bounds)
+            // Skip blank and whitespace-only lines.
             if (line.find_first_not_of(" \t\r\n") == std::string::npos) {
                 continue;
             }
             const std::vector<std::string> split = Aux::StringTools::split(line);
-            auto malformed = [&]() {
+            auto malformed = [&]() -> void {
                 ERROR("malformed line (", lineCount, ") : ", line);
                 throw std::runtime_error("malformed line in .DGS file");
             };
-            if (split.empty()) {
-                malformed();
-            }
             std::string_view tag = split[0];
 
             // parse commands
