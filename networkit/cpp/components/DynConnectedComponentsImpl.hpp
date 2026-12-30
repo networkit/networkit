@@ -101,9 +101,7 @@ void DynConnectedComponentsImpl<WeaklyCC>::init() {
     edgesMap.clear();
     componentPtr->reset(G->upperNodeIdBound(), none);
     indexEdges();
-    // isTree must be indexed by edge ids in edgesMap, which deduplicates
-    // opposite directed edges (and parallel undirected edges) into a single
-    // entry; sizing it to numberOfEdges() would desynchronize the two.
+    // edgesMap merges opposite and parallel edges, so it can hold fewer edges than G
     isTree.assign(edgesMap.size(), false);
     hasRun = false;
 }
