@@ -398,6 +398,14 @@ class TestGraphIO(unittest.TestCase):
         self.assertEqual(Q[3], none_value)
         self.assertEqual(Q.upperBound(), 8)
 
+    def testBinaryEdgeListPartitionReaderRejectsMissingNodes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "partition.bin")
+            with open(path, "wb") as f:
+                f.write(b"\xff" * 4 + b"\x07\x00\x00\x00")
+            with self.assertRaisesRegex(RuntimeError, "read less values"):
+                nk.graphio.BinaryEdgeListPartitionReader().read(path)
+
 
 class TestReadGraphReaderOptions(unittest.TestCase):
     # Issue #444: readGraph passes additional parameters to the readers that have them.

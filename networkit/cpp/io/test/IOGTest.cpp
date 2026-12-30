@@ -12,9 +12,11 @@
 #include <array>
 #include <cassert>
 #include <chrono>
+#include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
@@ -83,6 +85,21 @@ using TestUtils::TemporaryDirectory;
 class IOGTest : public testing::Test {};
 
 namespace {
+
+std::string writeBinaryPartitionValues(const TemporaryDirectory &directory, const char *fileName,
+                                       uint8_t width, std::initializer_list<index> values) {
+    const auto path = directory.path(fileName);
+    std::ofstream output(path, std::ios::binary);
+    output.exceptions(std::ofstream::failbit | std::ofstream::badbit);
+    for (auto value : values) {
+        for (uint8_t byte = 0; byte < width; ++byte) {
+            output.put(static_cast<char>(static_cast<uint8_t>(value)));
+            value >>= 8;
+        }
+    }
+    output.close();
+    return path;
+}
 
 nkbg::Header readBinaryHeader(const std::vector<uint8_t> &data) {
     nkbg::Header header{};
@@ -1185,6 +1202,40 @@ TEST_F(IOGTest, testBinaryEdgeListPartitionWriterAndReader) {
     EXPECT_EQ(P[3], Q[3]);
     EXPECT_EQ(P[4], Q[4]);
     EXPECT_EQ(Q.upperBound(), P[4] + 1);
+}
+
+TEST_F(IOGTest, testBinaryEdgeListPartitionRejectsMissingNodes) {
+    const TemporaryDirectory directory;
+    const auto lessValues = ThrowsMessage<std::runtime_error>(HasSubstr("read less values"));
+    for (const auto width : std::array<uint8_t, 2>{4, 8}) {
+        SCOPED_TRACE(static_cast<unsigned>(width));
+        const index largestId =
+            std::numeric_limits<index>::max() >> (std::numeric_limits<index>::digits - 8 * width);
+        BinaryEdgeListPartitionReader reader(0, width);
+        for (const index u : {index{1}, largestId}) {
+            const auto path = writeBinaryPartitionValues(directory, "ids.bin", width, {u, 7});
+            EXPECT_THAT([&] { reader.read(path); }, lessValues);
+        }
+        const auto repeated =
+            writeBinaryPartitionValues(directory, "repeated.bin", width, {0, 7, 0, 7});
+        EXPECT_THAT([&] { reader.read(repeated); },
+                    ThrowsMessage<std::runtime_error>(HasSubstr("read more values")));
+    }
+}
+
+TEST_F(IOGTest, testBinaryEdgeListPartitionReadsReversedNodesAcrossFiles) {
+    const TemporaryDirectory directory;
+    for (const auto width : std::array<uint8_t, 2>{4, 8}) {
+        SCOPED_TRACE(static_cast<unsigned>(width));
+        const index cluster = width == 8 ? std::numeric_limits<index>::max() - 1 : 7;
+        const auto first = writeBinaryPartitionValues(directory, "first.bin", width, {3, cluster});
+        const auto second =
+            writeBinaryPartitionValues(directory, "second.bin", width, {2, 4, 1, 2});
+        BinaryEdgeListPartitionReader reader(1, width);
+        const auto partition = reader.read(std::vector<std::string>{first, second});
+        EXPECT_THAT(partition.getVector(), ElementsAre(2u, 4u, cluster));
+        EXPECT_EQ(partition.upperBound(), cluster + 1);
+    }
 }
 
 TEST_F(IOGTest, testKONECTGraphReader) {
