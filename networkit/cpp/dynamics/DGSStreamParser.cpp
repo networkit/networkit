@@ -5,12 +5,11 @@
  *      Author: cls
  */
 
+#include <charconv>
+
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/auxiliary/StringTools.hpp>
 #include <networkit/dynamics/DGSStreamParser.hpp>
-
-#include <charconv>
-#include <limits>
 
 namespace NetworKit {
 
@@ -165,25 +164,21 @@ std::vector<GraphEvent> DGSStreamParser::getStream() {
 
     } else {
         // direct format
-        // Strictly parses a non-negative decimal id and applies the
-        // file's base offset. std::stoul ACCEPTS "-1" (returning
-        // ULONG_MAX) and offset() wraps silently — both would produce
-        // invalid event ids that flow into the graph (whose
-        // addEdge/removeNode guards are assert-only).
+        // Parses a non-negative decimal id and subtracts the base index.
         auto parseId = [&](const std::string &tok) -> node {
             const char *begin = tok.data();
             const char *end = begin + tok.size();
-            unsigned long long raw = 0;
+            node raw = 0;
             const auto [ptr, ec] = std::from_chars(begin, end, raw);
             if (ec != std::errc() || ptr != end) {
                 ERROR("malformed node id (", lineCount, ") : ", tok);
                 throw std::runtime_error("malformed node id in .DGS file");
             }
-            if (raw < baseIndex || raw - baseIndex > std::numeric_limits<node>::max()) {
+            if (raw < baseIndex) {
                 ERROR("node id out of range (", lineCount, ") : ", tok);
                 throw std::runtime_error("node id out of range in .DGS file");
             }
-            return static_cast<node>(raw - baseIndex);
+            return raw - baseIndex;
         };
 
         while (std::getline(dgsFile, line)) {
