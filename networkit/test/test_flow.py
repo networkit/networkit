@@ -429,9 +429,7 @@ class TestSuccessiveShortestPathMinCostFlow(unittest.TestCase):
 		solver = nk.flow.SuccessiveShortestPathMinCostFlow(G, self.CAPACITY, self.SUPPLY)
 		solver.run()
 		flow = solver.getFlow()
-		# valid indices still work
-		self.assertIsInstance(flow[0], float)
-		# out-of-range index → RuntimeError
+		self.assertEqual(flow[0], 2.0)
 		with self.assertRaisesRegex(RuntimeError, "Invalid attribute value"):
 			flow[999]
 
