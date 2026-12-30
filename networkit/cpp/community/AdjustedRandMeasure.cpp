@@ -6,8 +6,6 @@
 double NetworKit::AdjustedRandMeasure::getDissimilarity(const NetworKit::Graph &G,
                                                         const NetworKit::Partition &zeta,
                                                         const NetworKit::Partition &eta) {
-    // Partitions that leave nodes unassigned would be indexed with index::none; the
-    // asserts below only fire in debug builds and are out-of-bounds in release builds.
     G.forNodes([&](node u) {
         if (!zeta.contains(u) || !eta.contains(u)) {
             throw std::invalid_argument(

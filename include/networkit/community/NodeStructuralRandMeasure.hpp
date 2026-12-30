@@ -20,6 +20,9 @@ namespace NetworKit {
 class NodeStructuralRandMeasure final : public DissimilarityMeasure {
 
 public:
+    /**
+     * @throws std::invalid_argument if @a zeta or @a eta leaves a node of @a G unassigned.
+     */
     double getDissimilarity(const Graph &G, const Partition &zeta, const Partition &eta) override;
 };
 

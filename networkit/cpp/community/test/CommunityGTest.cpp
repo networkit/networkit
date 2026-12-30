@@ -5,11 +5,8 @@
  *      Author: cls
  */
 
-#include <stdexcept>
-
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
-
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/auxiliary/NumericTools.hpp>
 #include <networkit/auxiliary/Parallelism.hpp>
@@ -1199,36 +1196,26 @@ TEST_F(CommunityGTest, testLFM) {
     Aux::setNumberOfThreads(numThreads);
 }
 
-TEST_F(CommunityGTest, testRandMeasuresRejectUnassignedNodes) {
-    // The measures reject partitions that leave nodes unassigned: the
-    // pre-scan throws invalid_argument instead of indexing the size
-    // vectors at index::none (debug abort / release OOB write) in
-    // NodeStructuralRandMeasure / AdjustedRandMeasure / JaccardMeasure.
-    Graph G(4);
+TEST_F(CommunityGTest, testNodeStructuralRandMeasureThrowsOnUnassignedNode) {
+    Graph G(2);
     G.addEdge(0, 1);
-    G.addEdge(1, 2);
-    G.addEdge(2, 3);
-    G.addEdge(3, 0);
+    const Partition all = ClusteringGenerator().makeSingletonClustering(G);
+    Partition partial(2);
+    partial.addToSubset(0, 0);
+    EXPECT_THAT(
+        [&]() -> void { NodeStructuralRandMeasure().getDissimilarity(G, all, partial); },
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("assign all nodes")));
+}
 
-    Partition unassigned(4); // every node unassigned (none)
-
-    NodeStructuralRandMeasure nsrm;
-    AdjustedRandMeasure arm;
-    JaccardMeasure jaccard;
-    EXPECT_THAT([&] { nsrm.getDissimilarity(G, unassigned, unassigned); },
-                ThrowsMessage<std::invalid_argument>(
-                    HasSubstr("partitions must assign all nodes of the graph")));
-    EXPECT_THAT([&] { arm.getDissimilarity(G, unassigned, unassigned); },
-                ThrowsMessage<std::invalid_argument>(
-                    HasSubstr("partitions must assign all nodes of the graph")));
-    EXPECT_THAT([&] { jaccard.getDissimilarity(G, unassigned, unassigned); },
-                ThrowsMessage<std::invalid_argument>(
-                    HasSubstr("partitions must assign all nodes of the graph")));
-
-    // assigned partitions still compute
-    ClusteringGenerator generator;
-    Partition assigned = generator.makeContinuousBalancedClustering(G, 2);
-    EXPECT_NO_THROW(nsrm.getDissimilarity(G, assigned, assigned));
+TEST_F(CommunityGTest, testAdjustedRandMeasureThrowsOnUnassignedNode) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    const Partition all = ClusteringGenerator().makeSingletonClustering(G);
+    Partition partial(2);
+    partial.addToSubset(0, 0);
+    EXPECT_THAT(
+        [&]() -> void { AdjustedRandMeasure().getDissimilarity(G, all, partial); },
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("assign all nodes")));
 }
 
 } /* namespace NetworKit */

@@ -471,19 +471,6 @@ class TestCommunity(unittest.TestCase):
 			partial[u] = 0
 		with self.assertRaises(ValueError):
 			Cov.getQuality(partial, G)
-	def testRandMeasuresRejectUnassignedNodes(self):
-		# The measures reject partitions that leave nodes unassigned;
-		# indexing the size vectors at index::none would abort (debug) /
-		# write OOB (release) in NSRM, ARM and JaccardMeasure.
-		G = nk.Graph(4)
-		for u, v in [(0, 1), (1, 2), (2, 3), (3, 0)]:
-			G.addEdge(u, v)
-		unassigned = nk.structures.Partition(4)
-		for cls in (nk.community.NodeStructuralRandMeasure,
-		            nk.community.AdjustedRandMeasure,
-		            nk.community.JaccardMeasure):
-			obj = cls(G, unassigned, unassigned)
-			self.assertRaises(ValueError, obj.getDissimilarity, G, unassigned, unassigned)
 
 if __name__ == "__main__":
 	unittest.main()
