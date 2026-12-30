@@ -593,9 +593,11 @@ class TestMatIO(unittest.TestCase):
 class TestKONECTIO(unittest.TestCase):
 
     def testKonectReaderRaisesOnEmptyFile(self):
-        with tempfile.NamedTemporaryFile(suffix=".konect") as f:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "empty.konect")
+            open(path, "w").close()
             with self.assertRaisesRegex(RuntimeError, "No graph properties line found"):
-                nk.graphio.KONECTGraphReader().read(f.name)
+                nk.graphio.KONECTGraphReader().read(path)
 
 if __name__ == "__main__":
     unittest.main()
