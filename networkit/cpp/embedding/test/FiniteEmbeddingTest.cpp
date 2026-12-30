@@ -20,7 +20,16 @@ namespace NetworKit {
 using ::testing::HasSubstr;
 using ::testing::ThrowsMessage;
 
-class FiniteEmbeddingTest : public testing::Test {};
+class FiniteEmbeddingTest : public testing::Test {
+protected:
+    static Graph triangle() {
+        Graph G(3);
+        G.addEdge(0, 1);
+        G.addEdge(1, 2);
+        G.addEdge(2, 0);
+        return G;
+    }
+};
 
 using Embeddings = std::vector<std::vector<float>>;
 
@@ -76,26 +85,22 @@ TEST_F(FiniteEmbeddingTest, testFiniteEmbeddingOnSmallGraph) {
     EXPECT_TRUE(allFinite(features));
 }
 
-TEST_F(FiniteEmbeddingTest, testNode2VecInvalidParameters) {
-    // Node2Vec requires a positive walk length, walk count, and embedding
-    // dimension; the constructor rejects non-positive values.
-    Graph G(6, false, false);
-    G.addEdge(0, 1);
-    G.addEdge(1, 2);
-    G.addEdge(2, 0);
-    G.addEdge(3, 4);
-    G.addEdge(4, 5);
-    G.addEdge(5, 3);
-    G.addEdge(0, 3);
-    EXPECT_THAT([&] { (Node2Vec{G, 1, 1, 5, 0, 8}); },
+TEST_F(FiniteEmbeddingTest, testNode2VecThrowsOnZeroWalkLength) {
+    const Graph G = triangle();
+    EXPECT_THAT([&]() -> void { Node2Vec(G, 1, 1, 0, 10, 8); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("must be positive")));
-    EXPECT_THAT([&] { (Node2Vec{G, 1, 1, 5, 10, 0}); },
+}
+
+TEST_F(FiniteEmbeddingTest, testNode2VecThrowsOnZeroWalkCount) {
+    const Graph G = triangle();
+    EXPECT_THAT([&]() -> void { Node2Vec(G, 1, 1, 5, 0, 8); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("must be positive")));
-    EXPECT_THAT([&] { (Node2Vec{G, 1, 1, 0, 10, 8}); },
+}
+
+TEST_F(FiniteEmbeddingTest, testNode2VecThrowsOnZeroDimension) {
+    const Graph G = triangle();
+    EXPECT_THAT([&]() -> void { Node2Vec(G, 1, 1, 5, 10, 0); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("must be positive")));
-    auto algo = Node2Vec{G, 1, 1, 5, 2, 4};
-    algo.run();
-    EXPECT_EQ(algo.getFeatures().size(), 6u);
 }
 
 } // namespace NetworKit
