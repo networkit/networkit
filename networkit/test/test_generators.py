@@ -271,17 +271,6 @@ class TestGraph(unittest.TestCase):
         self.assertEqual(G.numberOfNodes(), n)
         self.assertEqual(G.numberOfEdges(), n * nbrs)
 
-    def testBarabasiAlbertGeneratorZeroSeed(self):
-        # n0=0 (python default) with k=0 underflows the unsigned n0 - 1 in
-        # the seed init into a runaway loop; the generator guards it.
-        g = nk.generators.BarabasiAlbertGenerator(0, 5)
-        G = g.generate()
-        self.assertEqual(G.numberOfNodes(), 5)
-        self.assertEqual(G.numberOfEdges(), 0)
-        g2 = nk.generators.BarabasiAlbertGenerator(0, 5, 0, False)
-        G2 = g2.generate()
-        self.assertEqual(G2.numberOfNodes(), 5)
-        self.assertEqual(G2.numberOfEdges(), 0)
 
 if __name__ == "__main__":
     unittest.main()

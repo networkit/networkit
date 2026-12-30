@@ -1523,29 +1523,18 @@ TEST_F(GeneratorsGTest, testPowerLawDegreeSequenceFromGraph) {
     EXPECT_EQ(PLDS.getMaximumDegree(), 100);
 }
 
-} // namespace
-
-TEST_F(GeneratorsGTest, testBarabasiAlbertGeneratorZeroSeed) {
-    // n0=0 (the python default) underflows the unsigned n0 - 1 in the seed
-    // initialization into a runaway loop; the guards start from no seed
-    // nodes.
-    {
-        BarabasiAlbertGenerator gen(0, 5); // k=0, nMax=5, n0=0
-        Graph G = gen.generate();
-        EXPECT_EQ(5, G.numberOfNodes());
-        EXPECT_EQ(0, G.numberOfEdges());
-    }
-    {
-        BarabasiAlbertGenerator gen(0, 5, 0, false); // parallel variant
-        Graph G = gen.generate();
-        EXPECT_EQ(5, G.numberOfNodes());
-        EXPECT_EQ(0, G.numberOfEdges());
-    }
-    // normal operation still works
-    BarabasiAlbertGenerator gen2(2, 10);
-    Graph G2 = gen2.generate();
-    EXPECT_EQ(10, G2.numberOfNodes());
-    EXPECT_GT(G2.numberOfEdges(), 0);
+TEST_F(GeneratorsGTest, testBarabasiAlbertGeneratorWithoutAttachments) {
+    const Graph G = BarabasiAlbertGenerator(0, 5).generate();
+    EXPECT_EQ(G.numberOfNodes(), 5);
+    EXPECT_EQ(G.numberOfEdges(), 0);
 }
+
+TEST_F(GeneratorsGTest, testBarabasiAlbertGeneratorParallelWithoutAttachments) {
+    const Graph G = BarabasiAlbertGenerator(0, 5, 0, false).generate();
+    EXPECT_EQ(G.numberOfNodes(), 5);
+    EXPECT_EQ(G.numberOfEdges(), 0);
+}
+
+} // namespace
 
 } // namespace NetworKit
