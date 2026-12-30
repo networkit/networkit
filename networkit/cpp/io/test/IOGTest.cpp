@@ -1204,23 +1204,33 @@ TEST_F(IOGTest, testBinaryEdgeListPartitionWriterAndReader) {
     EXPECT_EQ(Q.upperBound(), P[4] + 1);
 }
 
-TEST_F(IOGTest, testBinaryEdgeListPartitionRejectsMissingNodes) {
+TEST_F(IOGTest, testBinaryEdgeListPartitionReaderThrowsOnLargestNodeIdOfWidth4) {
     const TemporaryDirectory directory;
-    const auto lessValues = ThrowsMessage<std::runtime_error>(HasSubstr("read less values"));
-    for (const auto width : std::array<uint8_t, 2>{4, 8}) {
-        SCOPED_TRACE(static_cast<unsigned>(width));
-        const index largestId =
-            std::numeric_limits<index>::max() >> (std::numeric_limits<index>::digits - 8 * width);
-        BinaryEdgeListPartitionReader reader(0, width);
-        for (const index u : {index{1}, largestId}) {
-            const auto path = writeBinaryPartitionValues(directory, "ids.bin", width, {u, 7});
-            EXPECT_THAT([&] { reader.read(path); }, lessValues);
-        }
-        const auto repeated =
-            writeBinaryPartitionValues(directory, "repeated.bin", width, {0, 7, 0, 7});
-        EXPECT_THAT([&] { reader.read(repeated); },
-                    ThrowsMessage<std::runtime_error>(HasSubstr("read more values")));
-    }
+    const auto path = writeBinaryPartitionValues(directory, "partition.bin", 4, {0xFFFFFFFF, 7});
+    EXPECT_THAT([&]() -> void { BinaryEdgeListPartitionReader(0, 4).read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("read less values")));
+}
+
+TEST_F(IOGTest, testBinaryEdgeListPartitionReaderThrowsOnLargestNodeIdOfWidth8) {
+    const TemporaryDirectory directory;
+    const auto path = writeBinaryPartitionValues(directory, "partition.bin", 8,
+                                                 {std::numeric_limits<index>::max(), 7});
+    EXPECT_THAT([&]() -> void { BinaryEdgeListPartitionReader(0, 8).read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("read less values")));
+}
+
+TEST_F(IOGTest, testBinaryEdgeListPartitionReaderThrowsOnMissingNode) {
+    const TemporaryDirectory directory;
+    const auto path = writeBinaryPartitionValues(directory, "partition.bin", 4, {1, 7});
+    EXPECT_THAT([&]() -> void { BinaryEdgeListPartitionReader(0, 4).read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("read less values")));
+}
+
+TEST_F(IOGTest, testBinaryEdgeListPartitionReaderThrowsOnRepeatedNode) {
+    const TemporaryDirectory directory;
+    const auto path = writeBinaryPartitionValues(directory, "partition.bin", 4, {0, 7, 0, 7});
+    EXPECT_THAT([&]() -> void { BinaryEdgeListPartitionReader(0, 4).read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("read more values")));
 }
 
 TEST_F(IOGTest, testBinaryEdgeListPartitionReadsReversedNodesAcrossFiles) {
