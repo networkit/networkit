@@ -245,6 +245,60 @@ TEST_F(DynamicsGTest, testGraphDifferenceDirectedWeighted) {
     }
 }
 
+TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnNodeRemovalOfDeletedNode) {
+    Graph G(1);
+    G.removeNode(0);
+    GraphUpdater updater(G);
+    EXPECT_THAT([&]() -> void { updater.update({GraphEvent(GraphEvent::NODE_REMOVAL, 0)}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("NODE_REMOVAL")));
+}
+
+TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnRestorationOfNodeInGraph) {
+    Graph G(1);
+    GraphUpdater updater(G);
+    EXPECT_THAT([&]() -> void { updater.update({GraphEvent(GraphEvent::NODE_RESTORATION, 0)}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("NODE_RESTORATION")));
+}
+
+TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnRestorationOfNodeAboveUpperBound) {
+    Graph G(1);
+    GraphUpdater updater(G);
+    EXPECT_THAT([&]() -> void { updater.update({GraphEvent(GraphEvent::NODE_RESTORATION, 1)}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("NODE_RESTORATION")));
+}
+
+TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnEdgeAdditionWithNodeAboveUpperBound) {
+    Graph G(1);
+    GraphUpdater updater(G);
+    EXPECT_THAT([&]() -> void { updater.update({GraphEvent(GraphEvent::EDGE_ADDITION, 0, 1)}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("EDGE_ADDITION")));
+}
+
+TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnEdgeRemovalWithNodeAboveUpperBound) {
+    Graph G(1);
+    GraphUpdater updater(G);
+    EXPECT_THAT([&]() -> void { updater.update({GraphEvent(GraphEvent::EDGE_REMOVAL, 0, 1)}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("EDGE_REMOVAL")));
+}
+
+TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnWeightUpdateOfMissingEdge) {
+    Graph G(2, true);
+    GraphUpdater updater(G);
+    EXPECT_THAT(
+        [&]() -> void { updater.update({GraphEvent(GraphEvent::EDGE_WEIGHT_UPDATE, 0, 1, 1.0)}); },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("EDGE_WEIGHT_UPDATE")));
+}
+
+TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnWeightIncrementOfMissingEdge) {
+    Graph G(2, true);
+    GraphUpdater updater(G);
+    EXPECT_THAT(
+        [&]() -> void {
+            updater.update({GraphEvent(GraphEvent::EDGE_WEIGHT_INCREMENT, 0, 1, 1.0)});
+        },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("EDGE_WEIGHT_INCREMENT")));
+}
+
 TEST_F(DynamicsGTest, testGraphDifferenceNodeAdditionIds) {
     // GraphDifference emits NODE_ADDITION events carrying the created node
     // id, and DGSWriter raises on unwritable paths.
