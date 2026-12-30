@@ -910,6 +910,11 @@ cdef class LinkThresholder:
 		-------
 		list(tuple(int, int))
 			The first numLinks highest scored node-pairs.
+
+		Raises
+		------
+		ValueError
+			If numLinks is greater than the number of predictions.
 		"""
 		return byCount(predictions, numLinks)
 
@@ -931,6 +936,11 @@ cdef class LinkThresholder:
 		-------
 		list(tuple(int, int))
 			The first percentageLinks percent of the highest scores node-pairs.
+
+		Raises
+		------
+		ValueError
+			If percentageLinks is not in [0, 1].
 		"""
 		return byPercentage(predictions, percentageLinks)
 
