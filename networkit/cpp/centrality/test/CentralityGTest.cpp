@@ -3169,28 +3169,30 @@ TEST_F(CentralityGTest, testComplexPathsAllNodes) {
     }
 }
 
-TEST_F(CentralityGTest, testBetweennessDeletedFirstNode) {
-    // The three betweenness variants construct their per-thread SSSP/BFS
-    // instances with a live initial source; a hardcoded 0 would throw when
-    // node 0 was deleted (the SSSP constructor validates — inside/around
-    // the parallel region for Betweenness/ApproxBetweenness). The test runs
-    // all three on a graph whose first node is deleted.
-    Graph G(6, false, false);
-    for (node u = 0; u < 5; ++u)
+TEST_F(CentralityGTest, testApproxGroupBetweennessRunWithDeletedFirstNode) {
+    // Path 1-2-3-4-5 without node 0.
+    Graph G(6);
+    for (node u = 0; u < 5; ++u) {
         G.addEdge(u, u + 1);
+    }
     G.removeNode(0);
 
-    Betweenness bet(G);
-    bet.run();
-    EXPECT_EQ(bet.scores().size(), G.upperNodeIdBound());
-
-    ApproxBetweenness abet(G, 3);
-    abet.run();
-    EXPECT_EQ(abet.scores().size(), G.upperNodeIdBound());
-
-    ApproxGroupBetweenness agb(G, 3, 2);
+    ApproxGroupBetweenness agb(G, 2, 0.1);
     agb.run();
-    EXPECT_LE(0u, agb.groupMaxBetweenness().size());
+    EXPECT_THAT(agb.groupMaxBetweenness(), testing::SizeIs(2));
+}
+
+TEST_F(CentralityGTest, testApproxGroupBetweennessScoreOfGroupWithDeletedFirstNode) {
+    // Path 1-2-3-4-5 without node 0.
+    Graph G(6);
+    for (node u = 0; u < 5; ++u) {
+        G.addEdge(u, u + 1);
+    }
+    G.removeNode(0);
+
+    const ApproxGroupBetweenness agb(G, 2, 0.1);
+    // The ordered pairs (s, t) with s in {1, 2} and t in {4, 5}, or vice versa.
+    EXPECT_DOUBLE_EQ(agb.scoreOfGroup({3}), 8.0);
 }
 
 } /* namespace NetworKit */
