@@ -47,8 +47,6 @@ void GraphDifference::run() {
                 while (u > updatedUpperNodeIdBound) {
                     // add and remove the same node immediately until we reach
                     // the desired node id.
-                    // NODE_ADDITION events carry the id of the node that
-                    // addNode() will create — every other emitter does this.
                     nodeEvents.emplace_back(GraphEvent::NODE_ADDITION, updatedUpperNodeIdBound);
                     nodeEvents.emplace_back(GraphEvent::NODE_REMOVAL, updatedUpperNodeIdBound);
                     ++updatedUpperNodeIdBound;

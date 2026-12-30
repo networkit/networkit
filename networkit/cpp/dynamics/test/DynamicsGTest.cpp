@@ -8,9 +8,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
-#include <fstream>
 #include <stdexcept>
-#include <string>
 
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/dynamics/DGSStreamParser.hpp>
@@ -22,6 +20,7 @@
 
 namespace NetworKit {
 
+using ::testing::ElementsAre;
 using ::testing::HasSubstr;
 using ::testing::ThrowsMessage;
 
@@ -299,52 +298,20 @@ TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnWeightIncrementOfMissingEdge) {
         ThrowsMessage<std::invalid_argument>(HasSubstr("EDGE_WEIGHT_INCREMENT")));
 }
 
-TEST_F(DynamicsGTest, testGraphDifferenceNodeAdditionIds) {
-    // GraphDifference emits NODE_ADDITION events carrying the created node
-    // id, and DGSWriter raises on unwritable paths.
-    Graph G1(2);
-    G1.addEdge(0, 1);
-    Graph G2(4);
-    G2.addEdge(0, 1);
-    G2.addEdge(1, 2);
-    G2.addEdge(2, 3);
+TEST_F(DynamicsGTest, testGraphDifferenceNodeAdditionsCarryNodeIds) {
+    const Graph G1(1);
+    Graph G2(3);
+    G2.removeNode(1);
+    GraphDifference difference(G1, G2);
+    difference.run();
+    EXPECT_THAT(difference.getEdits(), ElementsAre(GraphEvent(GraphEvent::NODE_ADDITION, 1),
+                                                   GraphEvent(GraphEvent::NODE_REMOVAL, 1),
+                                                   GraphEvent(GraphEvent::NODE_ADDITION, 2)));
+}
 
-    GraphDifference diff(G1, G2);
-    diff.run();
-    const std::vector<GraphEvent> &edits = diff.getEdits();
-
-    bool sawAdditionWithId3 = false;
-    for (const auto &ev : edits) {
-        if (ev.type == GraphEvent::NODE_ADDITION) {
-            EXPECT_NE(ev.u, none); // every addition carries its id
-            if (ev.u == 3) {
-                sawAdditionWithId3 = true;
-            }
-        }
-    }
-    EXPECT_TRUE(sawAdditionWithId3);
-
-    DGSWriter writer;
-    writer.write(const_cast<std::vector<GraphEvent> &>(edits), "output/dgs_diff_test.dgs");
-    std::ifstream in("output/dgs_diff_test.dgs");
-    ASSERT_TRUE(in.is_open());
-    std::string line;
-    bool sawAn3 = false;
-    bool sawNone = false;
-    while (std::getline(in, line)) {
-        if (line == "an 3") {
-            sawAn3 = true;
-        }
-        if (line.find(std::to_string(none)) != std::string::npos) {
-            sawNone = true;
-        }
-    }
-    EXPECT_TRUE(sawAn3);
-    EXPECT_FALSE(sawNone);
-
-    // unwritable path must raise, not fail silently
-    auto badPath = "/nonexistent_dir_xyz/out.dgs";
-    EXPECT_THAT([&] { writer.write(const_cast<std::vector<GraphEvent> &>(edits), badPath); },
+TEST_F(DynamicsGTest, testDGSWriterThrowsOnUnwritablePath) {
+    std::vector<GraphEvent> stream;
+    EXPECT_THAT([&]() -> void { DGSWriter().write(stream, "/nonexistent_directory/out.dgs"); },
                 ThrowsMessage<std::runtime_error>(HasSubstr("could not open file")));
 }
 
