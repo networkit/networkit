@@ -45,8 +45,6 @@ DynamicMatrix::DynamicMatrix(const count nRows, const count nCols,
                              const std::vector<Triplet> &triplets, const double zero)
     : graph(std::max(nRows, nCols), true, true), nRows(nRows), nCols(nCols), zero(zero) {
     for (size_t k = 0; k < triplets.size(); ++k) {
-        // A debug-only assert does not protect release builds, which
-        // write out of bounds for triplets outside the dimensions.
         if (triplets[k].row >= static_cast<index>(nRows)
             || triplets[k].column >= static_cast<index>(nCols)) {
             throw std::invalid_argument(

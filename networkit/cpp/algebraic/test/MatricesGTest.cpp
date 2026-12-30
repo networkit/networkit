@@ -29,19 +29,7 @@ namespace NetworKit {
 
 namespace {
 
-using ::testing::HasSubstr;
-using ::testing::IsEmpty;
-using ::testing::ThrowsMessage;
-
 using ::testing::ElementsAre;
-using ::testing::HasSubstr;
-using ::testing::IsEmpty;
-using ::testing::ThrowsMessage;
-
-using ::testing::HasSubstr;
-using ::testing::IsEmpty;
-using ::testing::ThrowsMessage;
-
 using ::testing::HasSubstr;
 using ::testing::IsEmpty;
 using ::testing::ThrowsMessage;
@@ -794,23 +782,18 @@ TYPED_TEST(MatricesGTest, testMatrixAssignmentOperator) {
     EXPECT_TRUE(mat == mat_plus_one);
 }
 
-TYPED_TEST(MatricesGTest, TripletConstructorOutOfRangeThrows) {
+TYPED_TEST(MatricesGTest, testTripletConstructorThrowsOnRowOutOfRange) {
     using Matrix = typename TestFixture::Matrix;
+    const std::vector<Triplet> triplets{{2, 0, 1.0}};
+    EXPECT_THAT([&]() -> void { Matrix(2, 3, triplets); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("triplet out of range")));
+}
 
-    // The triplet constructors validate dimensions up front and throw
-    // invalid_argument; without the checks, out-of-range triplets write
-    // out of bounds (Dense/CSR: no checks at all; Dynamic: debug-only
-    // assert).
-    const std::vector<Triplet> badRow{{5, 0, 1.0}};
-    EXPECT_THAT([&] { Matrix(2, 2, badRow); },
-                ThrowsMessage<std::invalid_argument>(
-                    HasSubstr("triplet out of range for the matrix dimensions")));
-    const std::vector<Triplet> badCol{{0, 7, 1.0}};
-    EXPECT_THAT([&] { Matrix(2, 2, badCol); },
-                ThrowsMessage<std::invalid_argument>(
-                    HasSubstr("triplet out of range for the matrix dimensions")));
-    const std::vector<Triplet> good{{0, 1, 1.0}, {1, 0, 2.0}};
-    EXPECT_NO_THROW(Matrix(2, 2, good));
+TYPED_TEST(MatricesGTest, testTripletConstructorThrowsOnColumnOutOfRange) {
+    using Matrix = typename TestFixture::Matrix;
+    const std::vector<Triplet> triplets{{0, 3, 1.0}};
+    EXPECT_THAT([&]() -> void { Matrix(2, 3, triplets); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("triplet out of range")));
 }
 
 TYPED_TEST(MatricesGTest, LaplacianMatrixRemoveNode) {

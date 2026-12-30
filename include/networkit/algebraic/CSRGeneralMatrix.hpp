@@ -89,6 +89,7 @@ public:
      * @param triplets The nonzero elements.
      * @param zero The zero element (default is 0).
      * @param isSorted True, if the triplets are sorted per row. Default is false.
+     * @throws std::invalid_argument if a triplet lies outside the matrix.
      */
     CSRGeneralMatrix(count dimension, const std::vector<Triplet> &triplets, ValueType zero = 0,
                      bool isSorted = false)
@@ -102,6 +103,7 @@ public:
      * @param triplets The nonzero elements.
      * @param zero The zero element (default is 0).
      * @param isSorted True, if the triplets are sorted per row. Default is false.
+     * @throws std::invalid_argument if a triplet lies outside the matrix.
      */
     CSRGeneralMatrix(count nRows, count nCols, const std::vector<Triplet> &triplets,
                      ValueType zero = 0, bool isSorted = false)
@@ -110,9 +112,6 @@ public:
 
         const count nnz = triplets.size();
 
-        // Validate before writing: rowIdx[triplets[i].row]++ would
-        // otherwise be an unchecked out-of-bounds write for triplets
-        // outside the dimensions (no assert exists at all).
         for (index i = 0; i < nnz; ++i) {
             if (triplets[i].row >= static_cast<index>(nRows)
                 || triplets[i].column >= static_cast<index>(nCols)) {
