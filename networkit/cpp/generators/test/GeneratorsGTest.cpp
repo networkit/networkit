@@ -1523,17 +1523,14 @@ TEST_F(GeneratorsGTest, testPowerLawDegreeSequenceFromGraph) {
     EXPECT_EQ(PLDS.getMaximumDegree(), 100);
 }
 
-} // namespace
-
 TEST_F(GeneratorsGTest, testDynamicHyperbolicGeneratorQuadtreeRadius) {
-    // The quadtree must cover the full target radius R: a default-constructed
-    // tree has maxRadius 1, so points with radius up to R would be rejected
-    // (an assert in debug builds; silently dropped in release builds).
     DynamicHyperbolicGenerator gen(50, 6, 3, 0.5, 0.1, 0.1);
     gen.generate(1);
-    Graph G = gen.getGraph();
+    const Graph G = gen.getGraph();
     EXPECT_EQ(G.numberOfNodes(), 50u);
     EXPECT_GT(G.numberOfEdges(), 0u);
 }
+
+} // namespace
 
 } // namespace NetworKit
