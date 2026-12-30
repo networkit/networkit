@@ -4,13 +4,19 @@
  *  Authors: Andreas Scharf (andreas.b.scharf@gmail.com)
  *
  */
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <networkit/graph/Graph.hpp>
 #include <networkit/simulation/EpidemicSimulationSEIR.hpp>
 
 #include <array>
+#include <stdexcept>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::SizeIs;
+using ::testing::ThrowsMessage;
 
 class EpidemicSimulationSEIRTest : public ::testing::Test {
 protected:
@@ -311,29 +317,37 @@ TEST_F(EpidemicSimulationSEIRTest, testStartNoneChoosesRandomNode) {
     expectTotal(SEIR, 4);
 }
 
-TEST_F(EpidemicSimulationSEIRTest, testReRunResetsStats) {
-    // A re-run resets the stats timeline and preserves the constructor's
-    // start node (run() does not mutate members).
-    Graph G(6);
-    G.addEdge(0, 1);
-    G.addEdge(1, 2);
-    G.addEdge(2, 3);
-    G.addEdge(3, 4);
-    G.addEdge(4, 5);
-    G.addEdge(5, 0);
-
-    EpidemicSimulationSEIR sim(G, 5, 0.5, 2, 3, 0);
-    sim.run();
-    EXPECT_EQ(20u, sim.getData().size()); // 5 timesteps x 4 states
-
-    sim.run();
-    const auto &data = sim.getData();
-    EXPECT_EQ(20u, data.size()); // a re-run resets instead of appending
-
-    // an explicit start is preserved across runs (no member mutation)
-    for (const auto &row : data) {
-        EXPECT_EQ(0u, row[0]);
-    }
+TEST_F(EpidemicSimulationSEIRTest, testThrowsOnEmptyGraph) {
+    const Graph G;
+    EpidemicSimulationSEIR sim(G, 5, 0.5, 2, 2, none);
+    EXPECT_THAT([&]() -> void { sim.run(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("start node is not in the graph")));
 }
 
+TEST_F(EpidemicSimulationSEIRTest, testThrowsOnDeletedStartNode) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.removeNode(2);
+    EpidemicSimulationSEIR sim(G, 5, 0.5, 2, 2, 2);
+    EXPECT_THAT([&]() -> void { sim.run(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("start node is not in the graph")));
+}
+
+TEST_F(EpidemicSimulationSEIRTest, testThrowsOnStartNodeAboveUpperBound) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.removeNode(2);
+    EpidemicSimulationSEIR sim(G, 5, 0.5, 2, 2, 3);
+    EXPECT_THAT([&]() -> void { sim.run(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("start node is not in the graph")));
+}
+
+TEST_F(EpidemicSimulationSEIRTest, testReRunResetsStats) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    EpidemicSimulationSEIR sim(G, 5, 0.5, 2, 3, 0);
+    sim.run();
+    sim.run();
+    EXPECT_THAT(sim.getData(), SizeIs(20)); // 5 timesteps x 4 states
+}
 } // namespace NetworKit

@@ -5,6 +5,8 @@
  *      Author: Christian Staudt
  */
 
+#include <stdexcept>
+
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/auxiliary/Random.hpp>
 #include <networkit/graph/GraphTools.hpp>
@@ -22,7 +24,6 @@ void EpidemicSimulationSEIR::run() {
     using State = EpidemicSimulationSEIR::State;
 
     index t = 0;
-    // A re-run must not append to the previous timeline.
     stats.clear();
 
     // initialize state and timestamp arrays
@@ -76,11 +77,13 @@ void EpidemicSimulationSEIR::run() {
         return data;
     };
 
-    // if no starting node provided, start with a random node
-    // (local: the member start must not be mutated by run())
+    // run() must not change the configured start node
     node zero = start;
     if (zero == none) {
         zero = GraphTools::randomNode(*G);
+    }
+    if (!G->hasNode(zero)) {
+        throw std::invalid_argument("EpidemicSimulationSEIR::run: start node is not in the graph");
     }
     INFO("zero node: ", zero);
     setState(zero, State::Infectious); // infect node zero
