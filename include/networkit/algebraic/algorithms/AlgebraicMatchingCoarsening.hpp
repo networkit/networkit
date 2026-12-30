@@ -31,8 +31,7 @@ public:
      * @param graph
      * @param matching
      * @param noSelfLoops
-     * @throws std::invalid_argument if the matching references a node
-     * that is not in the graph.
+     * @throws std::invalid_argument if a node is matched to a node that is not in the graph.
      */
     AlgebraicMatchingCoarsening(const Graph &graph, const Matching &matching,
                                 bool noSelfLoops = false);
@@ -55,11 +54,6 @@ AlgebraicMatchingCoarsening<Matrix>::AlgebraicMatchingCoarsening(const Graph &gr
     : GraphCoarsening(graph), A(Matrix::adjacencyMatrix(graph)), noSelfLoops(noSelfLoops) {
     if (G->isDirected())
         throw std::runtime_error("Only defined for undirected graphs.");
-    // nodeMapping/triplets are indexed by node id — on graphs with deleted
-    // nodes live ids reach upperNodeIdBound()-1 — and P must match the
-    // dimensions of A = adjacencyMatrix(graph), which is upperNodeIdBound()-
-    // sized; sizing them by numberOfNodes() would be an out-of-bounds write
-    // and a P^T*A*P dimension mismatch.
     nodeMapping.resize(graph.upperNodeIdBound());
     std::vector<Triplet> triplets;
     triplets.reserve(graph.numberOfNodes());

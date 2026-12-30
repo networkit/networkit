@@ -58,30 +58,27 @@ TEST_F(AlgebraicMatchingCoarseningGTest, testContraction) {
     }
 }
 
-TEST_F(AlgebraicMatchingCoarseningGTest, testDeletedNodes) {
-    // nodeMapping/triplets and P are sized by upperNodeIdBound(), matching
-    // node-id indexing and the adjacencyMatrix dimensions; a matching
-    // referencing a deleted node is rejected.
-    Graph G(6);
+TEST_F(AlgebraicMatchingCoarseningGTest, testContractionWithDeletedNode) {
+    Graph G(3);
     G.addEdge(1, 2);
-    G.addEdge(2, 3);
-    G.addEdge(3, 4);
-    G.addEdge(4, 5);
-    G.removeNode(0); // live {1..5}; numberOfNodes=5 < upper=6
+    G.removeNode(0);
+    Matching matching(3);
+    matching.match(1, 2);
 
-    Matching M(G.upperNodeIdBound());
-    M.match(1, 2);
-    M.match(3, 4);
+    AlgebraicMatchingCoarsening<CSRMatrix> coarsening(G, matching, true);
+    coarsening.run();
+    EXPECT_EQ(coarsening.getCoarseGraph().numberOfNodes(), 1);
+    EXPECT_EQ(coarsening.getCoarseGraph().numberOfEdges(), 0);
+    EXPECT_EQ(coarsening.getFineToCoarseNodeMapping()[1], 0);
+    EXPECT_EQ(coarsening.getFineToCoarseNodeMapping()[2], 0);
+}
 
-    AlgebraicMatchingCoarsening<CSRMatrix> amc(G, M);
-    amc.run();
-    Graph Gc = amc.getCoarseGraph();
-    EXPECT_EQ(Gc.numberOfNodes(), 3); // carried over: 1, 3, 5
-
-    // A matching referencing a deleted node is rejected.
-    Matching MB(G.upperNodeIdBound());
-    MB.match(1, 0); // 0 was deleted
-    EXPECT_THAT([&] { AlgebraicMatchingCoarsening<CSRMatrix>(G, MB); },
+TEST_F(AlgebraicMatchingCoarseningGTest, testThrowsOnMateNotInGraph) {
+    Graph G(2);
+    G.removeNode(0);
+    Matching matching(2);
+    matching.match(1, 0);
+    EXPECT_THAT([&]() -> void { AlgebraicMatchingCoarsening<CSRMatrix>(G, matching); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
 }
 
