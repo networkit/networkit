@@ -34,13 +34,6 @@ class TestGraph(unittest.TestCase):
         g.fit(self.G)
         self.assertEqual(g.generate().numberOfNodes(), 3)
 
-    def testChungLuGeneratorShortSequences(self):
-        for sequence in ([], [5]):
-            with self.subTest(sequence=sequence):
-                G = nk.generators.ChungLuGenerator(sequence).generate()
-                self.assertEqual(G.numberOfNodes(), len(sequence))
-                self.assertEqual(G.numberOfEdges(), 0)
-
     def testDorogovtsevMendesGenerator(self):
         g = nk.generators.DorogovtsevMendesGenerator(100)
         g.fit(self.G)

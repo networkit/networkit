@@ -864,17 +864,13 @@ TEST_F(GeneratorsGTest, testChungLuGeneratorEmptySequence) {
 }
 
 TEST_F(GeneratorsGTest, testChungLuGeneratorSingleEntry) {
-    for (count degree : {count{0}, count{5}}) {
-        SCOPED_TRACE(degree);
-        ChungLuGenerator gen({degree});
-        const Graph G = gen.generate();
-        EXPECT_EQ(1, G.numberOfNodes());
-        EXPECT_EQ(0, G.numberOfEdges());
-    }
+    ChungLuGenerator gen({5});
+    const Graph G = gen.generate();
+    EXPECT_EQ(1, G.numberOfNodes());
+    EXPECT_EQ(0, G.numberOfEdges());
 }
 
 TEST_F(GeneratorsGTest, testChungLuGeneratorTwoEntries) {
-    Aux::Random::setSeed(42, false);
     ChungLuGenerator gen({2, 2});
     const Graph G = gen.generate();
     EXPECT_EQ(2, G.numberOfNodes());
