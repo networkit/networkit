@@ -33,7 +33,6 @@
 #include <networkit/io/CoverWriter.hpp>
 #include <networkit/io/DGSReader.hpp>
 #include <networkit/io/DibapGraphReader.hpp>
-#include <networkit/io/DotGraphWriter.hpp>
 #include <networkit/io/EdgeListCoverReader.hpp>
 #include <networkit/io/EdgeListPartitionReader.hpp>
 #include <networkit/io/EdgeListReader.hpp>
@@ -411,24 +410,6 @@ TEST_F(IOGTest, testPartitionReaderValidClusterIds) {
     const Partition P = reader.read(path);
     EXPECT_THAT(P.getVector(), ElementsAre(0u, 2u, 1u, none, 2u, none));
     EXPECT_EQ(P.upperBound(), 3u);
-}
-
-TEST_F(IOGTest, testDotGraphWriter) {
-    ErdosRenyiGenerator graphGen(100, 0.1);
-    Graph G = graphGen.generate();
-
-    std::string path = "output/example.dot";
-
-    DotGraphWriter writer;
-    writer.write(G, path);
-
-    // check if file exists
-    bool exists = false;
-    std::ifstream file(path);
-    if (file) {
-        exists = true;
-    }
-    EXPECT_TRUE(exists) << "graph file should have been written to: " << path;
 }
 
 TEST_F(IOGTest, debugDGSReaderOnBigFile) {
