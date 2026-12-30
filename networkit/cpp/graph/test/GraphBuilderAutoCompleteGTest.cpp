@@ -551,21 +551,28 @@ TEST_P(GraphBuilderAutoCompleteGTest, testParallelForNodePairs) {
     }
 }
 
-TEST_P(GraphBuilderAutoCompleteGTest, testInWeightPreconditions) {
-    // setInWeight and increaseInWeight require a weighted, directed graph
-    // builder.
-    GraphBuilder undirected(6, true, false);
-    EXPECT_THAT([&] { undirected.setInWeight(0, 1, 1.0); },
+TEST(GraphBuilderGTest, testSetInWeightThrowsOnUndirected) {
+    GraphBuilder builder(2, true, false);
+    EXPECT_THAT([&]() -> void { builder.setInWeight(0, 1, 1.0); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("setInWeight requires")));
-    EXPECT_THAT([&] { undirected.increaseInWeight(0, 1, 1.0); },
+}
+
+TEST(GraphBuilderGTest, testSetInWeightThrowsOnUnweighted) {
+    GraphBuilder builder(2, false, true);
+    EXPECT_THAT([&]() -> void { builder.setInWeight(0, 1, 1.0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("setInWeight requires")));
+}
+
+TEST(GraphBuilderGTest, testIncreaseInWeightThrowsOnUndirected) {
+    GraphBuilder builder(2, true, false);
+    EXPECT_THAT([&]() -> void { builder.increaseInWeight(0, 1, 1.0); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("increaseInWeight requires")));
+}
 
-    GraphBuilder undirectedUnweighted(6, false, false);
-    EXPECT_THAT([&] { undirectedUnweighted.setInWeight(0, 1, 1.0); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("setInWeight requires")));
-
-    // (the directed happy path is covered by the existing suite; here only the
-    // precondition matters)
+TEST(GraphBuilderGTest, testIncreaseInWeightThrowsOnUnweighted) {
+    GraphBuilder builder(2, false, true);
+    EXPECT_THAT([&]() -> void { builder.increaseInWeight(0, 1, 1.0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("increaseInWeight requires")));
 }
 
 } /* namespace NetworKit */
