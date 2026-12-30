@@ -56,15 +56,11 @@ void DynamicDGSParser::generate() {
     bool breakTimeStep = false; // true if breaking from the while loop was due to a time step event
 
     while (std::getline(dgsFile, line)) {
-        // skip blank/whitespace-only lines (split yields no tokens;
-        // indexing split[0] reads out of bounds)
+        // Skip blank and whitespace-only lines.
         if (line.find_first_not_of(" \t\r\n") == std::string::npos) {
             continue;
         }
         const std::vector<std::string> split = Aux::StringTools::split(line);
-        if (split.empty()) {
-            continue;
-        }
         std::string_view tag = split[0];
 
         if (tag.compare("st") == 0 && split.size() == 2) { // clock

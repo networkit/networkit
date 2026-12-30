@@ -7,6 +7,8 @@
 
 #include <fstream>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -19,12 +21,28 @@
 #include <networkit/dynamics/GraphEventProxy.hpp>
 #include <networkit/dynamics/GraphUpdater.hpp>
 
+#include "../../io/test/IOTestUtils.hpp"
+
 namespace NetworKit {
 
+using ::testing::ElementsAre;
 using ::testing::HasSubstr;
 using ::testing::ThrowsMessage;
 
 class DynamicsGTest : public testing::Test {};
+
+namespace {
+
+// Parses a mapped DGS file with the given events and expects it to be rejected.
+void expectMalformedDGSLine(std::string_view events) {
+    const TestUtils::TemporaryDirectory directory;
+    DGSStreamParser parser(
+        directory.writeFile("malformed.dgs", "DGS004\ndescription\n" + std::string(events)));
+    EXPECT_THAT([&]() -> void { parser.getStream(); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("malformed line in .DGS file")));
+}
+
+} // namespace
 
 TEST_F(DynamicsGTest, testDGSStreamWriter) {
     // writing each possible GraphEvent
@@ -73,52 +91,30 @@ TEST_F(DynamicsGTest, testDGSStreamParser) {
     ASSERT_EQ(G.numberOfEdges(), 2);
 }
 
-TEST_F(DynamicsGTest, testDGSStreamParserMalformedLines) {
-    // Blank lines index split[0] out of bounds and token-short / malformed
-    // lines index split[1..4] and the nested weight-'='-splits unchecked
-    // (UB in BOTH builds); the parsers skip blank lines and throw
-    // std::runtime_error on malformed lines.
-    {
-        std::ofstream f("output/dgs_blank.dgs");
-        f << "DGS004\nblank-line test\n\n   \nst\n\nan a\n\nae edge1 a b\n\nst\n";
-        f.close();
-        DGSStreamParser parser("output/dgs_blank.dgs");
-        std::vector<GraphEvent> stream;
-        EXPECT_NO_THROW(stream = parser.getStream());
-        EXPECT_EQ(stream.size(), 4u); // st, an, ae, st
-    }
-    {
-        std::ofstream f("output/dgs_bad_an.dgs");
-        f << "DGS004\ndesc\nan\nst\n";
-        f.close();
-        DGSStreamParser parser("output/dgs_bad_an.dgs");
-        EXPECT_THAT([&] { parser.getStream(); },
-                    ThrowsMessage<std::runtime_error>(HasSubstr(".DGS file")));
-    }
-    {
-        std::ofstream f("output/dgs_bad_ce.dgs");
-        f << "DGS004\ndesc\nan a\nan b\nce edge1\nst\n";
-        f.close();
-        DGSStreamParser parser("output/dgs_bad_ce.dgs");
-        EXPECT_THAT([&] { parser.getStream(); },
-                    ThrowsMessage<std::runtime_error>(HasSubstr(".DGS file")));
-    }
-    {
-        std::ofstream f("output/dgs_bad_weight.dgs");
-        f << "DGS004\ndesc\nan a\nan b\nae edge1 a b weight\nst\n";
-        f.close();
-        DGSStreamParser parser("output/dgs_bad_weight.dgs");
-        EXPECT_THAT([&] { parser.getStream(); },
-                    ThrowsMessage<std::runtime_error>(HasSubstr(".DGS file")));
-    }
-    {
-        std::ofstream f("output/dgs_bad_de.dgs");
-        f << "DGS004\ndesc\nan a\nan b\nae edge1 a b\nde edge1x\nst\n";
-        f.close();
-        DGSStreamParser parser("output/dgs_bad_de.dgs");
-        EXPECT_THAT([&] { parser.getStream(); },
-                    ThrowsMessage<std::runtime_error>(HasSubstr(".DGS file")));
-    }
+TEST_F(DynamicsGTest, testDGSStreamParserSkipsBlankLines) {
+    const TestUtils::TemporaryDirectory directory;
+    DGSStreamParser parser(directory.writeFile(
+        "blank.dgs", "DGS004\ndescription\n\n   \nst\n\nan a\n\nae edge1 a b\n\nst\n"));
+    EXPECT_THAT(parser.getStream(), ElementsAre(GraphEvent(GraphEvent::TIME_STEP),
+                                                GraphEvent(GraphEvent::NODE_ADDITION, 0),
+                                                GraphEvent(GraphEvent::EDGE_ADDITION, 0, 1, 1.0),
+                                                GraphEvent(GraphEvent::TIME_STEP)));
+}
+
+TEST_F(DynamicsGTest, testDGSStreamParserThrowsOnNodeAdditionWithoutNode) {
+    expectMalformedDGSLine("an\nst\n");
+}
+
+TEST_F(DynamicsGTest, testDGSStreamParserThrowsOnWeightUpdateWithoutWeight) {
+    expectMalformedDGSLine("an a\nan b\nce edge1\nst\n");
+}
+
+TEST_F(DynamicsGTest, testDGSStreamParserThrowsOnEdgeWeightWithoutValue) {
+    expectMalformedDGSLine("an a\nan b\nae edge1 a b weight\nst\n");
+}
+
+TEST_F(DynamicsGTest, testDGSStreamParserThrowsOnEdgeRemovalWithoutSeparator) {
+    expectMalformedDGSLine("an a\nan b\nae edge1 a b\nde edge1x\nst\n");
 }
 
 TEST_F(DynamicsGTest, debugDGSStreamParserOnRealGraph) {
