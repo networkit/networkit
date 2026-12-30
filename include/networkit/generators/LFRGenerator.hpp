@@ -40,7 +40,10 @@ public:
     /**
      * Set the given degree sequence.
      *
-     * @param degreeSequence The degree sequence that shall be used by the generator
+     * @param degreeSequence One degree per node, each smaller than the number of nodes.
+     * @throws std::invalid_argument If the generator has zero nodes and the sequence is empty.
+     * @throws std::runtime_error If the sequence length differs from the number of nodes or
+     *         a degree is at least the number of nodes.
      */
     void setDegreeSequence(std::vector<count> degreeSequence);
 

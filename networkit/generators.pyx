@@ -865,7 +865,15 @@ cdef class LFRGenerator(Algorithm):
 		Parameters
 		----------
 		degreeSequence : list(int)
-			The degree sequence that shall be used by the generator.
+			One degree per node, each smaller than the number of nodes.
+
+		Raises
+		------
+		ValueError
+			If the generator has zero nodes and the sequence is empty.
+		RuntimeError
+			If the sequence length differs from the number of nodes or
+			a degree is at least the number of nodes.
 		"""
 		with nogil:
 			(<_LFRGenerator*>(self._this)).setDegreeSequence(degreeSequence)
