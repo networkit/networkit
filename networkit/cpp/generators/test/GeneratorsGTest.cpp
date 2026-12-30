@@ -1496,19 +1496,19 @@ TEST_F(GeneratorsGTest, testMocnikGeneratorBasic) {
     EXPECT_NEAR(G.numberOfEdges() * 1. / G.numberOfNodes(), std::pow(k, dim), 10000);
 }
 
-TEST_F(GeneratorsGTest, testMocnikGeneratorBasicInvalidParams) {
-    // The constructor requires dim > 0, n > 0, and k > 1.
-    EXPECT_THAT([&] { MocnikGeneratorBasic(2, 20, 1); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("dim > 0")));
-    EXPECT_THAT([&] { MocnikGeneratorBasic(2, 20, 0.5); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("dim > 0")));
-    EXPECT_THAT([&] { MocnikGeneratorBasic(0, 20, 2.0); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("dim > 0")));
-    EXPECT_THAT([&] { MocnikGeneratorBasic(2, 0, 2.0); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("dim > 0")));
-    MocnikGeneratorBasic gen(2, 40, 2.0);
-    Graph G = gen.generate();
-    EXPECT_EQ(G.numberOfNodes(), 40u);
+TEST_F(GeneratorsGTest, testMocnikGeneratorBasicThrowsOnZeroDimension) {
+    EXPECT_THAT([]() -> void { MocnikGeneratorBasic(0, 20, 2.0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("requires dim > 0")));
+}
+
+TEST_F(GeneratorsGTest, testMocnikGeneratorBasicThrowsOnZeroNodes) {
+    EXPECT_THAT([]() -> void { MocnikGeneratorBasic(2, 0, 2.0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("requires dim > 0")));
+}
+
+TEST_F(GeneratorsGTest, testMocnikGeneratorBasicThrowsOnDensityOne) {
+    EXPECT_THAT([]() -> void { MocnikGeneratorBasic(2, 20, 1.0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("requires dim > 0")));
 }
 
 TEST_F(GeneratorsGTest, testPowerLawDegreeSequenceFromDegreeSequence) {

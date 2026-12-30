@@ -13,9 +13,9 @@
 namespace NetworKit {
 
 MocnikGeneratorBasic::MocnikGeneratorBasic(count dim, count n, double k) : dim(dim), n(n), k(k) {
-    // A well-defined Mocnik geometry requires dim > 0, n > 0, and k > 1.
-    if (dim == 0 || n == 0 || k <= 1)
+    if (dim == 0 || n == 0 || k <= 1) {
         throw std::invalid_argument("MocnikGeneratorBasic requires dim > 0, n > 0 and k > 1.");
+    }
 }
 
 // GEOMETRY
