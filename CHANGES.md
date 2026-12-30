@@ -30,6 +30,9 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
 - Profiling
   - `Stat` returns NaN as the interquartile mean of a sample that contains NaN. Before, the result depended on where sorting left the NaN values.
 
+- Link prediction
+  - `ROCMetric.getCurve` and `PrecisionRecallMetric.getCurve` use exact integer ranks. Floating-point rounding could skip a score threshold and change the area under the curve.
+
 ## Changes in NetworKit 11.0
 
 ### Function/Class removed
