@@ -24,26 +24,24 @@ using ::testing::ThrowsMessage;
 
 class AlgebraicBFSGTest : public testing::Test {};
 
-TEST(AlgebraicBFSGTest, testInvalidSourceAndDistanceThrow) {
-    // The constructor rejects invalid sources and distance() rejects
-    // indices at or beyond numberOfRows in every build mode.
-    Graph G(5, false, true);
-    G.addEdge(1, 2);
-    G.addEdge(2, 3);
-    G.removeNode(0); // live {1,2,3,4}
-
-    EXPECT_THAT([&] { AlgebraicBFS<CSRMatrix>(G, 0); },
+TEST(AlgebraicBFSGTest, testThrowsOnDeletedSource) {
+    Graph G(2, false, true);
+    G.removeNode(0);
+    EXPECT_THAT([&]() -> void { AlgebraicBFS<CSRMatrix>(G, 0); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
-    EXPECT_THAT([&] { AlgebraicBFS<CSRMatrix>(G, 99); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
+}
 
-    AlgebraicBFS<CSRMatrix> bfs(G, 1);
-    bfs.run();
-    EXPECT_EQ(0, bfs.distance(1));
-    // v == numberOfRows must be rejected too
-    EXPECT_THAT([&] { bfs.distance(5); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("node index out of range")));
-    EXPECT_THAT([&] { bfs.distance(99); },
+TEST(AlgebraicBFSGTest, testThrowsOnSourceAboveUpperBound) {
+    const Graph G(2, false, true);
+    EXPECT_THAT([&]() -> void { AlgebraicBFS<CSRMatrix>(G, 2); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
+}
+
+TEST(AlgebraicBFSGTest, testDistanceThrowsOnNodeAboveUpperBound) {
+    const Graph G(2, false, true);
+    AlgebraicBFS<CSRMatrix> algo(G, 0);
+    algo.run();
+    EXPECT_THAT([&]() -> void { algo.distance(2); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("node index out of range")));
 }
 

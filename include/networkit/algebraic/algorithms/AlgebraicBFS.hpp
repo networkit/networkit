@@ -34,7 +34,6 @@ public:
     AlgebraicBFS(const Graph &graph, node source)
         : At(Matrix::adjacencyMatrix(graph, MinPlusSemiring::zero()).transpose()), source(source) {
         if (!graph.hasNode(source)) {
-            // run() writes distances[source] unchecked otherwise
             throw std::invalid_argument("AlgebraicBFS: source node not in the graph");
         }
     }
@@ -47,14 +46,11 @@ public:
     /**
      * Returns the distance from the source to node @a v.
      * @param v
-     * @throws std::invalid_argument if @a v is not in
-     * 0..numberOfRows()-1.
+     * @throws std::invalid_argument if @a v is not below the upper node id bound of the graph.
      */
     double distance(node v) const {
         assureFinished();
-        // Valid indices are 0..numberOfRows()-1; v == numberOfRows must be
-        // rejected too, in every build mode.
-        if (v >= static_cast<node>(At.numberOfRows())) {
+        if (v >= At.numberOfRows()) {
             throw std::invalid_argument("AlgebraicBFS: node index out of range");
         }
         return distances[v];

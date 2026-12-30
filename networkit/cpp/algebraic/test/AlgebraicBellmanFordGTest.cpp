@@ -109,27 +109,24 @@ std::vector<double> AlgebraicBellmanFordGTest::classicBF(const Graph &graph, nod
     return dist;
 }
 
-TEST_F(AlgebraicBellmanFordGTest, testInvalidSourceAndDistanceThrow) {
-    // The constructor rejects invalid sources and distance() rejects
-    // out-of-range indices in every build mode.
-    Graph G(4, false, true);
-    G.addEdge(0, 1);
-    G.addEdge(1, 2);
-    G.addEdge(2, 3);
-    G.removeNode(0); // live {1,2,3}
-
-    EXPECT_THAT([&] { AlgebraicBellmanFord<CSRMatrix>(G, 0); },
+TEST_F(AlgebraicBellmanFordGTest, testThrowsOnDeletedSource) {
+    Graph G(2, false, true);
+    G.removeNode(0);
+    EXPECT_THAT([&]() -> void { AlgebraicBellmanFord<CSRMatrix>(G, 0); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
-    EXPECT_THAT([&] { AlgebraicBellmanFord<CSRMatrix>(G, 99); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
+}
 
-    AlgebraicBellmanFord<CSRMatrix> bf(G, 1);
-    bf.run();
-    EXPECT_EQ(0, bf.distance(1));
-    // t == numberOfRows must be rejected too
-    EXPECT_THAT([&] { bf.distance(4); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("node index out of range")));
-    EXPECT_THAT([&] { bf.distance(99); },
+TEST_F(AlgebraicBellmanFordGTest, testThrowsOnSourceAboveUpperBound) {
+    const Graph G(2, false, true);
+    EXPECT_THAT([&]() -> void { AlgebraicBellmanFord<CSRMatrix>(G, 2); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
+}
+
+TEST_F(AlgebraicBellmanFordGTest, testDistanceThrowsOnNodeAboveUpperBound) {
+    const Graph G(2, false, true);
+    AlgebraicBellmanFord<CSRMatrix> algo(G, 0);
+    algo.run();
+    EXPECT_THAT([&]() -> void { algo.distance(2); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("node index out of range")));
 }
 

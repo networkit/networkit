@@ -51,12 +51,10 @@ public:
      * Returns the distance from the source node to @a t.
      * @param  t Target node.
      * @return The distance from source to target node @a t.
-     * @throws std::invalid_argument if @a t is not in
-     * 0..numberOfRows()-1.
+     * @throws std::invalid_argument if @a t is not below the upper node id bound of the graph.
      */
     inline edgeweight distance(node t) const {
-        // Valid indices are 0..numberOfRows()-1, in every build mode.
-        if (t >= static_cast<node>(At.numberOfRows())) {
+        if (t >= At.numberOfRows()) {
             throw std::invalid_argument("AlgebraicBellmanFord: node index out of range");
         }
         assureFinished();
