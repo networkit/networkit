@@ -251,6 +251,16 @@ For debugging with address/leak sanitizers:
 cmake -DNETWORKIT_WITH_SANITIZERS=leak ..
 ```
 
+#### Building with Sanity Checks
+
+Some algorithms contain expensive assertions that are off by default. To turn them on:
+
+```bash
+cmake -DCMAKE_BUILD_TYPE=Debug -DNETWORKIT_SANITY_CHECKS=ON ..
+```
+
+`NDEBUG` disables them. By default, CMake defines it for `Release`, the default build type, and for `RelWithDebInfo`.
+
 #### CMake Presets
 
 `CMakePresets.json` defines the configurations that CI builds (`debug`, `leak`, `release`, `release-native` and `clang-tidy`), plus `debug-asan` for local development. Each one builds in `build/<preset>`:
