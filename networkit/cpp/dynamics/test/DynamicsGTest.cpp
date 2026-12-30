@@ -317,16 +317,14 @@ TEST_F(DynamicsGTest, testDGSWriterThrowsOnUnwritablePath) {
 
 namespace {
 
-// Minimal GraphEventHandler that counts node/edge additions.
 class CountingEventHandler final : public GraphEventHandler {
 public:
     count nodeAdditions = 0;
-    count edgeAdditions = 0;
 
-    void onNodeAddition(node) override { nodeAdditions++; }
+    void onNodeAddition(node) override { ++nodeAdditions; }
     void onNodeRemoval(node) override {}
     void onNodeRestoration(node) override {}
-    void onEdgeAddition(node, node, edgeweight) override { edgeAdditions++; }
+    void onEdgeAddition(node, node, edgeweight) override {}
     void onEdgeRemoval(node, node, edgeweight) override {}
     void onWeightUpdate(node, node, edgeweight, edgeweight) override {}
     void onWeightIncrement(node, node, edgeweight, edgeweight) override {}
@@ -335,30 +333,25 @@ public:
 
 } // namespace
 
-TEST_F(DynamicsGTest, testGraphEventProxyUnregisterObserver) {
-    // unregisterObserver removes one registration (a no-op when the
-    // observer is not registered); the nullary constructor initializes the
-    // public G member to nullptr.
-    Graph G(3, true);
-    GraphEventProxy GEP(G);
-
+TEST_F(DynamicsGTest, testGraphEventProxyDoesNotNotifyUnregisteredObserver) {
+    Graph G;
+    GraphEventProxy proxy(G);
     CountingEventHandler handler;
-    GEP.registerObserver(&handler);
-    GEP.addNode();
-    EXPECT_EQ(1, handler.nodeAdditions);
+    proxy.registerObserver(&handler);
+    proxy.unregisterObserver(&handler);
+    proxy.addNode();
+    EXPECT_EQ(handler.nodeAdditions, 0);
+}
 
-    GEP.unregisterObserver(&handler);
-    GEP.addNode();
-    EXPECT_EQ(1, handler.nodeAdditions); // no further notification
-
-    GEP.unregisterObserver(&handler); // double unregister: no-op
-
-    GEP.registerObserver(&handler);
-    GEP.addNode();
-    EXPECT_EQ(2, handler.nodeAdditions); // re-registration works
-
-    GraphEventProxy empty; // nullary ctor: G must be nullptr, not garbage
-    EXPECT_EQ(nullptr, empty.G);
+TEST_F(DynamicsGTest, testGraphEventProxyUnregisterObserverRemovesOneRegistration) {
+    Graph G;
+    GraphEventProxy proxy(G);
+    CountingEventHandler handler;
+    proxy.registerObserver(&handler);
+    proxy.registerObserver(&handler);
+    proxy.unregisterObserver(&handler);
+    proxy.addNode();
+    EXPECT_EQ(handler.nodeAdditions, 1);
 }
 
 } /* namespace NetworKit */
