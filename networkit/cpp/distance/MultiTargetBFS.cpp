@@ -1,4 +1,3 @@
-#include <networkit/distance/BFS.hpp>
 #include <networkit/distance/MultiTargetBFS.hpp>
 
 #include <algorithm>
@@ -16,8 +15,6 @@ void MultiTargetBFS::run() {
     std::unordered_set<node> targetsSet(targets.begin(), targets.end());
     count level = 0;
 
-    BFS bfs(*G, source);
-    bfs.run();
     std::queue<node> frontier, next;
     frontier.push(source);
 
@@ -58,7 +55,7 @@ void MultiTargetBFS::run() {
             for (node neighbor : G->neighborRange(front))
                 if (visitNode(neighbor))
                     break;
-        } while (!frontier.empty());
+        } while (!targetsSet.empty() && !frontier.empty());
 
         toNextLevel();
     }

@@ -5,7 +5,10 @@
  *      Author: cls
  */
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
+
+#include <stdexcept>
 
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/dynamics/DGSStreamParser.hpp>
@@ -16,6 +19,10 @@
 #include <networkit/dynamics/GraphUpdater.hpp>
 
 namespace NetworKit {
+
+using ::testing::ElementsAre;
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class DynamicsGTest : public testing::Test {};
 
@@ -235,6 +242,77 @@ TEST_F(DynamicsGTest, testGraphDifferenceDirectedWeighted) {
 
         expect_graph_equals(H, g2);
     }
+}
+
+TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnNodeRemovalOfDeletedNode) {
+    Graph G(1);
+    G.removeNode(0);
+    GraphUpdater updater(G);
+    EXPECT_THAT([&]() -> void { updater.update({GraphEvent(GraphEvent::NODE_REMOVAL, 0)}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("NODE_REMOVAL")));
+}
+
+TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnRestorationOfNodeInGraph) {
+    Graph G(1);
+    GraphUpdater updater(G);
+    EXPECT_THAT([&]() -> void { updater.update({GraphEvent(GraphEvent::NODE_RESTORATION, 0)}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("NODE_RESTORATION")));
+}
+
+TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnRestorationOfNodeAboveUpperBound) {
+    Graph G(1);
+    GraphUpdater updater(G);
+    EXPECT_THAT([&]() -> void { updater.update({GraphEvent(GraphEvent::NODE_RESTORATION, 1)}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("NODE_RESTORATION")));
+}
+
+TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnEdgeAdditionWithNodeAboveUpperBound) {
+    Graph G(1);
+    GraphUpdater updater(G);
+    EXPECT_THAT([&]() -> void { updater.update({GraphEvent(GraphEvent::EDGE_ADDITION, 0, 1)}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("EDGE_ADDITION")));
+}
+
+TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnEdgeRemovalWithNodeAboveUpperBound) {
+    Graph G(1);
+    GraphUpdater updater(G);
+    EXPECT_THAT([&]() -> void { updater.update({GraphEvent(GraphEvent::EDGE_REMOVAL, 0, 1)}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("EDGE_REMOVAL")));
+}
+
+TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnWeightUpdateOfMissingEdge) {
+    Graph G(2, true);
+    GraphUpdater updater(G);
+    EXPECT_THAT(
+        [&]() -> void { updater.update({GraphEvent(GraphEvent::EDGE_WEIGHT_UPDATE, 0, 1, 1.0)}); },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("EDGE_WEIGHT_UPDATE")));
+}
+
+TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnWeightIncrementOfMissingEdge) {
+    Graph G(2, true);
+    GraphUpdater updater(G);
+    EXPECT_THAT(
+        [&]() -> void {
+            updater.update({GraphEvent(GraphEvent::EDGE_WEIGHT_INCREMENT, 0, 1, 1.0)});
+        },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("EDGE_WEIGHT_INCREMENT")));
+}
+
+TEST_F(DynamicsGTest, testGraphDifferenceNodeAdditionsCarryNodeIds) {
+    const Graph G1(1);
+    Graph G2(3);
+    G2.removeNode(1);
+    GraphDifference difference(G1, G2);
+    difference.run();
+    EXPECT_THAT(difference.getEdits(), ElementsAre(GraphEvent(GraphEvent::NODE_ADDITION, 1),
+                                                   GraphEvent(GraphEvent::NODE_REMOVAL, 1),
+                                                   GraphEvent(GraphEvent::NODE_ADDITION, 2)));
+}
+
+TEST_F(DynamicsGTest, testDGSWriterThrowsOnUnwritablePath) {
+    std::vector<GraphEvent> stream;
+    EXPECT_THAT([&]() -> void { DGSWriter().write(stream, "/nonexistent_directory/out.dgs"); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("could not open file")));
 }
 
 namespace {
