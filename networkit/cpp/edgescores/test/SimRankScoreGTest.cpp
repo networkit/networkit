@@ -6,6 +6,9 @@
 
 namespace NetworKit {
 
+using ::testing::DoubleNear;
+using ::testing::Pointwise;
+
 class SimRankScoreGTest : public ::testing::Test {};
 
 TEST_F(SimRankScoreGTest, testConstructorAcceptsValidParameters) {
@@ -219,8 +222,7 @@ TEST_F(SimRankScoreGTest, testDirectedGraphWithDeletedNode) {
 
     // Nodes 1 and 3 share their only in-neighbor, so s(1, 3) = 0.8. Of the in-neighbor pairs of
     // 4 and 5, only (1, 3) and (3, 3) have a nonzero score: s(4, 5) = 0.8 / 4 * (0.8 + 1).
-    EXPECT_NEAR(simRank.score(G.edgeId(4, 5)), 0.36, 1e-12);
-    EXPECT_NEAR(simRank.score(G.edgeId(3, 4)), 0.0, 1e-12);
+    EXPECT_THAT(simRank.scores(), Pointwise(DoubleNear(1e-12), {0.0, 0.0, 0.0, 0.0, 0.0, 0.36}));
 }
 
 TEST_F(SimRankScoreGTest, testDirectedGraphWithHigherIdSourceNode) {
@@ -233,9 +235,8 @@ TEST_F(SimRankScoreGTest, testDirectedGraphWithHigherIdSourceNode) {
     SimRankScore simRank(G, 0.8, 100, 1e-12);
     simRank.run();
 
-    EXPECT_NEAR(simRank.score(G.edgeId(0, 1)), 0.4, 1e-12);
-    EXPECT_NEAR(simRank.score(G.edgeId(2, 0)), 0.0, 1e-12);
-    EXPECT_NEAR(simRank.score(G.edgeId(2, 1)), 0.0, 1e-12);
+    // Edge ids follow the source nodes: (0, 1), (2, 0), (2, 1).
+    EXPECT_THAT(simRank.scores(), Pointwise(DoubleNear(1e-12), {0.4, 0.0, 0.0}));
 }
 
 TEST_F(SimRankScoreGTest, testResultsDoNotDependOnNumberOfThreads) {
