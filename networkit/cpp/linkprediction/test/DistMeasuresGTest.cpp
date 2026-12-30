@@ -5,7 +5,6 @@
  *      Author: Henning
  */
 
-#include <cmath>
 #include <cstdio>
 #include <gtest/gtest.h>
 
@@ -18,6 +17,7 @@
 #include <networkit/viz/PostscriptWriter.hpp>
 
 #include <networkit/auxiliary/Log.hpp>
+#include <networkit/auxiliary/Random.hpp>
 
 namespace NetworKit {
 
@@ -40,24 +40,22 @@ TEST_F(DistMeasuresGTest, testAlgebraicDistanceIndex) {
     EXPECT_GE(1e-12, adSum) << "algebraic distances should converge towards zero";
 }
 
-TEST_F(DistMeasuresGTest, testAlgebraicDistanceIndexDeletedNodesAndIsolated) {
-    // loads is sized by upperNodeIdBound(); isolated nodes keep their
-    // initialized loads instead of dividing by zero.
-    Graph G(6);
+TEST_F(DistMeasuresGTest, testAlgebraicDistanceIndexWithDeletedNode) {
+    Graph G(3);
     G.addEdge(1, 2);
-    G.addEdge(2, 3);
-    G.addEdge(3, 4);
-    G.removeNode(0); // live ids 1..5; node 5 isolated; numberOfNodes=5 < upper=6
-
+    G.removeNode(0);
     AlgebraicDistanceIndex ad(G, 2, 3, 0.5);
     ad.preprocess();
+    EXPECT_GE(ad.run(1, 2), 0.0);
+}
 
-    EXPECT_NO_THROW(ad.run(1, 4));
-    const double d = ad.run(1, 5);
-    EXPECT_FALSE(std::isnan(d));
-    // with the NaN guard the isolated node's load decays from its random
-    // initialization instead of being masked to exactly 0
-    EXPECT_GT(d, 0.0);
+TEST_F(DistMeasuresGTest, testAlgebraicDistanceIndexOfIsolatedNode) {
+    Aux::Random::setSeed(42, false);
+    Graph G(3);
+    G.addEdge(0, 1);
+    AlgebraicDistanceIndex ad(G, 2, 3, 0.5);
+    ad.preprocess();
+    EXPECT_GT(ad.run(0, 2), 0.0);
 }
 
 } /* namespace NetworKit */

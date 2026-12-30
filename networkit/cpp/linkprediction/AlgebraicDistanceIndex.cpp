@@ -32,15 +32,16 @@ void AlgebraicDistanceIndex::preprocess() {
 
         for (index sys = 0; sys < numSystems; ++sys) {
             G->forNodes([&](node u) {
+                const edgeweight weightedDegree = G->weightedDegree(u);
+                if (weightedDegree == 0) {
+                    return; // an isolated node keeps its load
+                }
                 double val = 0.0;
 
                 // step 1
                 G->forNeighborsOf(
                     u, [&](node v, edgeweight weight) { val += weight * oldLoads[sys][v]; });
-                const edgeweight wd = G->weightedDegree(u);
-                if (wd > 0) {
-                    val /= wd; // isolated nodes would otherwise divide by 0 -> NaN
-                }
+                val /= weightedDegree;
 
                 // step 2
                 loads[sys][u] = (1 - omega) * oldLoads[sys][u] + omega * val;
@@ -76,9 +77,6 @@ double AlgebraicDistanceIndex::runImpl(node u, node v) {
 }
 
 void AlgebraicDistanceIndex::randomInit() {
-    // loads are indexed by node id (forNodes/forNeighborsOf/runImpl); sizing
-    // them by numberOfNodes() would be out of bounds on graphs with deleted
-    // nodes.
     count n = G->upperNodeIdBound();
 
     // allocate space for loads
