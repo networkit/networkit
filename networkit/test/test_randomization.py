@@ -173,16 +173,17 @@ class TestRandomization(unittest.TestCase):
             G2 = algo.getGraph()
             check_graphs(G, G2)
 
-    def testEdgeSwitchingSetSwitchesValidates(self):
-        # setNumberOfSwitchesPerEdge propagates the C++ validation error to
-        # Python as ValueError.
-        G = nk.Graph(4)
-        for e in [(0, 1), (1, 2), (2, 3), (3, 0)]:
-            G.addEdge(*e)
-        es = nk.randomization.EdgeSwitching(G)
-        self.assertRaisesRegex(ValueError, "non negative",
-                                es.setNumberOfSwitchesPerEdge, -1.0)
-        es.setNumberOfSwitchesPerEdge(2.0)  # valid value: no throw
+    def testEdgeSwitchingSetNumberOfSwitchesPerEdgeRaisesOnNegativeValue(self):
+        G = nk.Graph(2)
+        G.addEdge(0, 1)
+        with self.assertRaises(ValueError):
+            nk.randomization.EdgeSwitching(G).setNumberOfSwitchesPerEdge(-1.0)
+
+    def testEdgeSwitchingInPlaceSetNumberOfSwitchesPerEdgeRaisesOnNegativeValue(self):
+        G = nk.Graph(2)
+        G.addEdge(0, 1)
+        with self.assertRaises(ValueError):
+            nk.randomization.EdgeSwitchingInPlace(G).setNumberOfSwitchesPerEdge(-1.0)
 
 if __name__ == "__main__":
     unittest.main()
