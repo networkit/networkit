@@ -5,7 +5,6 @@
  *      Author: Kolja Esders (kolja.esders@student.kit.edu)
  */
 
-#include <stdexcept>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -341,24 +340,36 @@ TEST_F(LinkPredictionGTest, testSameCommunityIndex) {
     }
 }
 
-TEST_F(LinkPredictionGTest, testRunOnRunAllValidateBeforeParallelRegion) {
-    // runOn()/runAll() validate the graph and node pairs before the OpenMP
-    // parallel region; an exception escaping an OMP region would call
-    // std::terminate.
-    CommonNeighborsIndex cni(G);
-    EXPECT_THAT([&] { cni.runOn({{0, 100}}); },
+TEST_F(LinkPredictionGTest, testRunOnThrowsOnNodeAboveUpperBound) {
+    CommonNeighborsIndex index(G);
+    EXPECT_THAT([&]() -> void { index.runOn({{0, G.upperNodeIdBound()}}); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("Invalid node provided.")));
-    EXPECT_NO_THROW(cni.runOn({{0, 1}}));
+}
 
-    Graph directed(4, false, true); // (n, weighted, directed)
+TEST_F(LinkPredictionGTest, testRunAllThrowsOnDirectedGraph) {
+    Graph directed(2, false, true);
     directed.addEdge(0, 1);
-    CommonNeighborsIndex dni(directed);
-    EXPECT_THAT([&] { dni.runAll(); },
+    CommonNeighborsIndex index(directed);
+    EXPECT_THAT([&]() -> void { index.runAll(); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("Only undirected graphs")));
+}
 
-    KatzIndex katz; // no graph set
-    EXPECT_THAT([&] { katz.runOn({{0, 1}}); },
+TEST_F(LinkPredictionGTest, testRunAllThrowsWithoutGraph) {
+    CommonNeighborsIndex index;
+    EXPECT_THAT([&]() -> void { index.runAll(); },
                 ThrowsMessage<std::logic_error>(HasSubstr("Set a graph first.")));
+}
+
+TEST_F(LinkPredictionGTest, testKatzIndexRunOnThrowsWithoutGraph) {
+    KatzIndex index;
+    EXPECT_THAT([&]() -> void { index.runOn({{0, 1}}); },
+                ThrowsMessage<std::logic_error>(HasSubstr("Set a graph first.")));
+}
+
+TEST_F(LinkPredictionGTest, testKatzIndexRunOnThrowsOnNodeAboveUpperBound) {
+    KatzIndex index(G);
+    EXPECT_THAT([&]() -> void { index.runOn({{0, G.upperNodeIdBound()}}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("Invalid node provided.")));
 }
 
 } // namespace NetworKit

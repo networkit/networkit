@@ -25,11 +25,7 @@ void LinkPredictor::setGraph(const Graph &newGraph) {
     validCache = false;
 }
 
-std::vector<LinkPredictor::prediction>
-LinkPredictor::runOn(std::vector<std::pair<node, node>> nodePairs) {
-    // Validate before the parallel region: an exception escaping an OpenMP
-    // region calls std::terminate, so the per-pair run() checks below would
-    // otherwise abort the process instead of reporting the bad input.
+void LinkPredictor::validateNodePairs(const std::vector<std::pair<node, node>> &nodePairs) const {
     if (G == nullptr) {
         throw std::logic_error("Set a graph first.");
     } else if (G->isDirected()) {
@@ -40,6 +36,12 @@ LinkPredictor::runOn(std::vector<std::pair<node, node>> nodePairs) {
             throw std::invalid_argument("Invalid node provided.");
         }
     }
+}
+
+std::vector<LinkPredictor::prediction>
+LinkPredictor::runOn(std::vector<std::pair<node, node>> nodePairs) {
+    // run() would throw inside the parallel region, which terminates the program
+    validateNodePairs(nodePairs);
     std::vector<prediction> predictions(nodePairs.size());
     Aux::Parallel::sort(nodePairs.begin(), nodePairs.end());
 #pragma omp parallel for schedule(dynamic) shared(predictions)

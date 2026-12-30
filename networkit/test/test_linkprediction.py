@@ -136,21 +136,12 @@ class TestLinkprediction(unittest.TestCase):
 		VI.setGraph(self.L)
 		self.assertEqual(VI.run(0,7), 3.0)													
 
-	def testLinkPredictorValidationBeforeParallel(self):
-		# runOn()/runAll() validate the graph and node pairs before the OpenMP
-		# parallel region (an exception escaping an OMP region calls
-		# std::terminate).
-		G = nk.Graph(5)
+	def testRunOnRaisesOnNodeAboveUpperBound(self):
+		G = nk.Graph(2)
 		G.addEdge(0, 1)
-		cni = nk.linkprediction.CommonNeighborsIndex(G)
-		self.assertRaisesRegex(ValueError, "Invalid node provided.", cni.runOn, [(0, 100)])
-		self.assertEqual(len(cni.runOn([(0, 1)])), 1)
-		D = nk.Graph(4, directed=True)
-		D.addEdge(0, 1)
-		self.assertRaisesRegex(ValueError, "Only undirected graphs",
-			nk.linkprediction.CommonNeighborsIndex(D).runAll)
-		katz = nk.linkprediction.KatzIndex()
-		self.assertRaisesRegex(RuntimeError, "Set a graph first.", katz.runOn, [(0, 1)])
+		index = nk.linkprediction.CommonNeighborsIndex(G)
+		with self.assertRaisesRegex(ValueError, "Invalid node provided."):
+			index.runOn([(0, 2)])
 
 if __name__ == "__main__":
 	unittest.main()

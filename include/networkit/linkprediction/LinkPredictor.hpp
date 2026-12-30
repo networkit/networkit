@@ -39,6 +39,13 @@ protected:
 
     bool validCache; //!< Indicates whether a possibly used cache is valid
 
+    /**
+     * @throws std::logic_error if no graph is set.
+     * @throws std::invalid_argument if the graph is directed or a node-pair
+     * contains a node that is not in the graph.
+     */
+    void validateNodePairs(const std::vector<std::pair<node, node>> &nodePairs) const;
+
 public:
     LinkPredictor();
 
