@@ -6,6 +6,7 @@
 #include <iterator>
 #include <stdexcept>
 #include <unordered_set>
+#include <utility>
 
 namespace NetworKit {
 
@@ -27,13 +28,13 @@ GenericCover<IndexType>::GenericCover(const GenericPartition<IndexType> &p)
 template <IntegralValue IndexType>
 bool GenericCover<IndexType>::contains(IndexType e) const {
     // e is in the element index range and the entry is not empty
-    return (e < data.size()) && (!data[e].empty());
+    return std::cmp_less(e, data.size()) && !data[e].empty();
 }
 
 template <IntegralValue IndexType>
 bool GenericCover<IndexType>::inSameSubset(IndexType e1, IndexType e2) const {
-    assert(e1 < data.size());
-    assert(e2 < data.size());
+    assert(std::cmp_less(e1, data.size()));
+    assert(std::cmp_less(e2, data.size()));
     assert(!data[e1].empty());
     // elements cannot be unassigned - it may be possible to change this behavior
     assert(!data[e2].empty());
@@ -47,7 +48,7 @@ template <IntegralValue IndexType>
 std::set<IndexType> GenericCover<IndexType>::getMembers(IndexType s) const {
     assert(s <= omega);
     std::set<IndexType> members;
-    for (IndexType e = 0; e < data.size(); ++e) {
+    for (IndexType e = 0; std::cmp_less(e, data.size()); ++e) {
         for (IndexType t : data[e]) {
             if (t == s) {
                 members.insert(e);
@@ -59,21 +60,21 @@ std::set<IndexType> GenericCover<IndexType>::getMembers(IndexType s) const {
 
 template <IntegralValue IndexType>
 void GenericCover<IndexType>::addToSubset(IndexType s, IndexType e) {
-    assert(e < data.size());
+    assert(std::cmp_less(e, data.size()));
     assert(s <= omega);
     data[e].insert(s);
 }
 
 template <IntegralValue IndexType>
 void GenericCover<IndexType>::removeFromSubset(IndexType s, IndexType e) {
-    assert(e < data.size());
+    assert(std::cmp_less(e, data.size()));
     assert(s <= omega);
     data[e].erase(s);
 }
 
 template <IntegralValue IndexType>
 void GenericCover<IndexType>::moveToSubset(IndexType s, IndexType e) {
-    assert(e < data.size());
+    assert(std::cmp_less(e, data.size()));
     assert(s <= omega);
     data[e].clear();
     data[e].insert(s);
@@ -81,7 +82,7 @@ void GenericCover<IndexType>::moveToSubset(IndexType s, IndexType e) {
 
 template <IntegralValue IndexType>
 IndexType GenericCover<IndexType>::toSingleton(IndexType e) {
-    assert(e < data.size());
+    assert(std::cmp_less(e, data.size()));
     data[e].clear();
     IndexType sid = newSubsetId();
     data[e].insert(sid);
@@ -90,7 +91,7 @@ IndexType GenericCover<IndexType>::toSingleton(IndexType e) {
 
 template <IntegralValue IndexType>
 void GenericCover<IndexType>::allToSingletons() {
-    for (IndexType e = 0; e < data.size(); ++e) {
+    for (IndexType e = 0; std::cmp_less(e, data.size()); ++e) {
         toSingleton(e);
     }
 }
@@ -101,7 +102,7 @@ void GenericCover<IndexType>::mergeSubsets(IndexType s, IndexType t) {
     assert(t <= omega);
     if (s != t) {
         IndexType m = newSubsetId(); // new id for merged set
-        for (IndexType e = 0; e < data.size(); ++e) {
+        for (IndexType e = 0; std::cmp_less(e, data.size()); ++e) {
             typename std::set<IndexType>::iterator its = data[e].find(s);
             typename std::set<IndexType>::iterator itt = data[e].find(t);
             if (its != data[e].end()) {
@@ -132,7 +133,7 @@ std::vector<count> GenericCover<IndexType>::subsetSizes() const {
     std::map<IndexType, count> mapping;
     std::vector<count> sizes;
     count newIndex = 0;
-    for (IndexType e = 0; e < data.size(); ++e) { // stores sizes in a vector
+    for (IndexType e = 0; std::cmp_less(e, data.size()); ++e) { // stores sizes in a vector
         for (IndexType t : data[e]) {
             if (mapping.find(t) == mapping.end()) {
                 mapping[t] = newIndex;
@@ -149,7 +150,7 @@ std::vector<count> GenericCover<IndexType>::subsetSizes() const {
 template <IntegralValue IndexType>
 std::map<IndexType, count> GenericCover<IndexType>::subsetSizeMap() const {
     std::map<IndexType, count> sizeMap;
-    for (IndexType e = 0; e < data.size(); ++e) { // stores sizes of subsets in a map
+    for (IndexType e = 0; std::cmp_less(e, data.size()); ++e) { // stores sizes of subsets in a map
         for (IndexType t : data[e]) {
             if (sizeMap.find(t) == sizeMap.end()) {
                 sizeMap[t] = 1;

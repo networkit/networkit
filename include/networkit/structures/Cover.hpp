@@ -10,6 +10,7 @@
 
 #include <map>
 #include <set>
+#include <utility>
 #include <vector>
 
 #include <networkit/Globals.hpp>
@@ -231,7 +232,7 @@ private:
 template <IntegralValue IndexType>
 template <typename Callback>
 inline void GenericCover<IndexType>::forEntries(Callback handle) const {
-    for (IndexType e = 0; e < data.size(); e += 1) {
+    for (IndexType e = 0; std::cmp_less(e, data.size()); e += 1) {
         handle(e, data[e]);
     }
 }
