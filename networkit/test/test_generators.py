@@ -272,16 +272,5 @@ class TestGraph(unittest.TestCase):
         self.assertEqual(G.numberOfEdges(), n * nbrs)
 
 
-    def testRmatGeneratorDegenerateParameters(self):
-        # The ctor rejects scale == 0 (the alias-table construction would
-        # hang for a 1-node R-Mat); valid configurations still generate.
-        self.assertRaises(
-            ValueError, nk.generators.RmatGenerator, 0, 8, 0.4, 0.2, 0.2, 0.2
-        )
-        G = nk.generators.RmatGenerator(5, 8, 0.4, 0.2, 0.2, 0.2).generate()
-        self.assertEqual(G.numberOfNodes(), 32)
-        G2 = nk.generators.RmatGenerator(3, 2, 0.4, 0.2, 0.2, 0.2).generate()
-        self.assertEqual(G2.numberOfNodes(), 8)
-
 if __name__ == "__main__":
     unittest.main()

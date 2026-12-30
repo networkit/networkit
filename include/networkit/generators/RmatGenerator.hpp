@@ -52,6 +52,7 @@ public:
      * @param[in] weighted  result graph weighted?
      * @param[in] reduceNodes  number of random nodes to delete to achieve a given node count
      * @param[in] discardSelfLoops ignore self loops
+     * @throws std::invalid_argument if @a scale is 0.
      */
     RmatGenerator(count scale, count edgeFactor, double a, double b, double c, double d,
                   bool weighted = false, count reduceNodes = 0, bool discardSelfLoops = true);

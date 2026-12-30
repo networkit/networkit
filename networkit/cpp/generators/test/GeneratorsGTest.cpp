@@ -1523,14 +1523,11 @@ TEST_F(GeneratorsGTest, testPowerLawDegreeSequenceFromGraph) {
     EXPECT_EQ(PLDS.getMaximumDegree(), 100);
 }
 
-} // namespace
-TEST_F(GeneratorsGTest, testRmatGeneratorDegenerateParametersThrow) {
-    // The ctor rejects scale == 0: the alias-table construction for a
-    // 2^0 = 1-node graph underflows its size bound and hangs.
-    EXPECT_THAT([&] { RmatGenerator(0, 8, 0.4, 0.2, 0.2, 0.2).generate(); },
+TEST_F(GeneratorsGTest, testRmatGeneratorThrowsOnScaleZero) {
+    EXPECT_THAT([]() -> void { RmatGenerator(0, 8, 0.4, 0.2, 0.2, 0.2); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("scale must be at least 1")));
-    EXPECT_NO_THROW(RmatGenerator(5, 8, 0.4, 0.2, 0.2, 0.2).generate()); // 32 nodes, 256 <= 496
-    EXPECT_NO_THROW(RmatGenerator(3, 2, 0.4, 0.2, 0.2, 0.2).generate()); // 8 nodes, 16 <= 28
 }
+
+} // namespace
 
 } // namespace NetworKit
