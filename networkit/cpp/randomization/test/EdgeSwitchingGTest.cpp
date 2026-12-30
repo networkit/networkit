@@ -183,25 +183,42 @@ TEST_P(EdgeSwitchingGTest, testPreprocessing) {
     }
 }
 
-TEST_P(EdgeSwitchingGTest, testDeletedNodes) {
-    // Graphs with deleted nodes: sampling must not call degree() on deleted ids
-    // (assert in debug / stale reads in release) and must never build a
-    // uniform_int_distribution{0, degree - 1} with degree == 0.
+TEST_P(EdgeSwitchingGTest, testInPlaceWithDeletedNodes) {
     Graph G(10, false, isDirected());
-    for (node u = 0; u < 9; ++u)
+    for (node u = 0; u < 9; ++u) {
         G.addEdge(u, u + 1);
+    }
     G.removeNode(5);
     G.removeNode(2);
-    ASSERT_EQ(G.numberOfNodes(), 8u);
-    ASSERT_EQ(G.upperNodeIdBound(), 10u);
+    const Graph original = G;
 
     EdgeSwitchingInPlace es(G, 10.0);
     es.run();
-    ASSERT_EQ(es.getGraph().numberOfEdges(), G.numberOfEdges());
 
-    EdgeSwitching esCopy(G, 10.0, false);
-    esCopy.run();
-    ASSERT_EQ(esCopy.getGraph().numberOfEdges(), G.numberOfEdges());
+    EXPECT_EQ(G.numberOfNodes(), 8);
+    original.forNodes([&](node u) -> void {
+        EXPECT_EQ(G.degreeIn(u), original.degreeIn(u));
+        EXPECT_EQ(G.degreeOut(u), original.degreeOut(u));
+    });
+}
+
+TEST_P(EdgeSwitchingGTest, testWithDeletedNodes) {
+    Graph G(10, false, isDirected());
+    for (node u = 0; u < 9; ++u) {
+        G.addEdge(u, u + 1);
+    }
+    G.removeNode(5);
+    G.removeNode(2);
+
+    EdgeSwitching es(G, 10.0, false);
+    es.run();
+    const Graph &result = es.getGraph();
+
+    EXPECT_EQ(result.numberOfNodes(), 8);
+    G.forNodes([&](node u) -> void {
+        EXPECT_EQ(result.degreeIn(u), G.degreeIn(u));
+        EXPECT_EQ(result.degreeOut(u), G.degreeOut(u));
+    });
 }
 
 } // namespace NetworKit

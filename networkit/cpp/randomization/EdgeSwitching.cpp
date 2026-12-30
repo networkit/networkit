@@ -15,11 +15,8 @@ void EdgeSwitchingInPlace::run() {
         return;
 
     if (!hasRun) {
-        // Sample positions index into the list of live node ids: node ids can be larger
-        // than numberOfNodes() when nodes were deleted, and calling degree() on a
-        // deleted node asserts (debug) / reads a stale slot (release). Nodes with
-        // degree 0 get weight 0 and are therefore never sampled, which also avoids the
-        // uniform_int_distribution{0, degree - 1} underflow below.
+        // Sample positions index into the live nodes. Nodes of degree 0 get weight 0 and are
+        // never sampled.
         liveNodeIds.clear();
         liveNodeIds.reserve(graph.numberOfNodes());
         graph.forNodes([&](node u) { liveNodeIds.push_back(u); });
