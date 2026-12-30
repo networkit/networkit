@@ -26,6 +26,7 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
   - `GMLGraphWriter` now writes edge `weight` attributes for weighted graphs.
 
 - I/O
+  - `GEXFWriter.write` preserves node IDs on graphs with deleted nodes. Previously it could write the wrong nodes or raise `IndexError`. An optional `mapping` assigns IDs to the initial nodes in iteration order, then to distinct new or restored nodes in event order.
   - `PartitionReader::read` throws `std::runtime_error` for a cluster id that is not a number, is negative but not `-1`, or does not fit into `index`, and for an empty line. Before, it read such a line as `std::atoi` parsed it. A line `-1` still leaves its node unassigned.
   - `LineFileReader::read` no longer appends an empty line after the last line break of a file, and returns an empty list for an empty file. Blank lines inside the file are kept.
   - `readGraph`, `readGraphs` and `getReader` pass additional parameters such as `directed` to the readers for SNAP, LFR, KONECT and Thrill files. Before, they ignored them. A parameter that such a reader does not have raises `TypeError`. The other formats that are not edge lists still ignore additional parameters, now with a warning.
