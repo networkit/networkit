@@ -681,15 +681,6 @@ cdef class DynBetweennessOneNode(Algorithm, DynAlgorithm):
 		self._G = G
 		self._this = new _DynBetweennessOneNode(G._this, node)
 
-	# this is necessary so that the C++ object gets properly garbage collected
-	def __dealloc__(self):
-		del self._this
-		# Null out the pointer: the base class Algorithm.__dealloc__ runs
-		# afterwards in the MRO chain and would otherwise delete the same
-		# (now dangling) pointer again -> double free / segfault at
-		# interpreter shutdown.
-		self._this = NULL
-
 	def getDistance(self, u, v):
 		""" 
 		getDistance(u, v)
