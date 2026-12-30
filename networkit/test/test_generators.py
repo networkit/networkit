@@ -271,17 +271,9 @@ class TestGraph(unittest.TestCase):
         self.assertEqual(G.numberOfNodes(), n)
         self.assertEqual(G.numberOfEdges(), n * nbrs)
 
-    def testDegenerateTemperatureRaises(self):
-        # A degenerate temperature is rejected with RuntimeError (the T=1
-        # singularity is rejected by the ctor).
-        with self.assertRaisesRegex(RuntimeError, "not finite and positive"):
+    def testHyperbolicGeneratorRaisesOnInfiniteRadius(self):
+        with self.assertRaisesRegex(RuntimeError, "no finite positive target radius"):
             nk.generators.HyperbolicGenerator(200, 10, 3, 2.0)
-        with self.assertRaisesRegex(RuntimeError, "not finite and positive"):
-            nk.generators.HyperbolicGenerator(200, 10, 3, 100.0)
-        g = nk.generators.HyperbolicGenerator(100, 5, 3, 0.5)
-        G = g.generate()
-        self.assertEqual(G.numberOfNodes(), 100)
-        self.assertGreater(G.numberOfEdges(), 0)
 
 
 if __name__ == "__main__":

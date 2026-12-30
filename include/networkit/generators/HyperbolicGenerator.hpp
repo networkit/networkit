@@ -30,6 +30,8 @@ public:
      * @param[in] k Target average degree
      * @param[in] exp Target exponent of power-law distribution
      * @param[in] T Temperature
+     * @throws std::runtime_error if the parameters give no finite positive radius of the disk,
+     * e.g. T = 2 for exp = 3.
      */
     HyperbolicGenerator(count n = 10000, double avgDegree = 6, double exp = 3, double T = 0);
 

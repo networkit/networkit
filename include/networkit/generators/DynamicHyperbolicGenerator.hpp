@@ -28,6 +28,8 @@ public:
      * @param moveEachStep fraction of nodes which are moved at each time step, should be
      * non-negative
      * @param moveDistance base value for the node movements
+     * @throws std::runtime_error if the parameters give no finite positive radius of the disk,
+     * e.g. T = 2 for exp = 3.
      */
 
     DynamicHyperbolicGenerator(count n = 1000, double avgDegree = 6, double exp = 3, double T = 0,

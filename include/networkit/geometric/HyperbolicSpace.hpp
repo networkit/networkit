@@ -216,9 +216,8 @@ public:
     }
 
     /**
-     * @throws std::runtime_error if the temperature/parameters degenerate
-     * the hyperbolic normalization (the target radius is not finite and
-     * positive).
+     * @throws std::runtime_error if the parameters give no finite positive radius, e.g. T = 2
+     * for alpha = 1.
      */
     static double getTargetRadius(double n, double m, double alpha = 1, double T = 0,
                                   double epsilon = 0.01) {
@@ -240,18 +239,12 @@ public:
                 result = 2 * std::log(n / v) / beta;
             }
         }
-        // Degenerate parameters (e.g. T for which the effective exponent
-        // becomes 2: xiInv = 0 -> v = 0 -> R = inf; or very large T:
-        // xiInv^2 grows until v > n -> R < 0) flow into fillPoints and the
-        // quadtree: debug builds abort at assert(middleR < maxR) (QuadNode
-        // split) or assert(radii[i] < R), release builds silently produce
-        // empty or garbage graphs.
+        // For T >= 1, the effective power-law exponent 2 * alpha + 1 can reach 2 or less.
         if (!std::isfinite(result) || result <= 0) {
-            throw std::runtime_error(
-                "Target radius is not finite and positive - the temperature/"
-                "parameters degenerate the hyperbolic normalization (e.g. T "
-                "with effective exponent 2, or very large T); choose different "
-                "parameters.");
+            throw std::runtime_error("HyperbolicSpace: no finite positive target radius for n = "
+                                     + std::to_string(n) + ", m = " + std::to_string(m)
+                                     + ", alpha = " + std::to_string(alpha)
+                                     + " and T = " + std::to_string(T) + ".");
         }
         return result;
     }

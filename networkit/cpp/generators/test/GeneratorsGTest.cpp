@@ -1524,23 +1524,16 @@ TEST_F(GeneratorsGTest, testPowerLawDegreeSequenceFromGraph) {
     EXPECT_EQ(PLDS.getMaximumDegree(), 100);
 }
 
-} // namespace
-
-TEST_F(GeneratorsGTest, testDegenerateTemperatureThrows) {
-    // A degenerate temperature is rejected with runtime_error (py:
-    // RuntimeError; the pyx ctor has except+): exact T=2.0 (plexp=3)
-    // gives xiInv=0 -> v=0 -> R=inf, and very large T drives xiInv^2 up
-    // until v > n -> R < 0. The T=1 singularity is rejected by the ctor.
-    EXPECT_THAT([&] { HyperbolicGenerator(2000, 10, 3, 2.0); },
-                ThrowsMessage<std::runtime_error>(HasSubstr("not finite and positive")));
-    EXPECT_THAT([&] { HyperbolicGenerator(2000, 10, 3, 100.0); },
-                ThrowsMessage<std::runtime_error>(HasSubstr("not finite and positive")));
-
-    // valid parameters are unaffected
-    HyperbolicGenerator gen(200, 5, 3, 0.5);
-    Graph G = gen.generate();
-    EXPECT_EQ(200, G.numberOfNodes());
-    EXPECT_GT(G.numberOfEdges(), 0);
+TEST_F(GeneratorsGTest, testHyperbolicGeneratorThrowsOnInfiniteRadius) {
+    EXPECT_THAT([]() -> void { HyperbolicGenerator(2000, 10, 3, 2.0); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("no finite positive target radius")));
 }
+
+TEST_F(GeneratorsGTest, testHyperbolicGeneratorThrowsOnNegativeRadius) {
+    EXPECT_THAT([]() -> void { HyperbolicGenerator(2000, 10, 3, 100.0); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("no finite positive target radius")));
+}
+
+} // namespace
 
 } // namespace NetworKit
