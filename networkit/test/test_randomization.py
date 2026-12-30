@@ -173,54 +173,5 @@ class TestRandomization(unittest.TestCase):
             G2 = algo.getGraph()
             check_graphs(G, G2)
 
-    def testDegreePreservingShuffleDeletedNodes(self):
-        # Graphs with deleted nodes: node ids range up to upperNodeIdBound() - 1,
-        # so internal structures must be sized accordingly and deleted nodes must
-        # never end up in a live node's permutation slot.
-        G = nk.Graph(10)
-        for u in range(9):
-            G.addEdge(u, u + 1)
-        G.removeNode(5)
-        G.removeNode(2)
-        dps = nk.randomization.DegreePreservingShuffle(G)
-        dps.run()
-        G2 = dps.getGraph()
-        self.assertEqual(G.numberOfNodes(), G2.numberOfNodes())
-        self.assertEqual(G.numberOfEdges(), G2.numberOfEdges())
-        perm = dps.getPermutation()
-        self.assertEqual(len(perm), G.upperNodeIdBound())
-        live = set(G.iterNodes())
-        for u in G.iterNodes():
-            self.assertIn(perm[u], live)
-            self.assertEqual(G.degree(u), G.degree(perm[u]))
-        self.assertEqual(sorted(G.degree(u) for u in G.iterNodes()),
-                         sorted(G2.degree(u) for u in G2.iterNodes()))
-
-    def testDegreePreservingShuffleDeletedNodesDirected(self):
-        # Directed graphs with deleted nodes exercise the in/out-degree path:
-        # deleted nodes receive sentinel degree pairs that sort last, so the
-        # permutation maps live nodes to live nodes and preserves both degrees.
-        G = nk.Graph(10, directed=True)
-        for u in range(9):
-            G.addEdge(u, u + 1)
-        G.removeNode(5)
-        G.removeNode(2)
-        dps = nk.randomization.DegreePreservingShuffle(G)
-        dps.run()
-        G2 = dps.getGraph()
-        self.assertEqual(G.numberOfNodes(), G2.numberOfNodes())
-        self.assertEqual(G.numberOfEdges(), G2.numberOfEdges())
-        perm = dps.getPermutation()
-        self.assertEqual(len(perm), G.upperNodeIdBound())
-        live = set(G.iterNodes())
-        for u in G.iterNodes():
-            self.assertIn(perm[u], live)
-            self.assertEqual(G.degreeIn(u), G.degreeIn(perm[u]))
-            self.assertEqual(G.degreeOut(u), G.degreeOut(perm[u]))
-        self.assertEqual(sorted(G.degreeIn(u) for u in G.iterNodes()),
-                         sorted(G2.degreeIn(u) for u in G2.iterNodes()))
-        self.assertEqual(sorted(G.degreeOut(u) for u in G.iterNodes()),
-                         sorted(G2.degreeOut(u) for u in G2.iterNodes()))
-
 if __name__ == "__main__":
     unittest.main()

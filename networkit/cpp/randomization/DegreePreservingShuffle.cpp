@@ -141,11 +141,8 @@ DegreePreservingShuffle::DegreePreservingShuffle(const Graph &G) : G(&G) {}
 DegreePreservingShuffle::~DegreePreservingShuffle() = default;
 
 void DegreePreservingShuffle::run() {
-    // The permutation is indexed by node id, and node ids range up to
-    // upperNodeIdBound() - 1 even when nodes were deleted, so all structures must be
-    // sized by upperNodeIdBound(). Deleted nodes receive a sentinel degree that sorts
-    // after every real degree: they then form their own group at the end and can never
-    // end up in a live node's permutation slot.
+    // Deleted nodes get a degree that sorts after all real degrees, so they form their own
+    // group and are never mapped to a live node.
     const auto z = G->upperNodeIdBound();
 
     if (G->isDirected()) {
@@ -184,19 +181,21 @@ void DegreePreservingShuffle::run() {
 }
 
 Graph DegreePreservingShuffle::getGraph() const {
-    const auto n = G->numberOfNodes();
-    assert(permutation.size() == G->upperNodeIdBound());
+    const auto z = G->upperNodeIdBound();
+    assert(permutation.size() == z);
     // localPerm introduced due to a bug in AppleClang 11.03. Direct access to permutation
     // vector creates a seqfault in the compiler.
     const std::vector<node> &localPerm = permutation;
 
-    // The permutation maps live node ids to (possibly other) live node ids; compress
-    // them to 0..n-1 for the output graph.
-    std::vector<node> rankOf(G->upperNodeIdBound(), 0);
-    count rank = 0;
-    G->forNodes([&](node u) { rankOf[u] = rank++; });
-
-    return GraphTools::getRemappedGraph(*G, n, [&](node u) { return rankOf[localPerm[u]]; });
+    Graph result =
+        GraphTools::getRemappedGraph(*G, z, [&localPerm](node u) { return localPerm[u]; });
+    // The permutation maps live nodes to live nodes, so deleted nodes stay isolated.
+    for (node u = 0; u < z; ++u) {
+        if (!G->hasNode(u)) {
+            result.removeNode(u);
+        }
+    }
+    return result;
 }
 
 } // namespace NetworKit

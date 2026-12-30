@@ -53,10 +53,7 @@ public:
 
     /**
      * Returns a shuffled copy of the input graph.
-     *
-     * If the input graph has deleted nodes, the returned graph uses the
-     * compacted node ids ``0..numberOfNodes()-1``.
-     *
+     * Deleted nodes of the input graph are deleted in the returned graph too.
      * @warning Invoke run() before calling this function.
      */
     Graph getGraph() const;
@@ -65,10 +62,7 @@ public:
      * Returns a reference to the permutation used for shuffling,
      * with permutation[old] = new.
      *
-     * The vector is indexed by node id and has size ``upperNodeIdBound()``.
-     * For graphs with deleted nodes, the entries of deleted node ids are not
-     * meaningful.
-     *
+     * The vector has size upperNodeIdBound(); the entries of deleted nodes are not meaningful.
      * @warning Invoke run() before calling this function.
      */
     const std::vector<node> &getPermutation() const noexcept { return permutation; }

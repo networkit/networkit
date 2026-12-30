@@ -427,10 +427,6 @@ cdef class DegreePreservingShuffle(Algorithm):
 	1) Ginput.degreeIn(x) = Goutput.degreeIn(x)
 	2) Ginput.degreeOut(x) = Goutput.degreeOut(x)
 
-	For graphs with deleted nodes, the permutation is indexed by the full node id
-	space and getGraph() compacts the live nodes to the ids 0..numberOfNodes()-1;
-	the invariants above then hold up to this relabeling.
-
 	The authors argue that applying this preprocessing step before executing (Global)Curveball
 	leads to a faster mixing time. If you want to use it as a preprocessing step to GlobalCurveball,
 	it's more efficient to set degreePreservingShufflePreprocessing in GlobalCurveball's constructor.
