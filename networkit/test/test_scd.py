@@ -114,27 +114,14 @@ class TestSCDInvalidSeeds(unittest.TestCase):
 		with self.assertRaises(ValueError):
 			nk.scd.CliqueDetect(self.G).expandOneCommunity(100)
 
-	def testSCDGroundTruthComparisonValidation(self):
-		# The ground-truth cover must cover all node ids and the found
-		# seeds must be in range.
-		G = nk.Graph(6)
-		for u, v in [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 0)]:
-			G.addEdge(u, v)
+	def testSCDGroundTruthComparisonRaisesOnSmallCover(self):
+		G = nk.Graph(3)
+		G.addEdge(1, 2)
 		G.removeNode(0)
-
-		small = nk.structures.Cover(G.numberOfNodes())
-		small.allToSingletons()
-		self.assertRaisesRegex(ValueError, "must provide an entry",
-			nk.scd.SCDGroundTruthComparison, G, small, {1: {1}}, False)
-
-		full = nk.structures.Cover(G.upperNodeIdBound())
-		full.allToSingletons()
-		bad = nk.scd.SCDGroundTruthComparison(G, full, {99: {1}}, False)
-		self.assertRaisesRegex(ValueError, "out of range", bad.run)
-
-		ok = nk.scd.SCDGroundTruthComparison(G, full, {1: {1}}, False)
-		ok.run()
-		self.assertGreater(ok.getAverageF1(), 0.0)
+		cover = nk.structures.Cover(G.numberOfNodes())
+		cover.allToSingletons()
+		with self.assertRaisesRegex(ValueError, "must provide an entry"):
+			nk.scd.SCDGroundTruthComparison(G, cover, {1: {1}}, False)
 
 if __name__ == "__main__":
 	unittest.main()

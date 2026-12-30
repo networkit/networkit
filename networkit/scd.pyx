@@ -324,6 +324,12 @@ cdef class SCDGroundTruthComparison(Algorithm):
 		The found communities, where the keys are the seed nodes and the values are the found nodes.
 	ignoreSeeds : bool
 		If the seed values shall be ignored, i.e. if any ground truth community is a match
+
+	Raises
+	------
+	ValueError
+		If groundTruth has fewer elements than G.upperNodeIdBound(), or, from run(), if a seed
+		in found is not below G.upperNodeIdBound().
 	"""
 	cdef Graph _G
 	cdef Cover _groundTruth

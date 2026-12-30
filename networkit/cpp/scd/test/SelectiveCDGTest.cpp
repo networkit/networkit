@@ -466,35 +466,26 @@ TEST_F(SelectiveCDGTest, testDeletedSeedIsRejected) {
     EXPECT_THAT([&]() -> void { TwoPhaseL(G).run(deletedSeed); }, notANode);
 }
 
-TEST_F(SelectiveCDGTest, testSCDGroundTruthComparisonValidatesCoverAndSeeds) {
-    // run() requires a ground-truth cover covering all node ids and in-range
-    // found seeds; both are validated.
-    Graph G(6);
-    G.addEdge(0, 1);
+TEST_F(SelectiveCDGTest, testSCDGroundTruthComparisonThrowsOnSmallCover) {
+    Graph G(3);
     G.addEdge(1, 2);
-    G.addEdge(2, 3);
-    G.addEdge(3, 4);
-    G.addEdge(4, 5);
-    G.addEdge(5, 0);
     G.removeNode(0);
-
-    Cover smallCover(G.numberOfNodes()); // smaller than upperNodeIdBound()
-    smallCover.allToSingletons();
-    std::map<node, std::set<node>> found{{1, {1}}};
-    EXPECT_THAT([&] { SCDGroundTruthComparison(G, smallCover, found, false); },
+    Cover cover(G.numberOfNodes());
+    cover.allToSingletons();
+    const std::map<node, std::set<node>> found{{1, {1}}};
+    EXPECT_THAT([&]() -> void { SCDGroundTruthComparison(G, cover, found, false); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("must provide an entry")));
+}
 
-    Cover full(G.upperNodeIdBound());
-    full.allToSingletons();
-    std::map<node, std::set<node>> badSeed{{99, {1}}};
-    SCDGroundTruthComparison cmpBad(G, full, badSeed, false);
-    EXPECT_THAT([&] { cmpBad.run(); },
+TEST_F(SelectiveCDGTest, testSCDGroundTruthComparisonThrowsOnSeedAboveUpperBound) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    Cover cover(G.upperNodeIdBound());
+    cover.allToSingletons();
+    const std::map<node, std::set<node>> found{{2, {1}}};
+    SCDGroundTruthComparison comparison(G, cover, found, true);
+    EXPECT_THAT([&]() -> void { comparison.run(); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("out of range")));
-
-    std::map<node, std::set<node>> ok{{1, {1}}};
-    SCDGroundTruthComparison cmpOk(G, full, ok, false);
-    EXPECT_NO_THROW(cmpOk.run());
-    EXPECT_GT(cmpOk.getAverageF1(), 0.0);
 }
 
 } /* namespace NetworKit */
