@@ -9,7 +9,9 @@
 #define NETWORKIT_RANDOMIZATION_CURVEBALL_HPP_
 
 #include <memory>
+#include <stdexcept>
 #include <utility>
+#include <vector>
 
 #include <networkit/Globals.hpp>
 #include <networkit/base/Algorithm.hpp>
@@ -24,6 +26,10 @@ class CurveballIM;
 
 class Curveball final : public Algorithm {
 public:
+    /**
+     * @param G The undirected, unweighted graph to randomize.
+     * @throws std::invalid_argument if @a G has no nodes.
+     */
     explicit Curveball(const Graph &G);
 
     ~Curveball() override;
@@ -32,7 +38,10 @@ public:
         throw std::runtime_error("run() is not supported by this algorithm; use run(trades)");
     };
 
-    /* The algorithm is not parallel. */
+    /**
+     * Apply the given sequence of trades sequentially.
+     * @throws std::invalid_argument if @a trades is empty.
+     */
     void run(const std::vector<std::pair<node, node>> &trades);
 
     Graph getGraph(bool parallel = false);

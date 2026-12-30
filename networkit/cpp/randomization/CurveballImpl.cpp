@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cassert>
 #include <numeric>
+#include <stdexcept>
 #include <vector>
 
 #include "CurveballImpl.hpp"
@@ -234,16 +235,19 @@ void CurveballMaterialization::toGraphSequential(Graph &G) {
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-TradeList::TradeList(const node num_nodes) : numNodes(num_nodes) {}
+TradeList::TradeList(const node num_nodes) : numNodes(num_nodes) {
+    if (numNodes == 0)
+        throw std::invalid_argument("Curveball requires a graph with at least one node");
+}
 
 void TradeList::initialize(const trade_vector &trades) {
+    if (trades.empty())
+        throw std::invalid_argument("Curveball requires at least one trade");
+
     tradeList.clear();
     tradeList.resize(2 * trades.size() + numNodes);
     offsets.clear();
     offsets.resize(numNodes + 1);
-
-    assert(numNodes > 0);
-    assert(!trades.empty());
 
     std::vector<tradeid> trade_count(numNodes);
 
@@ -287,53 +291,8 @@ void TradeList::initialize(const trade_vector &trades) {
     }
 }
 
-TradeList::TradeList(const trade_vector &trades, const node num_nodes)
-    : tradeList(2 * trades.size() + num_nodes), offsets(num_nodes + 1), numNodes(num_nodes) {
-    // Manuel: see above
-
-    assert(num_nodes > 0);
-    assert(!trades.empty());
-
-    std::vector<tradeid> trade_count(num_nodes);
-
-    // Push occurences
-    for (const auto &trade : trades) {
-        assert(trade.first < num_nodes);
-        assert(trade.second < num_nodes);
-
-        trade_count[trade.first]++;
-        trade_count[trade.second]++;
-    }
-
-    // add missing +1 for sentinel
-    trade_count[0]++;
-    std::partial_sum(trade_count.cbegin(), trade_count.cend(), offsets.begin() + 1,
-                     [&](const tradeid a, const tradeid b) { return a + b + 1; });
-    // add dummy
-    offsets[num_nodes] = 2 * trades.size() + num_nodes - 1;
-
-    // set sentinels
-    for (node node = 1; node < numNodes; node++) {
-        tradeList[offsets[node] - 1] = TRADELIST_END;
-    }
-    // set last entry as sentinel
-    tradeList.back() = TRADELIST_END;
-
-    std::fill(trade_count.begin(), trade_count.end(), 0);
-    {
-        tradeid trade_id = 0;
-        for (const auto &trade : trades) {
-            auto updateNode = [&](const node u) {
-                const node pos = offsets[u] + trade_count[u];
-                tradeList[pos] = trade_id;
-                trade_count[u]++;
-            };
-
-            updateNode(trade.first);
-            updateNode(trade.second);
-            trade_id++;
-        }
-    }
+TradeList::TradeList(const trade_vector &trades, const node num_nodes) : TradeList(num_nodes) {
+    initialize(trades);
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -343,10 +302,9 @@ CurveballIM::CurveballIM(const Graph &G)
     hasRun = false;
     assert(G.checkConsistency());
     assert(G.numberOfSelfLoops() == 0);
-    assert(numNodes > 0);
 }
 
-void CurveballIM::loadFromGraph(const std::vector<std::pair<node, node>> &trades) {
+void CurveballIM::loadFromGraph() {
     // Compute degree sequence
     degree_vector degrees;
     degrees.reserve(numNodes);
@@ -359,18 +317,16 @@ void CurveballIM::loadFromGraph(const std::vector<std::pair<node, node>> &trades
     maxDegree = *(std::max_element(degrees.cbegin(), degrees.cend()));
 
     adjList.initialize(degrees, degree_sum);
-    tradeList.initialize(trades);
 
     // Insert to adjacency list, directed according trades
     G->forEdges([&](node u, node v) { update(u, v); });
     return;
 }
 
-void CurveballIM::restructureGraph(const std::vector<std::pair<node, node>> &trades) {
+void CurveballIM::restructureGraph() {
     nodepair_vector edges = adjList.getEdges();
 
     adjList.restructure();
-    tradeList.initialize(trades);
 
     for (const auto &edge : edges) {
         update(edge.first, edge.second);
@@ -380,10 +336,11 @@ void CurveballIM::restructureGraph(const std::vector<std::pair<node, node>> &tra
 }
 
 void CurveballIM::run(const trade_vector &trades) {
+    tradeList.initialize(trades);
     if (!hasRun)
-        loadFromGraph(trades);
+        loadFromGraph();
     else
-        restructureGraph(trades);
+        restructureGraph();
 
     neighbour_vector common_neighbours;
     neighbour_vector disjoint_neighbours;

@@ -356,6 +356,11 @@ cdef class Curveball(Algorithm):
 	G : networkit.Graph
 		The graph to be randomized. For a given degree sequence, e.g.
 		generators.HavelHakimi can be used to obtain this graph.
+
+	Raises
+	------
+	ValueError
+		If G has no nodes.
 	"""
 	def __cinit__(self, G):
 		if isinstance(G, Graph):
@@ -373,6 +378,11 @@ cdef class Curveball(Algorithm):
 		----------
 		trades : list(tuple(int, int))
 			List of pairs of nodes used for randomization of the graph.
+
+		Raises
+		------
+		ValueError
+			If trades is empty.
 		"""
 		with nogil:
 			(<_Curveball*>(self._this)).run(trades)

@@ -23,6 +23,19 @@ def check_graphs(G1, G2):
         nk.overview(G2)
         raise RuntimeError("Degree mismatch")
 
+class TestCurveballInputs(unittest.TestCase):
+    def testEmptyGraph(self):
+        with self.assertRaisesRegex(ValueError, "at least one node"):
+            nk.randomization.Curveball(nk.Graph(0))
+
+    def testEmptyTrades(self):
+        G = nk.Graph(2)
+        algo = nk.randomization.Curveball(G)
+        with self.assertRaisesRegex(ValueError, "at least one trade"):
+            algo.run([])
+        algo.run([(0, 1)])
+        self.assertEqual(algo.getNumberOfAffectedEdges(), 0)
+
 class TestRandomization(unittest.TestCase):
     def setUp(self):
         self.graphs = []
