@@ -32,21 +32,24 @@ using DotGraphTypes =
 TYPED_TEST_SUITE(DotGraphWriterGTest, DotGraphTypes, /*Comma needed for variadic macro.*/);
 
 TYPED_TEST(DotGraphWriterGTest, testUndirectedGraph) {
-    TypeParam G(3);
+    using GraphT = TypeParam;
+    GraphT G(3);
     G.removeNode(1);
     G.addEdge(0, 2);
     EXPECT_EQ(this->writeAndRead(G), "graph {\n2 -- 0;\n}\n");
 }
 
 TYPED_TEST(DotGraphWriterGTest, testDirectedWeightedGraph) {
-    TypeParam G(2, true, true);
+    using GraphT = TypeParam;
+    GraphT G(2, true, true);
     G.addEdge(0, 1, 3);
     G.addEdge(1, 1, 4);
     EXPECT_EQ(this->writeAndRead(G), "graph {\n0 -- 1;\n1 -- 1;\n}\n");
 }
 
 TYPED_TEST(DotGraphWriterGTest, testEmptyGraph) {
-    EXPECT_EQ(this->writeAndRead(TypeParam{}), "graph {\n}\n");
+    using GraphT = TypeParam;
+    EXPECT_EQ(this->writeAndRead(GraphT{}), "graph {\n}\n");
 }
 
 } // namespace

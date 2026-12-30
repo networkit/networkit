@@ -22,7 +22,7 @@ void GenericDotGraphWriter<GraphT>::write(const GraphT &G, std::string_view path
     std::ofstream file{std::string(path)};
 
     file << "graph {\n";
-    G.forEdges([&](NodeT u, NodeT v) { file << +u << " -- " << +v << ";\n"; });
+    G.forEdges([&](NodeT u, NodeT v) -> void { file << +u << " -- " << +v << ";\n"; });
     file << "}\n";
 }
 
