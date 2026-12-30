@@ -385,7 +385,7 @@ GraphT getCompactedGraph(
             throw std::invalid_argument(
                 "getCompactedGraph: nodeIdMap must contain an entry for every node");
         }
-        if (it->second >= numNodes) {
+        if (std::cmp_less(it->second, 0) || std::cmp_greater_equal(it->second, numNodes)) {
             throw std::invalid_argument(
                 "getCompactedGraph: mapped node ids must be within [0, nodeIdMap.size())");
         }
@@ -440,7 +440,7 @@ std::vector<typename GraphT::NodeT> invertContinuousNodeIds(
     invertedIdMap[G.numberOfNodes()] = G.upperNodeIdBound();
     // inverted node mapping
     for (const auto &x : nodeIdMap) {
-        if (x.second >= G.numberOfNodes()) {
+        if (std::cmp_less(x.second, 0) || std::cmp_greater_equal(x.second, G.numberOfNodes())) {
             throw std::invalid_argument(
                 "invertContinuousNodeIds: mapped node ids must be within [0, numberOfNodes)");
         }
