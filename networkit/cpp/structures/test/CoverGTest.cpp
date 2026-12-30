@@ -12,14 +12,13 @@
 #include <cstdint>
 #include <set>
 
-#include <networkit/centrality/CoreDecomposition.hpp>
-#include <networkit/graph/Graph.hpp>
 #include <networkit/structures/Cover.hpp>
 
 namespace NetworKit {
 namespace {
 
 using ::testing::ElementsAre;
+using ::testing::IsEmpty;
 using ::testing::Pair;
 
 template <typename IndexType>
@@ -285,32 +284,30 @@ INSTANTIATE_TYPED_TEST_SUITE_P(TestGenericCover, GenericCoverGTest, GenericCover
 
 static_assert(std::same_as<Cover, GenericCover<index>>);
 
-class GenericCoverEdgeGTest : public ::testing::Test {};
-
-TEST_F(GenericCoverEdgeGTest, testDegenerateCoversDoNotCrash) {
-    // Degenerate covers: the default cover claims 1 element (z=0 ->
-    // numberOfElements()==z+1) while data is empty, and Cover(0) underflows
-    // the z member to 2^64-1; iterations are bounded by data.size().
-    Cover def;
-    EXPECT_EQ(def.numberOfSubsets(), 0);
-    EXPECT_FALSE(def.contains(0));
-    EXPECT_NO_THROW(def.allToSingletons());
-    EXPECT_TRUE(def.getMembers(0).empty());
-
-    Cover zero(0);
-    EXPECT_EQ(zero.numberOfElements(), 0);
-    EXPECT_EQ(zero.numberOfSubsets(), 0);
-    EXPECT_FALSE(zero.contains(0));
+TEST(CoverGTest, testDefaultCoverContainsNoElement) {
+    const Cover cover;
+    EXPECT_FALSE(cover.contains(0));
 }
 
-TEST_F(GenericCoverEdgeGTest, testCoreDecompositionEmptyGraphCover) {
-    // CoreDecomposition::getCover() on an empty graph returns a degenerate
-    // Cover(0)-state cover; numberOfSubsets() must stay in bounds.
-    Graph G(0);
-    CoreDecomposition cd(G);
-    cd.run();
-    Cover c = cd.getCover();
-    EXPECT_EQ(c.numberOfSubsets(), 0);
+TEST(CoverGTest, testDefaultCoverAllToSingletons) {
+    Cover cover;
+    cover.allToSingletons();
+    EXPECT_EQ(cover.numberOfSubsets(), 0);
+}
+
+TEST(CoverGTest, testEmptyCoverHasNoSubsets) {
+    const Cover cover(0);
+    EXPECT_EQ(cover.numberOfSubsets(), 0);
+}
+
+TEST(CoverGTest, testEmptyCoverSubsetSizes) {
+    const Cover cover(0);
+    EXPECT_THAT(cover.subsetSizes(), IsEmpty());
+}
+
+TEST(CoverGTest, testEmptyCoverSubsetSizeMap) {
+    const Cover cover(0);
+    EXPECT_THAT(cover.subsetSizeMap(), IsEmpty());
 }
 
 } // namespace

@@ -26,9 +26,7 @@ GenericCover<IndexType>::GenericCover(const GenericPartition<IndexType> &p)
 
 template <IntegralValue IndexType>
 bool GenericCover<IndexType>::contains(IndexType e) const {
-    // e is in the element index range and the entry is not empty. Bound by
-    // data.size(), not z: degenerate covers (default-constructed, or Cover(0)
-    // whose z member underflows) have fewer entries than z claims.
+    // e is in the element index range and the entry is not empty
     return (e < data.size()) && (!data[e].empty());
 }
 
@@ -61,21 +59,21 @@ std::set<IndexType> GenericCover<IndexType>::getMembers(IndexType s) const {
 
 template <IntegralValue IndexType>
 void GenericCover<IndexType>::addToSubset(IndexType s, IndexType e) {
-    assert(e <= z);
+    assert(e < data.size());
     assert(s <= omega);
     data[e].insert(s);
 }
 
 template <IntegralValue IndexType>
 void GenericCover<IndexType>::removeFromSubset(IndexType s, IndexType e) {
-    assert(e <= z);
+    assert(e < data.size());
     assert(s <= omega);
     data[e].erase(s);
 }
 
 template <IntegralValue IndexType>
 void GenericCover<IndexType>::moveToSubset(IndexType s, IndexType e) {
-    assert(e <= z);
+    assert(e < data.size());
     assert(s <= omega);
     data[e].clear();
     data[e].insert(s);
@@ -83,7 +81,7 @@ void GenericCover<IndexType>::moveToSubset(IndexType s, IndexType e) {
 
 template <IntegralValue IndexType>
 IndexType GenericCover<IndexType>::toSingleton(IndexType e) {
-    assert(e <= z);
+    assert(e < data.size());
     data[e].clear();
     IndexType sid = newSubsetId();
     data[e].insert(sid);
@@ -134,7 +132,7 @@ std::vector<count> GenericCover<IndexType>::subsetSizes() const {
     std::map<IndexType, count> mapping;
     std::vector<count> sizes;
     count newIndex = 0;
-    for (IndexType e = 0; e <= this->z; ++e) { // stores sizes in a vector
+    for (IndexType e = 0; e < data.size(); ++e) { // stores sizes in a vector
         for (IndexType t : data[e]) {
             if (mapping.find(t) == mapping.end()) {
                 mapping[t] = newIndex;
@@ -151,7 +149,7 @@ std::vector<count> GenericCover<IndexType>::subsetSizes() const {
 template <IntegralValue IndexType>
 std::map<IndexType, count> GenericCover<IndexType>::subsetSizeMap() const {
     std::map<IndexType, count> sizeMap;
-    for (IndexType e = 0; e <= this->z; ++e) { // stores sizes of subsets in a map
+    for (IndexType e = 0; e < data.size(); ++e) { // stores sizes of subsets in a map
         for (IndexType t : data[e]) {
             if (sizeMap.find(t) == sizeMap.end()) {
                 sizeMap[t] = 1;

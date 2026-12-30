@@ -1609,6 +1609,13 @@ TEST_F(CentralityGTest, testKPathCentralityWithInfiniteEdgeWeight) {
     EXPECT_GT(centrality.score(2) + centrality.score(3), 0.0);
 }
 
+TEST_F(CentralityGTest, testCoreDecompositionCoverOfEmptyGraph) {
+    const Graph G;
+    CoreDecomposition coreDec(G);
+    coreDec.run();
+    EXPECT_EQ(coreDec.getCover().numberOfSubsets(), 0);
+}
+
 TEST_F(CentralityGTest, testCoreDecompositionSimple) {
     count n = 3;
     Graph G(n);
