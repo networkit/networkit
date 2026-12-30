@@ -363,11 +363,8 @@ class TestNXAdapter(unittest.TestCase):
             adapter.nk2nx(nk.Graph())
 
     def test_nx2nk_missing_weight_attr_raises(self):
-        # A weightAttr missing on an edge raises a KeyError with the
-        # parameter, attribute, and edge context.
         nxG = nx.Graph()
         nxG.add_edge(0, 1)
-        nxG.add_edge(1, 2)
         with self.assertRaisesRegex(KeyError, "weightAttr"):
             nk.nxadapter.nx2nk(nxG, weightAttr="weight")
 

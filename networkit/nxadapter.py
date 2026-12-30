@@ -50,8 +50,6 @@ def nx2nk(
     nx2nk(nxG, weightAttr=None, data=False, typeMap=None)
 
     Convert a networkx.Graph to a networkit.Graph.
-    weightAttr names the edge attribute to use as the edge weight; it
-    must exist on every edge (a missing attribute raises KeyError).
     If data is true, try to convert networkx.Graph data to networkit.Graph attributes.
     Note that there are limitations to this conversion: networkit only supports int, float, and str attribute types.
     Other types will be converted into their string representation.
@@ -70,6 +68,11 @@ def nx2nk(
             If true, convert networkx.Graph data into networkit.Graph attributes. Default: False
     typeMap : dict, optional
             Specifies the data type an attribute has. Missing attributes are inferred as described above. Default: None
+
+    Raises
+    ------
+    KeyError
+            If weightAttr is given and an edge does not have it.
     """
 
     if not have_nx:
