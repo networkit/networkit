@@ -65,6 +65,11 @@ cdef class STSP(Algorithm):
 		----------
 		newSource : int
 			The new source node.
+
+		Raises
+		------
+		ValueError
+			If newSource is not in the graph.
 		"""
 		(<_STSP*>(self._this)).setSource(newSource)
 
@@ -78,6 +83,11 @@ cdef class STSP(Algorithm):
 		----------
 		newTarget : int
 			The new target node.
+
+		Raises
+		------
+		ValueError
+			If newTarget is not in the graph.
 		"""
 		(<_STSP*>(self._this)).setTarget(newTarget)
 

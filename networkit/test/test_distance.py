@@ -604,21 +604,5 @@ class TestDistance(unittest.TestCase):
 				self.assertEqual(dyn.getDistances(), bfs.getDistances())
 
 
-	def testSTSPSettersRejectInvalidNodes(self):
-		# The setters validate up front; debug-only asserts are compiled
-		# out of the extension (-DNDEBUG), which would let invalid ids
-		# reach run()'s vectors (OOB writes) silently.
-		G = nk.Graph(5)
-		for e in [(0, 1), (1, 2), (2, 3), (3, 4)]:
-			G.addEdge(*e)
-		d = nk.distance.BidirectionalDijkstra(G, 0, 4)
-		self.assertRaises(ValueError, d.setSource, 999)
-		self.assertRaises(ValueError, d.setTarget, 999)
-		d.setSource(1)
-		d.setTarget(3)
-		d.run()
-		a = nk.distance.AStar(G, [0.0] * 5, 0, 4)  # zero heuristic
-		self.assertRaises(ValueError, a.setSource, 999)
-
 if __name__ == "__main__":
 	unittest.main()

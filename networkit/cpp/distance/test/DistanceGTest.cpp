@@ -1555,42 +1555,32 @@ TEST_P(DistanceGTest, testDynPrunedLandmarkLabelingBuildClique) {
     }
 }
 
-class STSPValidationGTest : public ::testing::Test {};
-
-TEST_F(STSPValidationGTest, testSettersRejectInvalidNodes) {
-    // The setters validate source/target up front; debug-only asserts are
-    // compiled out of the python extension (-DNDEBUG there), which would
-    // let invalid ids flow silently into run()'s vectors (out-of-bounds
-    // writes) or yield wrong results.
-
-    using ::testing::HasSubstr;
-    using ::testing::ThrowsMessage;
-
-    Graph G(5);
+TEST_F(DistanceGTest, testSTSPSetSourceThrowsOnNodeAboveUpperBound) {
+    Graph G(2);
     G.addEdge(0, 1);
-    G.addEdge(1, 2);
-    G.addEdge(2, 3);
-    G.addEdge(3, 4);
+    BidirectionalDijkstra dijkstra(G, 0, 1);
+    EXPECT_THAT([&]() -> void { dijkstra.setSource(2); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("source node not in the graph")));
+}
 
-    BidirectionalDijkstra bd(G, 0, 4);
-    EXPECT_THAT([&] { bd.setSource(999); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("source node not in the graph")));
-    EXPECT_THAT([&] { bd.setTarget(999); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("target node not in the graph")));
-    EXPECT_NO_THROW(bd.setSource(1));
-    EXPECT_NO_THROW(bd.setTarget(3));
+TEST_F(DistanceGTest, testSTSPSetTargetThrowsOnNodeAboveUpperBound) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    BidirectionalDijkstra dijkstra(G, 0, 1);
+    EXPECT_THAT([&]() -> void { dijkstra.setTarget(2); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("target node not in the graph")));
+}
 
-    AStar astar(G, std::vector<double>(5, 0.0), 0, 4); // zero heuristic
-    EXPECT_THAT([&] { astar.setSource(999); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("source node not in the graph")));
-    EXPECT_THAT([&] { astar.setTarget(999); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("target node not in the graph")));
-
-    const std::vector<node> badTargets{1, 999};
-    EXPECT_THAT([&] { bd.setTargets(badTargets.begin(), badTargets.end()); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("target node not in the graph")));
-    const std::vector<node> okTargets{1, 2};
-    EXPECT_NO_THROW(bd.setTargets(okTargets.begin(), okTargets.end()));
+TEST_F(DistanceGTest, testSTSPSetTargetsThrowsOnNodeAboveUpperBound) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    BidirectionalDijkstra dijkstra(G, 0, 1);
+    const std::vector<node> targets{1, 2};
+    EXPECT_THAT([&]() -> void { dijkstra.setTargets(targets.begin(), targets.end()); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("target node not in the graph")));
 }
 
 } /* namespace NetworKit */

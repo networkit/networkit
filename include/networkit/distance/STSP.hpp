@@ -120,12 +120,9 @@ public:
      * @throws std::invalid_argument if @a newSource is not in the graph.
      */
     void setSource(node newSource) {
-        // A debug-only assert does not protect release builds — and being
-        // header-inline it is compiled out of the python extension
-        // (-DNDEBUG there), letting invalid ids flow into run()'s vectors
-        // (out-of-bounds writes).
-        if (!G->hasNode(newSource))
+        if (!G->hasNode(newSource)) {
             throw std::invalid_argument("Error: source node not in the graph!");
+        }
         source = newSource;
     }
 
@@ -136,8 +133,9 @@ public:
      * @throws std::invalid_argument if @a newTarget is not in the graph.
      */
     void setTarget(node newTarget) {
-        if (!G->hasNode(newTarget))
+        if (!G->hasNode(newTarget)) {
             throw std::invalid_argument("Error: target node not in the graph!");
+        }
         target = newTarget;
         targets.clear();
     }
@@ -150,8 +148,10 @@ public:
      */
     template <class InputIt>
     void setTargets(InputIt targetsFirst, InputIt targetsLast) {
-        if (!std::all_of(targetsFirst, targetsLast, [&](auto u) { return G->hasNode(u); }))
+        if (!std::all_of(targetsFirst, targetsLast,
+                         [&](auto u) -> bool { return G->hasNode(u); })) {
             throw std::invalid_argument("Error: target node not in the graph!");
+        }
         targets.assign(targetsFirst, targetsLast);
     }
 
