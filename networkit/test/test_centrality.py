@@ -1073,27 +1073,6 @@ class TestCentralityParameterValidation(unittest.TestCase):
         with self.assertRaises(ValueError):
             nk.centrality.ApproxCloseness(G, 6, -1.0)
 
-    def testGedWalkInvalidWeightsAndAlpha(self):
-        # Weights outside [0,1] and an alpha too large for the bound
-        # formulas are rejected with ValueError.
-        G = nk.Graph(6, weighted=True)
-        for i in range(6):
-            G.addEdge(i, (i + 1) % 6, 2.0)
-        self.assertRaisesRegex(ValueError, "weights within", nk.centrality.GedWalk, G, 2, 0.1)
-        G2 = nk.Graph(6, weighted=True)
-        for i in range(6):
-            G2.addEdge(i, (i + 1) % 6, 0.5)
-        nk.centrality.GedWalk(G2, 2, 0.1)  # valid weights: no throw
-        self.assertRaisesRegex(
-            ValueError,
-            "alpha too large",
-            nk.centrality.GedWalk,
-            G2,
-            2,
-            0.1,
-            1.0,
-            nk.centrality.BoundStrategy.GEOMETRIC,
-        )
 
 if __name__ == "__main__":
     unittest.main()

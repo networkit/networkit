@@ -8,7 +8,6 @@
 #include <cmath>
 #include <omp.h>
 #include <ranges>
-
 #include <stdexcept>
 
 #include <networkit/auxiliary/Random.hpp>
@@ -31,10 +30,6 @@ GedWalk::GedWalk(const Graph &graph, count k, double initEpsilon, double alpha, 
         throw std::runtime_error("Error: spectralDelta should be between 0 and 1.");
 
     if (G->isWeighted()) {
-        // Validate BEFORE the parallel region (an exception escaping an OMP
-        // region calls std::terminate); a per-edge assert would be
-        // debug-only, and release builds would proceed with invalid bounds
-        // (silently wrong group scores).
         bool weightsInRange = true;
         G->forEdges([&](node, node, const edgeweight ew) {
             if (ew < 0.0 || ew > 1.0) {
@@ -139,9 +134,7 @@ void GedWalk::init() {
         }
     }
 
-    // The bound formulas divide by (1 - alpha * bound); validate at
-    // construction time — a debug-only assert in scoreOfGroup would not
-    // protect release builds (silently negative/undefined bounds).
+    // the bounds divide by 1 - alpha * alphaBound
     const double alphaBound =
         boundStrategy == BoundStrategy::SPECTRAL
             ? sigmaMax

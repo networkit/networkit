@@ -1432,16 +1432,13 @@ cdef class GedWalk(Algorithm):
 	Parameters
 	----------
 	G : networkit.Graph
-		A (weakly) connected graph. Edge weights must be within
-		[0, 1] for weighted graphs.
+		A (weakly) connected graph.
 	k : int, optional
 		The desired group size. Default: 1
 	epsilon : float, optional
 		Precision of the algorithm. Default: 0.1
 	alpha : float, optional
-		Exponent to compute the GedWalk score. Must satisfy
-		alpha * bound < 1 for the bound formulas (alpha <= 0 selects it
-		automatically); raises ValueError otherwise. Default: -1.0
+		Exponent to compute the GedWalk score. Default: -1.0
 	bs : networkit.centrality.BoundStrategy, optional
 		Bound strategy to compute the GedWalk bounds.
 		Default: networkit.centrality.BoundStrategy.GEOMETRIC
@@ -1450,6 +1447,11 @@ cdef class GedWalk(Algorithm):
 		Default: networkit.centrality.GreedyStrategy.LAZY
 	spectralDelta : float, optional
 		Delta to be used for the spectral bound. Default: 0.5
+
+	Raises
+	------
+	ValueError
+		If an edge weight is not in [0, 1], or if alpha times the bound of bs is at least 1.
 	"""
 	
 	cdef Graph _G

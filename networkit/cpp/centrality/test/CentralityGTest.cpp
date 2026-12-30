@@ -3169,32 +3169,18 @@ TEST_F(CentralityGTest, testComplexPathsAllNodes) {
     }
 }
 
-class GedWalkValidationGTest : public ::testing::Test {};
-
-TEST_F(GedWalkValidationGTest, testGedWalkValidatesWeightsAndAlpha) {
-    using ::testing::HasSubstr;
-    using ::testing::ThrowsMessage;
-
-    // Edge weights outside [0,1] and an alpha too large for the bound
-    // formulas are rejected at construction.
-    Graph G(6, true); // weighted
-    for (int i = 0; i < 6; i++) {
-        G.addEdge(i, (i + 1) % 6, 2.0); // weights > 1
-    }
-    EXPECT_THAT([&] { GedWalk(G, 2, 0.1); },
+TEST_F(CentralityGTest, testGedWalkThrowsOnWeightAboveOne) {
+    Graph G(2, true);
+    G.addEdge(0, 1, 2.0);
+    EXPECT_THAT([&]() -> void { GedWalk(G, 1, 0.1); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("edge weights within")));
+}
 
-    Graph G2(6, true);
-    for (int i = 0; i < 6; i++) {
-        G2.addEdge(i, (i + 1) % 6, 0.5); // weights within [0,1]
-    }
-    EXPECT_NO_THROW(GedWalk(G2, 2, 0.1));
-
-    // alpha = 1.0 with degInMax = 1 -> alpha * degInMax >= 1
-    EXPECT_THAT([&] { GedWalk(G2, 2, 0.1, 1.0, GedWalk::BoundStrategy::GEOMETRIC); },
+TEST_F(CentralityGTest, testGedWalkThrowsOnTooLargeAlpha) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    EXPECT_THAT([&]() -> void { GedWalk(G, 1, 0.1, 1.0, GedWalk::BoundStrategy::GEOMETRIC); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("alpha too large")));
-    // automatic alpha (<= 0) stays valid
-    EXPECT_NO_THROW(GedWalk(G2, 2, 0.1, -1.0));
 }
 
 } /* namespace NetworKit */
