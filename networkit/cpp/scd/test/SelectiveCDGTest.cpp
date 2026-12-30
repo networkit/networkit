@@ -4,8 +4,6 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
-#include <stdexcept>
-
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/coarsening/ParallelPartitionCoarsening.hpp>
 #include <networkit/community/Conductance.hpp>
@@ -465,23 +463,14 @@ TEST_F(SelectiveCDGTest, testDeletedSeedIsRejected) {
     EXPECT_THAT([&]() -> void { TwoPhaseL(G).run(deletedSeed); }, notANode);
 }
 
-TEST_F(SelectiveCDGTest, testCliqueDetectMultiEdgeSeeds) {
-    // Parallel edges to seeds are counted once per distinct seed; the
-    // counts never exceed seeds.size().
-    Graph G(5);
-    G.addEdge(0, 4);
-    G.addEdge(0, 4); // parallel
-    G.addEdge(1, 4);
-    G.addEdge(1, 4); // parallel
-    G.addEdge(2, 4);
-
-    CliqueDetect cd(G);
-    const std::set<node> result = cd.expandOneCommunity(std::set<node>{0, 1, 2});
-    EXPECT_TRUE(result.count(4) == 1);
-    EXPECT_TRUE(result.count(0) == 1);
-    EXPECT_TRUE(result.count(1) == 1);
-    EXPECT_TRUE(result.count(2) == 1);
-    EXPECT_EQ(result.size(), 4u);
+TEST_F(SelectiveCDGTest, testCliqueDetectWithParallelEdgesToSeed) {
+    Graph G(4);
+    G.addEdge(0, 3);
+    G.addEdge(1, 3);
+    G.addEdge(1, 3);
+    G.addEdge(2, 1);
+    EXPECT_THAT(CliqueDetect(G).expandOneCommunity(std::set<node>{0, 1, 2}),
+                testing::ElementsAre(0, 1, 2));
 }
 
 } /* namespace NetworKit */

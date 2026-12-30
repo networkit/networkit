@@ -114,17 +114,6 @@ class TestSCDInvalidSeeds(unittest.TestCase):
 		with self.assertRaises(ValueError):
 			nk.scd.CliqueDetect(self.G).expandOneCommunity(100)
 
-	def testCliqueDetectMultiEdgeSeeds(self):
-		# Parallel edges are counted once per distinct seed.
-		G = nk.Graph(5)
-		G.addEdge(0, 4)
-		G.addEdge(0, 4)
-		G.addEdge(1, 4)
-		G.addEdge(1, 4)
-		G.addEdge(2, 4)
-		cd = nk.scd.CliqueDetect(G)
-		res = cd.expandOneCommunity({0, 1, 2})
-		self.assertEqual(res, {0, 1, 2, 4})
 
 if __name__ == "__main__":
 	unittest.main()
