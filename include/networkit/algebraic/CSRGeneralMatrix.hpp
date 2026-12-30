@@ -321,15 +321,10 @@ public:
                 }
             }
         } else {
-            // finding the correct index where j should be inserted
-            auto it = std::lower_bound(columnIdx.begin() + rowIdx[i],
-                                       columnIdx.begin() + rowIdx[i + 1], j);
-            index colIdx = static_cast<index>(it - columnIdx.begin());
-
-            if (it == columnIdx.end())
-                return zero;
-            else if (*it == j) {
-                return nonZeros[colIdx];
+            const auto rowEnd = columnIdx.begin() + rowIdx[i + 1];
+            const auto it = std::lower_bound(columnIdx.begin() + rowIdx[i], rowEnd, j);
+            if (it != rowEnd && *it == j) {
+                return nonZeros[it - columnIdx.begin()];
             }
         }
         return zero;
@@ -482,11 +477,11 @@ public:
 #pragma omp parallel for
             for (omp_index i = 0; i < static_cast<omp_index>(diag.getDimension()); ++i) {
 
-                const auto it = std::lower_bound(columnIdx.begin() + rowIdx[i],
-                                                 columnIdx.begin() + rowIdx[i + 1], i);
-
-                if (it != columnIdx.end() && *it == static_cast<index>(i))
+                const auto rowEnd = columnIdx.begin() + rowIdx[i + 1];
+                const auto it = std::lower_bound(columnIdx.begin() + rowIdx[i], rowEnd, i);
+                if (it != rowEnd && *it == static_cast<index>(i)) {
                     diag[i] = nonZeros[it - columnIdx.begin()];
+                }
             }
         } else {
 #pragma omp parallel for
