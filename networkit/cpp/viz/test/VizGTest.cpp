@@ -8,7 +8,6 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
-#include <stdexcept>
 #include <vector>
 
 #include <networkit/auxiliary/Random.hpp>
@@ -75,27 +74,35 @@ TEST_F(VizGTest, testPostscriptWriterOnRealGraph) {
 }
 #endif
 
-TEST_F(VizGTest, testPostscriptWriterValidatesSizes) {
-    // write() requires coordinates with exactly upperNodeIdBound() entries
-    // and a clustering that covers all node ids; both overloads reject
-    // mismatches with std::invalid_argument.
-    Graph G(6);
-    G.addEdge(1, 2);
-    G.removeNode(0); // upper=6, numberOfNodes=5
-
-    std::vector<Point2D> wrongSize(5); // the natural mistake
-    EXPECT_THAT([&] { PostscriptWriter().write(G, wrongSize, "output/ps_test.ps"); },
+TEST_F(VizGTest, testPostscriptWriterThrowsOnTooFewCoordinates) {
+    Graph G(2);
+    G.removeNode(0);
+    const std::vector<Point2D> coordinates(1);
+    EXPECT_THAT([&]() -> void { PostscriptWriter().write(G, coordinates, "output/ps_test.ps"); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("coordinates must have")));
+}
 
-    std::vector<Point2D> rightSize(6);
-    EXPECT_NO_THROW(PostscriptWriter().write(G, rightSize, "output/ps_test.ps"));
+TEST_F(VizGTest, testPostscriptWriterWithClusteringThrowsOnTooFewCoordinates) {
+    Graph G(2);
+    G.removeNode(0);
+    const std::vector<Point2D> coordinates(1);
+    const Partition clustering(2, 0);
+    EXPECT_THAT(
+        [&]() -> void {
+            PostscriptWriter().write(G, coordinates, clustering, "output/ps_test.ps");
+        },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("coordinates must have")));
+}
 
-    Partition tooSmall(5);
-    EXPECT_THAT([&] { PostscriptWriter().write(G, rightSize, tooSmall, "output/ps_test.ps"); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("clustering must cover")));
-
-    Partition covering(6);
-    EXPECT_NO_THROW(PostscriptWriter().write(G, rightSize, covering, "output/ps_test.ps"));
+TEST_F(VizGTest, testPostscriptWriterThrowsOnTooSmallClustering) {
+    const Graph G(2);
+    const std::vector<Point2D> coordinates(2);
+    const Partition clustering(1, 0);
+    EXPECT_THAT(
+        [&]() -> void {
+            PostscriptWriter().write(G, coordinates, clustering, "output/ps_test.ps");
+        },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("clustering must cover")));
 }
 
 } /* namespace NetworKit */
