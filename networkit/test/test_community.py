@@ -472,35 +472,5 @@ class TestCommunity(unittest.TestCase):
 		with self.assertRaises(ValueError):
 			Cov.getQuality(partial, G)
 
-	def testLouvainMapEquationWeightedMixedMagnitudes(self):
-		# Mixed-magnitude weighted graph: the incremental sum and the accessor
-		# sum can differ in the last ulps; the tolerance-based assert accepts
-		# that.
-		G = nk.Graph(36, weighted=True)
-		G.addEdge(5, 34, 48.31633938655414)
-		G.addEdge(17, 9, 70.51063540230379)
-		G.addEdge(21, 18, 2555.3939690262305)
-		G.addEdge(23, 17, 52.35137210714497)
-		G.addEdge(30, 1, 45.696687457109974)
-		G.addEdge(24, 33, 84.16078988631409)
-		G.addEdge(28, 17, 14.84247618108556)
-		G.addEdge(13, 31, 58.88979075264004)
-		G.addEdge(9, 32, 97.37108495577398)
-		G.addEdge(7, 2, 27.09511550290251)
-		G.addEdge(6, 29, 2.2686780481818825)
-		G.addEdge(28, 11, 31.448143657429075)
-		G.addEdge(31, 24, 7337.889093092528)
-		G.addEdge(20, 30, 32.771741491547985)
-		G.addEdge(6, 12, 5.438909008135455)
-		G.addEdge(5, 13, 74.68235354609526)
-		G.addEdge(16, 24, 2.9448877180240953)
-		G.addEdge(13, 25, 77.70332748499706)
-		G.addEdge(18, 31, 12.02502575390008)
-		G.addEdge(1, 9, 40.06642097972301)
-		G.addEdge(24, 13, 15.596239689766605)
-		mapequation = nk.community.LouvainMapEquation(G)
-		mapequation.run()
-		self.assertGreater(len(mapequation.getPartition()), 0)
-
 if __name__ == "__main__":
 	unittest.main()

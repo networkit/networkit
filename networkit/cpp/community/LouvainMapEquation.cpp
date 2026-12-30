@@ -9,8 +9,6 @@
 
 #include <algorithm>
 #include <cassert>
-#include <cmath>
-#include <limits>
 
 #include <omp.h>
 
@@ -290,9 +288,10 @@ bool LouvainMapEquation::tryLocalMove(node u, SparseVector<double> &neighborClus
     double weightToCurrent = 0;
     const index currentCluster = result[u];
 
+    // vol is summed like weightedDegree(u, true), so that both are equal.
     G->forEdgesOf(u, [&](node, node v, edgeweight weight) {
-        vol += weight;
         if (u != v) {
+            vol += weight;
             const index neighborCluster = result[v];
             if (neighborCluster == currentCluster) {
                 weightToCurrent += weight;
@@ -303,15 +302,11 @@ bool LouvainMapEquation::tryLocalMove(node u, SparseVector<double> &neighborClus
             }
         } else {
             loop += weight;
-            vol += weight;
+            vol += 2 * weight;
         }
     });
 
-    // vol is accumulated edge by edge in adjacency order while weightedDegree() sums in
-    // its own order, so the two can differ by rounding errors. Compare with a tolerance
-    // that scales with the magnitude of the sums instead of exact floating-point equality.
-    assert(std::abs(vol - G->weightedDegree(u, true))
-           <= 100.0 * std::numeric_limits<double>::epsilon() * std::max(1.0, std::abs(vol)));
+    assert(vol == G->weightedDegree(u, true));
 
     if (neighborClusterWeights.size() > 0) {
         // Calculate best cluster

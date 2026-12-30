@@ -89,38 +89,15 @@ TEST_F(MapEquationGTest, testLocalMove) {
     EXPECT_EQ(partition.getSubsets(), groundTruth.getSubsets());
 }
 
-TEST_F(MapEquationGTest, testLocalMoveFloatingPointStability) {
-    // Weighted graph whose mixed-magnitude edge weights make the incremental sum
-    // `vol` differ from `weightedDegree(u, true)` in the last few ulps; the
-    // tolerance-based assert accepts that.
-    Graph G(36, true);
-    G.addEdge(node{5}, node{34}, edgeweight{48.31633938655414});
-    G.addEdge(node{17}, node{9}, edgeweight{70.51063540230379});
-    G.addEdge(node{21}, node{18}, edgeweight{2555.3939690262305});
-    G.addEdge(node{23}, node{17}, edgeweight{52.35137210714497});
-    G.addEdge(node{30}, node{1}, edgeweight{45.696687457109974});
-    G.addEdge(node{24}, node{33}, edgeweight{84.16078988631409});
-    G.addEdge(node{28}, node{17}, edgeweight{14.84247618108556});
-    G.addEdge(node{13}, node{31}, edgeweight{58.88979075264004});
-    G.addEdge(node{9}, node{32}, edgeweight{97.37108495577398});
-    G.addEdge(node{7}, node{2}, edgeweight{27.09511550290251});
-    G.addEdge(node{6}, node{29}, edgeweight{2.2686780481818825});
-    G.addEdge(node{28}, node{11}, edgeweight{31.448143657429075});
-    G.addEdge(node{31}, node{24}, edgeweight{7337.889093092528});
-    G.addEdge(node{20}, node{30}, edgeweight{32.771741491547985});
-    G.addEdge(node{6}, node{12}, edgeweight{5.438909008135455});
-    G.addEdge(node{5}, node{13}, edgeweight{74.68235354609526});
-    G.addEdge(node{16}, node{24}, edgeweight{2.9448877180240953});
-    G.addEdge(node{13}, node{25}, edgeweight{77.70332748499706});
-    G.addEdge(node{18}, node{31}, edgeweight{12.02502575390008});
-    G.addEdge(node{1}, node{9}, edgeweight{40.06642097972301});
-    G.addEdge(node{24}, node{13}, edgeweight{15.596239689766605});
-
-    // Smoke test for relaxmap on mixed-magnitude weights. The two sums are
-    // computed in different instruction orders in optimized/extension builds,
-    // where the tolerance matters.
+TEST_F(MapEquationGTest, testSelfLoopWithInexactSum) {
+    // (49.54350870919409 + w) + w and 49.54350870919409 + 2 * w differ in the last bit.
+    Graph G(3, true);
+    G.addEdge(0, 1, 49.54350870919409);
+    G.addEdge(0, 0, 44.949106478873816);
+    G.addEdge(1, 2, 1.0);
     LouvainMapEquation mapequation(G, false, 32, "relaxmap");
     mapequation.run();
+    EXPECT_EQ(mapequation.getPartition().numberOfSubsets(), 1);
 }
 
 } // namespace NetworKit
