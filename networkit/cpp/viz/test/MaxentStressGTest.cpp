@@ -213,28 +213,20 @@ TEST_F(MaxentStressGTest, testGraphWithDeletedNodes) {
     EXPECT_EQ(warmStart.getCoordinates()[1], start[1]);
 }
 
-TEST_F(MaxentStressGTest, testUserCoordinatesValidation) {
-    // The ctor requires full id coverage and sufficient dimensions;
-    // coordinatesOf() indexes by ORIGINAL node ids.
-    Graph G(6);
-    for (int i = 0; i < 5; i++) {
-        G.addEdge(i, i + 1);
-    }
-    G.removeNode(0); // live ids 1..5; numberOfNodes=5 < upper=6
-
-    // per-live-node vector (shorter than the id range) -> throw
-    std::vector<Point<double>> shortCoords(5, Point<double>(2));
-    EXPECT_THAT([&] { MaxentStress(G, 2, shortCoords, 1, 0.001); },
+TEST_F(MaxentStressGTest, testThrowsOnCoordinatesOfLiveNodesOnly) {
+    Graph G(3);
+    G.addEdge(1, 2);
+    G.removeNode(0);
+    const std::vector<Point<double>> coordinates(G.numberOfNodes(), Point<double>(2));
+    EXPECT_THAT([&]() -> void { MaxentStress(G, 2, coordinates, 1, 0.001); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("must cover all node ids")));
+}
 
-    // full coverage (original-id indexed) works
-    std::vector<Point<double>> coords(G.upperNodeIdBound(), Point<double>(2));
-    MaxentStress ms(G, 2, coords, 1, 0.001);
-    EXPECT_NO_THROW(ms.run());
-    EXPECT_EQ(ms.getCoordinates().size(), G.upperNodeIdBound());
-
-    // points with too few dimensions -> throw
-    EXPECT_THAT([&] { MaxentStress(G, 3, coords, 1, 0.001); },
+TEST_F(MaxentStressGTest, testThrowsOnCoordinatesWithTooFewDimensions) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    const std::vector<Point<double>> coordinates(G.upperNodeIdBound(), Point<double>(2));
+    EXPECT_THAT([&]() -> void { MaxentStress(G, 3, coordinates, 1, 0.001); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("fewer dimensions")));
 }
 

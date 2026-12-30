@@ -57,14 +57,10 @@ public:
                  GraphDistance graphDistance = EDGE_WEIGHT);
 
     /**
-     * @brief Warm-starts the layout from user-supplied coordinates.
+     * Warm-starts the layout from @a coordinates, which are indexed by node id.
      *
-     * The coordinates are indexed by ORIGINAL node id (on graphs with
-     * deleted nodes, slots of deleted nodes are unused), so the vector must
-     * cover the full id range: size >= G.upperNodeIdBound(). Every point
-     * must have at least `dim` dimensions. Both requirements are enforced
-     * with std::invalid_argument (a shorter vector would be indexed out
-     * of bounds on graphs with deleted nodes).
+     * @throws std::invalid_argument if @a coordinates has fewer than G.upperNodeIdBound()
+     * points or a point has fewer than @a dim dimensions.
      */
     MaxentStress(const Graph &G, count dim, const std::vector<Point<double>> &coordinates, count k,
                  double tolerance, LinearSolverType linearSolverType = LAMG,
