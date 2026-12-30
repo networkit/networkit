@@ -35,8 +35,8 @@ public:
     /**
      * Runs the simulation.
      *
-     * @throws std::invalid_argument if the start node is not in the graph
-     * (on an empty graph, the randomly chosen start node is none).
+     * @throws std::invalid_argument if the start node is not in the graph or
+     * the graph is empty.
      */
     void run() override;
 

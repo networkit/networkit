@@ -316,28 +316,28 @@ TEST_F(EpidemicSimulationSEIRTest, testStartNoneChoosesRandomNode) {
     expectTotal(SEIR, 4);
 }
 
-TEST_F(EpidemicSimulationSEIRTest, testThrowsOnInvalidStartNode) {
-    // Empty graph: the random start node resolves to none and infecting it would index
-    // out of bounds (debug/heap corruption in release).
-    Graph empty(0);
-    EpidemicSimulationSEIR simEmpty(empty, 5, 0.5, 2, 2, none);
-    EXPECT_THAT([&] { simEmpty.run(); },
+TEST_F(EpidemicSimulationSEIRTest, testThrowsOnEmptyGraph) {
+    const Graph G;
+    EpidemicSimulationSEIR sim(G, 5, 0.5, 2, 2, none);
+    EXPECT_THAT([&]() -> void { sim.run(); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("start node is not in the graph")));
+}
 
-    Graph graph(4);
-    graph.addEdge(0, 1);
-    graph.removeNode(2);
-
-    EpidemicSimulationSEIR simDeleted(graph, 5, 0.5, 2, 2, 2);
-    EXPECT_THAT([&] { simDeleted.run(); },
+TEST_F(EpidemicSimulationSEIRTest, testThrowsOnDeletedStartNode) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.removeNode(2);
+    EpidemicSimulationSEIR sim(G, 5, 0.5, 2, 2, 2);
+    EXPECT_THAT([&]() -> void { sim.run(); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("start node is not in the graph")));
+}
 
-    EpidemicSimulationSEIR simOutOfRange(graph, 5, 0.5, 2, 2, 100);
-    EXPECT_THAT([&] { simOutOfRange.run(); },
+TEST_F(EpidemicSimulationSEIRTest, testThrowsOnStartNodeAboveUpperBound) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.removeNode(2);
+    EpidemicSimulationSEIR sim(G, 5, 0.5, 2, 2, 3);
+    EXPECT_THAT([&]() -> void { sim.run(); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("start node is not in the graph")));
-
-    // Control: a valid start node still runs.
-    EpidemicSimulationSEIR simValid(graph, 1, 0.5, 2, 2, 0);
-    EXPECT_NO_THROW(simValid.run());
 }
 } // namespace NetworKit

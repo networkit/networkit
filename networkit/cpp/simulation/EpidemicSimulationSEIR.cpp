@@ -80,7 +80,7 @@ void EpidemicSimulationSEIR::run() {
     if (start == none) {
         start = GraphTools::randomNode(*G);
     }
-    if (start == none || !G->hasNode(start)) {
+    if (!G->hasNode(start)) {
         throw std::invalid_argument("EpidemicSimulationSEIR::run: start node is not in the graph");
     }
     INFO("zero node: ", start);
