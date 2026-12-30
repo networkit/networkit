@@ -15,12 +15,9 @@ MTXParser::Edge parseLine(const std::string &line, const bool weighted) {
     std::optional<double> value;
     std::istringstream istring(line);
     if (!(istring >> i >> j)) {
-        // A failed extraction leaves i=j=0, and the 1-based decrement
-        // below would wrap to ~2^64.
         throw std::runtime_error("Invalid MTX edge line: expected two node ids.");
     }
     if (i == 0 || j == 0) {
-        // MTX is 1-based; id 0 would wrap on decrement.
         throw std::runtime_error("Invalid MTX edge line: node ids are 1-based.");
     }
     i--;

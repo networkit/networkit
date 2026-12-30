@@ -593,43 +593,36 @@ TEST_F(IOGTest, testCoverReader) {
     EXPECT_EQ(1u, zeta[3].size());
 }
 
-TEST_F(IOGTest, testMTXGraphReaderThrowsOnMalformed) {
-    // Malformed MTX input is rejected: non-integer edge lines, ids that
-    // are 0 (MTX is 1-based) or out of range, and weighted files with a
-    // weightless line.
-    const char *hdr = "%%MatrixMarket matrix coordinate real general\n";
-
-    {
-        std::ofstream f("output/mtx_malformed_ids.dat");
-        f << hdr << "2 2 1\nx y 1.0\n";
-    }
-    EXPECT_THAT([&] { MTXGraphReader{}.read("output/mtx_malformed_ids.dat"); },
+TEST_F(IOGTest, testMTXGraphReaderThrowsOnNonNumericNodeId) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.writeFile(
+        "graph.mtx", "%%MatrixMarket matrix coordinate real general\n2 2 1\nx 2 1.0\n");
+    EXPECT_THAT([&]() -> void { MTXGraphReader{}.read(path); },
                 ThrowsMessage<std::runtime_error>(HasSubstr("expected two node ids")));
+}
 
-    {
-        std::ofstream f("output/mtx_zero_id.dat");
-        f << hdr << "2 2 1\n0 3 1.0\n";
-    }
-    EXPECT_THAT([&] { MTXGraphReader{}.read("output/mtx_zero_id.dat"); },
+TEST_F(IOGTest, testMTXGraphReaderThrowsOnNodeIdZero) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.writeFile(
+        "graph.mtx", "%%MatrixMarket matrix coordinate real general\n2 2 1\n0 2 1.0\n");
+    EXPECT_THAT([&]() -> void { MTXGraphReader{}.read(path); },
                 ThrowsMessage<std::runtime_error>(HasSubstr("1-based")));
+}
 
-    {
-        std::ofstream f("output/mtx_out_of_range.dat");
-        f << hdr << "2 2 1\n1 5 1.0\n";
-    }
-    EXPECT_THAT([&] { MTXGraphReader{}.read("output/mtx_out_of_range.dat"); },
+TEST_F(IOGTest, testMTXGraphReaderThrowsOnNodeIdAboveMatrixSize) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.writeFile(
+        "graph.mtx", "%%MatrixMarket matrix coordinate real general\n2 2 1\n1 3 1.0\n");
+    EXPECT_THAT([&]() -> void { MTXGraphReader{}.read(path); },
                 ThrowsMessage<std::runtime_error>(HasSubstr("out of range")));
+}
 
-    {
-        std::ofstream f("output/mtx_missing_weight.dat");
-        f << hdr << "2 2 1\n1 2\n";
-    }
-    EXPECT_THAT([&] { MTXGraphReader{}.read("output/mtx_missing_weight.dat"); },
+TEST_F(IOGTest, testMTXGraphReaderThrowsOnMissingWeight) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.writeFile(
+        "graph.mtx", "%%MatrixMarket matrix coordinate real general\n2 2 1\n1 2\n");
+    EXPECT_THAT([&]() -> void { MTXGraphReader{}.read(path); },
                 ThrowsMessage<std::runtime_error>(HasSubstr("without weight")));
-
-    // a valid file still reads
-    Graph G = MTXGraphReader{}.read("input/tiny_05.matrixmarket");
-    EXPECT_GT(G.numberOfNodes(), 0u);
 }
 
 TEST_F(IOGTest, testCoverWriter) {

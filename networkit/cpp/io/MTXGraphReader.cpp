@@ -27,8 +27,6 @@ Graph MTXGraphReader::read(std::string_view path) {
     while (current_edge.has_value()) {
         WeightedEdge e = current_edge.value();
         if (e.u >= G.upperNodeIdBound() || e.v >= G.upperNodeIdBound()) {
-            // addEdge's guard is assert-only; out-of-range ids would write
-            // out of bounds in release.
             throw std::runtime_error("Invalid MTX file: node id out of range.");
         }
         G.addEdge(e.u, e.v, e.weight);
