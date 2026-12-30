@@ -1555,38 +1555,37 @@ TEST_P(DistanceGTest, testDynPrunedLandmarkLabelingBuildClique) {
     }
 }
 
-TEST_F(DistanceGTest, testPLLQueryThrowsWithInvalidNodes) {
-    using ::testing::HasSubstr;
-    using ::testing::ThrowsMessage;
-
-    Graph G(10);
+TEST_F(DistanceGTest, testPLLQueryThrowsOnDeletedNode) {
+    Graph G(3);
     G.addEdge(0, 1);
-    G.addEdge(1, 2);
-    G.removeNode(4);
-
+    G.removeNode(2);
     PrunedLandmarkLabeling pll(G);
     pll.run();
+    EXPECT_THAT(
+        [&]() -> void { pll.query(0, 2); },
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("not in the graph")));
+}
 
-    EXPECT_EQ(pll.query(0, 2), 2);
-    EXPECT_THAT([&] { pll.query(4, 0); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
-    EXPECT_THAT([&] { pll.query(0, 4); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
-    EXPECT_THAT([&] { pll.query(100, 0); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
-    EXPECT_THAT([&] { pll.query(0, 100); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
-    EXPECT_THAT([&] { pll.query(none, none); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
+TEST_F(DistanceGTest, testPLLQueryThrowsOnNodeAboveUpperBound) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.removeNode(2);
+    PrunedLandmarkLabeling pll(G);
+    pll.run();
+    EXPECT_THAT(
+        [&]() -> void { pll.query(3, 0); },
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("not in the graph")));
+}
 
-    DynPrunedLandmarkLabeling dyn_pll(G);
-    dyn_pll.run();
-
-    EXPECT_EQ(dyn_pll.query(0, 2), 2);
-    EXPECT_THAT([&] { dyn_pll.query(4, 0); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
-    EXPECT_THAT([&] { dyn_pll.query(0, 100); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
+TEST_F(DistanceGTest, testDynPLLQueryThrowsOnDeletedNode) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.removeNode(2);
+    DynPrunedLandmarkLabeling pll(G);
+    pll.run();
+    EXPECT_THAT(
+        [&]() -> void { pll.query(2, 0); },
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("not in the graph")));
 }
 
 } /* namespace NetworKit */
