@@ -3,6 +3,7 @@ import os
 import tempfile
 import unittest
 import warnings
+import xml.etree.ElementTree as ET
 
 import networkit as nk
 
@@ -78,6 +79,59 @@ class TestGEXFIO(unittest.TestCase):
         self.checkDynamic(self.events2, testEvents2)
         self.checkDynamic(self.events3, testEvents3)
         self.checkDynamic(self.events4, testEvents4)
+
+
+class TestGEXFWriter(unittest.TestCase):
+    def writeGraph(self, graph, **kwargs):
+        with tempfile.TemporaryDirectory(dir="output") as tmp:
+            path = os.path.join(tmp, "graph.gexf")
+            nk.graphio.GEXFWriter().write(graph, path, **kwargs)
+            return ET.parse(path)
+
+    def testDeletedNode(self):
+        graph = nk.Graph(4, weighted=True, directed=True)
+        graph.removeNode(1)
+        graph.addEdge(3, 0, 2.5)
+        tree = self.writeGraph(graph)
+        self.assertEqual([n.get("id") for n in tree.findall(".//node")], ["0", "1", "2"])
+        edge = tree.find(".//edge")
+        self.assertEqual((edge.get("source"), edge.get("target"), edge.get("weight")),
+                         ("2", "0", "2.5"))
+
+    def testDeletedNodeWithMapping(self):
+        graph = nk.Graph(3)
+        graph.removeNode(0)
+        graph.addEdge(1, 2)
+        tree = self.writeGraph(graph, mapping=[17, 8])
+        self.assertEqual([n.get("id") for n in tree.findall(".//node")], ["17", "8"])
+        edge = tree.find(".//edge")
+        self.assertCountEqual([edge.get("source"), edge.get("target")], ["17", "8"])
+        with self.assertRaisesRegex(Exception, "Size of nodes and mapping must match"):
+            self.writeGraph(graph, mapping=[17])
+
+    def testEventsWithDeletedNode(self):
+        graph = nk.Graph(2, directed=True)
+        graph.removeNode(0)
+        event = nk.dynamics.GraphEvent
+        for kind, node in [(event.NODE_ADDITION, 2), (event.NODE_RESTORATION, 0)]:
+            with self.subTest(kind=kind):
+                events = [
+                    event(event.TIME_STEP, 0, 0, 0),
+                    event(kind, node, 0, 0),
+                    event(event.EDGE_ADDITION, 1, node, 1),
+                ]
+                tree = self.writeGraph(graph, eventStream=events)
+                spell = tree.find(".//node[@id='1']/spells/spell")
+                self.assertEqual(spell.get("start"), "1")
+                edge = tree.find(".//edge")
+                self.assertEqual((edge.get("source"), edge.get("target")), ("0", "1"))
+
+    def testAllNodesDeleted(self):
+        graph = nk.Graph(1)
+        graph.removeNode(0)
+        tree = self.writeGraph(graph)
+        self.assertEqual(tree.findall(".//node"), [])
+        self.assertEqual(tree.findall(".//edge"), [])
 
 
 class TestMTXGraphReader(unittest.TestCase):

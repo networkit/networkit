@@ -2117,7 +2117,9 @@ class GEXFWriter:
 		eventStream : list(networkit.dynamics.GraphEvent)
 			Stream of events, each represented by networkit.dynamics.GraphEvent. Default: list()
 		mapping : list(int)
-			Random node mapping. Default: list()
+			Optional output ids in graph.iterNodes() order, followed by nodes
+			first added or restored in event order. By default ids are consecutive
+			starting at zero.
 		"""
 		#0. Reset internal vars
 		self.__init__()
@@ -2153,26 +2155,23 @@ class GEXFWriter:
 
 		#3. Add nodes
 		nodesElement = ET.SubElement(graphElement, "nodes")
-		nNodes, idArray = 0, []
-		#3.1 Count the # of nodes (inital + dynamic nodes)
+		# Keep original ids for matching events, even when the graph has holes.
+		nodeIds = dict.fromkeys(graph.iterNodes())
+		nextNode = graph.upperNodeIdBound()
 		for event in eventStream:
 			if event.type == GraphEventType.NODE_ADDITION:
-				nNodes +=1
-		nNodes += graph.numberOfNodes()
-		for i in range(0, nNodes):
-			idArray.append(i)
-		# Optional:Map nodes to a random mapping if user provided one
-		if (len(mapping) > 0):
-			if(nNodes != len(mapping)):
-				raise Exception('Size of nodes and mapping must match')
-			else:
-				for i in range(0, nNodes):
-					idArray[i] = mapping[i]
+				nodeIds[nextNode] = None
+				nextNode += 1
+			elif event.type == GraphEventType.NODE_RESTORATION:
+				nodeIds[event.u] = None
 
-		#3.2 Write nodes to the gexf file
-		for n in range(nNodes):
+		if len(mapping) and len(mapping) != len(nodeIds):
+			raise Exception('Size of nodes and mapping must match')
+
+		for i, n in enumerate(nodeIds):
+			nodeIds[n] = mapping[i] if len(mapping) else i
 			nodeElement = ET.SubElement(nodesElement,'node')
-			nodeElement.set('id', str(idArray[n]))
+			nodeElement.set('id', str(nodeIds[n]))
 			self.writeEvent(nodeElement, eventStream, n)
 
 		#4. Add edges
@@ -2187,8 +2186,8 @@ class GEXFWriter:
 		while not self.q.empty():
 			edgeElement = ET.SubElement(edgesElement,'edge')
 			e = self.q.get()
-			edgeElement.set('source', str(idArray[e[0]]))
-			edgeElement.set('target', str(idArray[e[1]]))
+			edgeElement.set('source', str(nodeIds[e[0]]))
+			edgeElement.set('target', str(nodeIds[e[1]]))
 			edgeElement.set('id', "{0}".format(self.edgeIdctr))
 			self.edgeIdctr += 1
 			if graph.isWeighted():
