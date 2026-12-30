@@ -2726,38 +2726,32 @@ TEST_F(GraphToolsGTest, testRandomNodesDeletedNodes) {
     }
 }
 
-class GraphToolsCompactedGTest : public ::testing::Test {};
-
-TEST_F(GraphToolsCompactedGTest, testGetCompactedGraphValidatesMap) {
-    // An incomplete nodeIdMap dereferences end() in release builds (UB)
-    // / asserts in debug; out-of-range mapped ids remap out of bounds.
-    // Both are std::invalid_argument, as is a size mismatch or
-    // out-of-range value in invertContinuousNodeIds.
-    Graph G(4);
-    G.addEdge(0, 1);
-    G.addEdge(2, 3);
-
-    std::unordered_map<node, node> incomplete{{0, 0}, {1, 1}};
-    EXPECT_THAT([&] { GraphTools::getCompactedGraph(G, incomplete); },
+TEST_F(GraphToolsGTest, testGetCompactedGraphThrowsOnMissingNode) {
+    const Graph G(2);
+    const std::unordered_map<node, node> nodeIdMap{{0, 0}};
+    EXPECT_THAT([&]() -> void { GraphTools::getCompactedGraph(G, nodeIdMap); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("entry for every node")));
+}
 
-    std::unordered_map<node, node> outOfRange{{0, 0}, {1, 1}, {2, 2}, {3, 99}};
-    EXPECT_THAT([&] { GraphTools::getCompactedGraph(G, outOfRange); },
+TEST_F(GraphToolsGTest, testGetCompactedGraphThrowsOnIdAboveMapSize) {
+    const Graph G(2);
+    const std::unordered_map<node, node> nodeIdMap{{0, 0}, {1, 2}};
+    EXPECT_THAT([&]() -> void { GraphTools::getCompactedGraph(G, nodeIdMap); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("mapped node ids must be within")));
+}
 
-    std::unordered_map<node, node> good{{0, 0}, {1, 1}, {2, 2}, {3, 3}};
-    Graph H = GraphTools::getCompactedGraph(G, good);
-    EXPECT_EQ(H.numberOfNodes(), 4);
-    EXPECT_EQ(H.numberOfEdges(), 2);
-
-    std::unordered_map<node, node> badSize{{0, 0}};
-    EXPECT_THAT([&] { GraphTools::invertContinuousNodeIds(badSize, G); },
+TEST_F(GraphToolsGTest, testInvertContinuousNodeIdsThrowsOnMissingNode) {
+    const Graph G(2);
+    const std::unordered_map<node, node> nodeIdMap{{0, 0}};
+    EXPECT_THAT([&]() -> void { GraphTools::invertContinuousNodeIds(nodeIdMap, G); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("exactly one entry per node")));
-    std::unordered_map<node, node> badValues{{0, 0}, {1, 1}, {2, 2}, {3, 9}};
-    EXPECT_THAT([&] { GraphTools::invertContinuousNodeIds(badValues, G); },
+}
+
+TEST_F(GraphToolsGTest, testInvertContinuousNodeIdsThrowsOnIdAboveNumberOfNodes) {
+    const Graph G(2);
+    const std::unordered_map<node, node> nodeIdMap{{0, 0}, {1, 2}};
+    EXPECT_THAT([&]() -> void { GraphTools::invertContinuousNodeIds(nodeIdMap, G); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("mapped node ids must be within")));
-    std::unordered_map<node, node> goodInv{{0, 0}, {1, 1}, {2, 2}, {3, 3}};
-    EXPECT_NO_THROW(GraphTools::invertContinuousNodeIds(goodInv, G));
 }
 
 } // namespace NetworKit

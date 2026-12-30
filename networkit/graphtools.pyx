@@ -558,6 +558,11 @@ cdef class GraphTools:
 		-------
 		networkit.Graph
 			The compacted graph
+
+		Raises
+		------
+		ValueError
+			If nodeIdMap misses a node or maps a node to an id that is not below len(nodeIdMap).
 		"""
 		cdef unordered_map[node,node] cNodeIdMap
 		for key in nodeIdMap:
