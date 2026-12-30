@@ -856,6 +856,32 @@ TEST_F(GeneratorsGTest, testRmatGeneratorReduceNodes) {
     EXPECT_TRUE(G.checkConsistency());
 }
 
+TEST_F(GeneratorsGTest, testChungLuGeneratorEmptySequence) {
+    ChungLuGenerator gen(std::vector<count>{});
+    const Graph G = gen.generate();
+    EXPECT_EQ(0, G.numberOfNodes());
+    EXPECT_EQ(0, G.numberOfEdges());
+}
+
+TEST_F(GeneratorsGTest, testChungLuGeneratorSingleEntry) {
+    for (count degree : {count{0}, count{5}}) {
+        SCOPED_TRACE(degree);
+        ChungLuGenerator gen({degree});
+        const Graph G = gen.generate();
+        EXPECT_EQ(1, G.numberOfNodes());
+        EXPECT_EQ(0, G.numberOfEdges());
+    }
+}
+
+TEST_F(GeneratorsGTest, testChungLuGeneratorTwoEntries) {
+    Aux::Random::setSeed(42, false);
+    ChungLuGenerator gen({2, 2});
+    const Graph G = gen.generate();
+    EXPECT_EQ(2, G.numberOfNodes());
+    EXPECT_EQ(1, G.numberOfEdges());
+    EXPECT_TRUE(G.hasEdge(0, 1));
+}
+
 TEST_F(GeneratorsGTest, testChungLuGenerator) {
     count n = 400;
     count maxDegree = n / 8;
