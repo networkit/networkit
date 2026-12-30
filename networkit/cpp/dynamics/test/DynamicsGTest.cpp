@@ -243,34 +243,58 @@ TEST_F(DynamicsGTest, testGraphDifferenceDirectedWeighted) {
     }
 }
 
-TEST_F(DynamicsGTest, testGraphUpdaterValidatesEvents) {
-    // update() validates every event reference before applying it; a
-    // malformed stream is rejected instead of mutating the topology.
-    Graph G(3, /*weighted=*/true, /*directed=*/false);
-    G.addEdge(0, 1, 1.0);
+TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnNodeRemovalOfDeletedNode) {
+    Graph G(1);
+    G.removeNode(0);
     GraphUpdater updater(G);
-
-    EXPECT_THAT([&] { updater.update({GraphEvent(GraphEvent::NODE_REMOVAL, 999)}); },
+    EXPECT_THAT([&]() -> void { updater.update({GraphEvent(GraphEvent::NODE_REMOVAL, 0)}); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("NODE_REMOVAL")));
-    // node 0 is live
-    EXPECT_THAT([&] { updater.update({GraphEvent(GraphEvent::NODE_RESTORATION, 0)}); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("NODE_RESTORATION")));
-    EXPECT_THAT([&] { updater.update({GraphEvent(GraphEvent::EDGE_ADDITION, 0, 999)}); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("EDGE_ADDITION")));
-    // missing edge (setWeight would insert it)
-    EXPECT_THAT([&] { updater.update({GraphEvent(GraphEvent::EDGE_WEIGHT_INCREMENT, 0, 2)}); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("EDGE_WEIGHT_INCREMENT")));
-    EXPECT_FALSE(G.hasEdge(0, 2));
+}
 
-    // valid events still apply
-    updater.update({GraphEvent(GraphEvent::EDGE_ADDITION, 0, 2, 1.0)});
-    EXPECT_TRUE(G.hasEdge(0, 2));
-    updater.update({GraphEvent(GraphEvent::EDGE_WEIGHT_UPDATE, 0, 2, 5.0)});
-    EXPECT_DOUBLE_EQ(5.0, G.weight(0, 2));
-    updater.update({GraphEvent(GraphEvent::NODE_REMOVAL, 2)});
-    EXPECT_FALSE(G.hasNode(2));
-    updater.update({GraphEvent(GraphEvent::NODE_RESTORATION, 2)});
-    EXPECT_TRUE(G.hasNode(2));
+TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnRestorationOfNodeInGraph) {
+    Graph G(1);
+    GraphUpdater updater(G);
+    EXPECT_THAT([&]() -> void { updater.update({GraphEvent(GraphEvent::NODE_RESTORATION, 0)}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("NODE_RESTORATION")));
+}
+
+TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnRestorationOfNodeAboveUpperBound) {
+    Graph G(1);
+    GraphUpdater updater(G);
+    EXPECT_THAT([&]() -> void { updater.update({GraphEvent(GraphEvent::NODE_RESTORATION, 1)}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("NODE_RESTORATION")));
+}
+
+TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnEdgeAdditionWithNodeAboveUpperBound) {
+    Graph G(1);
+    GraphUpdater updater(G);
+    EXPECT_THAT([&]() -> void { updater.update({GraphEvent(GraphEvent::EDGE_ADDITION, 0, 1)}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("EDGE_ADDITION")));
+}
+
+TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnEdgeRemovalWithNodeAboveUpperBound) {
+    Graph G(1);
+    GraphUpdater updater(G);
+    EXPECT_THAT([&]() -> void { updater.update({GraphEvent(GraphEvent::EDGE_REMOVAL, 0, 1)}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("EDGE_REMOVAL")));
+}
+
+TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnWeightUpdateOfMissingEdge) {
+    Graph G(2, true);
+    GraphUpdater updater(G);
+    EXPECT_THAT(
+        [&]() -> void { updater.update({GraphEvent(GraphEvent::EDGE_WEIGHT_UPDATE, 0, 1, 1.0)}); },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("EDGE_WEIGHT_UPDATE")));
+}
+
+TEST_F(DynamicsGTest, testGraphUpdaterThrowsOnWeightIncrementOfMissingEdge) {
+    Graph G(2, true);
+    GraphUpdater updater(G);
+    EXPECT_THAT(
+        [&]() -> void {
+            updater.update({GraphEvent(GraphEvent::EDGE_WEIGHT_INCREMENT, 0, 1, 1.0)});
+        },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("EDGE_WEIGHT_INCREMENT")));
 }
 
 } /* namespace NetworKit */

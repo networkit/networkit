@@ -417,13 +417,16 @@ cdef class GraphUpdater:
 
 		Update the underlying graph based on an input stream.
 
-		Raises ValueError if an event references a node or edge that is not
-		in the graph.
-
 		Parameters
 		----------
 		stream : list(networkit.dynamics.GraphEvent)
 			A list of graph events.
+
+		Raises
+		------
+		ValueError
+			If an event references a node or an edge that is not in the graph, or restores a node
+			that is not deleted.
 		"""
 
 		cdef vector[_GraphEvent] _stream
