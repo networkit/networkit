@@ -12,6 +12,7 @@
 #include <fstream>
 #include <numbers>
 #include <numeric>
+#include <stdexcept>
 
 #include <networkit/generators/BarabasiAlbertGenerator.hpp>
 #include <networkit/generators/ChungLuGenerator.hpp>
@@ -1404,6 +1405,18 @@ TEST_F(GeneratorsGTest, debugGiganticCollectionOfHyperbolicUnitDiskGraphs) {
         EXPECT_TRUE(G.checkConsistency());
         k *= 2;
     }
+}
+
+TEST_F(GeneratorsGTest, testLFRGeneratorEmptyDegreeSequence) {
+    LFRGenerator empty(0);
+    EXPECT_THAT(
+        [&] { empty.setDegreeSequence({}); },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("degree sequence must not be empty")));
+
+    LFRGenerator singleton(1);
+    EXPECT_THAT([&] { singleton.setDegreeSequence({}); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("as many entries as there are nodes")));
+    EXPECT_NO_THROW(singleton.setDegreeSequence({0}));
 }
 
 TEST_F(GeneratorsGTest, testLFRGenerator) {

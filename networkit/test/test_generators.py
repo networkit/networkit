@@ -160,6 +160,16 @@ class TestGraph(unittest.TestCase):
         g.setTheoreticalSplit(False)
         self.assertEqual(g.generate().numberOfNodes(), 100)
 
+    def testLFRGeneratorEmptyDegreeSequence(self):
+        empty = nk.generators.LFRGenerator(0)
+        with self.assertRaisesRegex(ValueError, "degree sequence must not be empty"):
+            empty.setDegreeSequence([])
+
+        singleton = nk.generators.LFRGenerator(1)
+        with self.assertRaisesRegex(RuntimeError, "as many entries as there are nodes"):
+            singleton.setDegreeSequence([])
+        self.assertIs(singleton.setDegreeSequence([0]), singleton)
+
     def testLFRGenerator(self):
         g = nk.generators.LFRGenerator(5)
         g.setDegreeSequence([0, 0, 0, 0, 0])
