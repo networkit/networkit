@@ -26,6 +26,7 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
   - `readGraph`, `readGraphs` and `getReader` pass additional parameters such as `directed` to the readers for SNAP, LFR, KONECT and Thrill files. Before, they ignored them. A parameter that such a reader does not have raises `TypeError`. The other formats that are not edge lists still ignore additional parameters, now with a warning.
   - `readGraph` without a format reads a file that it guesses as SNAP with `Format.EdgeList` if it gets `separator`, also as the first positional parameter, or `firstNode`. Before, it ignored them and read a SNAP file. `Format.EdgeList` needs `separator`, and `firstNode` unless `continuous=False`; without them, `readGraph` raises `TypeError`.
   - `getReader` and `readGraph` accept the keyword `continuous=False` together with a positional `firstNode` for `Format.EdgeList`. Before, this raised `TypeError`.
+  - `SNAPGraphWriter` numbers the nodes of a graph with deleted nodes consecutively from 0. Before, it wrote the node ids, which can exceed the number of nodes in the problem line.
 
 - Profiling
   - `Stat` returns NaN as the interquartile mean of a sample that contains NaN. Before, the result depended on where sorting left the NaN values.

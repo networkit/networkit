@@ -17,7 +17,6 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <unordered_set>
@@ -2314,43 +2313,17 @@ TEST_F(IOGTest, testWriteReadNonContinuousDirectedEdgesIndexed) {
     }
 }
 
-TEST_F(IOGTest, testSNAPGraphWriterDeletedNodes) {
-    // write() compacts node ids to 0..numberOfNodes()-1 like the other
-    // writers do, so the file stays consistent on graphs with deleted
-    // nodes. NOTE: SNAPGraphReader expects real SNAP files (no "p"
-    // header) and cannot parse the writer's makeshift format (see the
-    // writer's FIXME comment); this test verifies the file content
-    // directly.
-    Graph G(8);
-    G.addEdge(1, 2);
-    G.addEdge(2, 4);
-    G.addEdge(4, 5);
+TEST_F(IOGTest, testSNAPGraphWriterCompactsNodeIds) {
+    Graph G(4);
+    G.addEdge(1, 3);
     G.removeNode(0);
-    G.removeNode(3);
-    G.removeNode(7);
-
-    SNAPGraphWriter writer;
-    writer.write(G, "output/snap_deleted_nodes.snap");
-
-    std::ifstream file("output/snap_deleted_nodes.snap");
-    ASSERT_TRUE(file);
-    std::string header;
-    std::getline(file, header);
-    EXPECT_EQ(header, "p 5 3 u u 0");
-    std::string line;
-    count edges = 0;
-    while (std::getline(file, line)) {
-        if (line.empty()) {
-            continue;
-        }
-        std::istringstream iss(line);
-        node u, v;
-        ASSERT_TRUE(iss >> u >> v);
-        EXPECT_LT(u, 5u);
-        EXPECT_LT(v, 5u);
-        ++edges;
-    }
-    EXPECT_EQ(edges, 3);
+    G.removeNode(2);
+    const TestUtils::TemporaryDirectory directory;
+    const std::string path = directory.path("deleted_nodes.snap");
+    SNAPGraphWriter{}.write(G, path);
+    std::ifstream file(path);
+    const std::string contents{std::istreambuf_iterator<char>(file), {}};
+    EXPECT_EQ(contents, "p 2 1 u u 0\n1 0\n");
 }
 
 } /* namespace NetworKit */
