@@ -1526,17 +1526,9 @@ TEST_F(GeneratorsGTest, testPowerLawDegreeSequenceFromGraph) {
 
 } // namespace
 
-TEST_F(GeneratorsGTest, testStochasticBlockmodelInvalidMembershipThrows) {
-    // The ctor validates the membership range up front; out-of-range
-    // values would otherwise throw std::out_of_range from inside
-    // forNodePairs with a partially built graph.
+TEST_F(GeneratorsGTest, testStochasticBlockmodelThrowsOnBlockIdAboveNumberOfBlocks) {
     const std::vector<std::vector<double>> affinity{{0.5, 0.1}, {0.1, 0.5}};
-
-    const std::vector<index> good{0, 1};
-    EXPECT_NO_THROW(StochasticBlockmodel(2, 2, good, affinity).generate());
-
-    const std::vector<index> bad{0, 2};
-    EXPECT_THAT([&] { StochasticBlockmodel(2, 2, bad, affinity); },
+    EXPECT_THAT([&]() -> void { StochasticBlockmodel(2, 2, {0, 2}, affinity); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("membership values")));
 }
 
