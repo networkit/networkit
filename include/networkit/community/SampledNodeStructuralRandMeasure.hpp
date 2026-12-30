@@ -32,10 +32,8 @@ public:
     /**
      * Computes the dissimilarity of the two partitions.
      *
-     * @throws std::invalid_argument if the graph is empty, maxSamples is out
-     * of range, or a partition does not assign every node id.
-     * @throws std::runtime_error if the sampling loop fails to draw enough
-     * valid samples.
+     * @throws std::invalid_argument if maxSamples is 0 or not below G.numberOfNodes(), or if a
+     * partition does not assign every node of @a G.
      */
     double getDissimilarity(const Graph &G, const Partition &first,
                             const Partition &second) override;

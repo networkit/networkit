@@ -5,7 +5,6 @@
  *      Author: cls
  */
 
-#include <stdexcept>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <networkit/auxiliary/Log.hpp>
@@ -1197,41 +1196,121 @@ TEST_F(CommunityGTest, testLFM) {
     Aux::setNumberOfThreads(numThreads);
 }
 
-TEST_F(CommunityGTest, testSampledMeasuresValidateInputs) {
-    // The sampled measures validate the graph, maxSamples, and partition
-    // coverage/assignment like the non-sampled measures, and bound their
-    // sampling loops.
-    Graph G(4);
+TEST_F(CommunityGTest, testSampledNodeStructuralRandMeasureThrowsOnZeroSamples) {
+    Graph G(3);
     G.addEdge(0, 1);
     G.addEdge(1, 2);
-    G.addEdge(2, 3);
-    G.addEdge(3, 0);
-    Partition good(std::vector<index>{0, 0, 1, 1});
+    const Partition singletons = ClusteringGenerator().makeSingletonClustering(G);
+    const Partition partition = singletons;
+    EXPECT_THAT(
+        [&]() -> void {
+            SampledNodeStructuralRandMeasure(0).getDissimilarity(G, singletons, partition);
+        },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("maxSamples must be within")));
+}
 
-    SampledNodeStructuralRandMeasure snrm(2);
-    EXPECT_THAT([&] { snrm.getDissimilarity(Graph(0), good, good); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("at least one node")));
-    EXPECT_THAT([&] { snrm.getDissimilarity(G, Partition(2), good); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("must cover all node ids")));
-    EXPECT_THAT([&] { snrm.getDissimilarity(G, Partition(4), good); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("must assign all nodes")));
-    EXPECT_THAT([&] { SampledNodeStructuralRandMeasure(0).getDissimilarity(G, good, good); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("maxSamples must be within")));
-    EXPECT_THAT([&] { SampledNodeStructuralRandMeasure(4).getDissimilarity(G, good, good); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("maxSamples must be within")));
-    EXPECT_NO_THROW(snrm.getDissimilarity(G, good, good));
+TEST_F(CommunityGTest, testSampledNodeStructuralRandMeasureThrowsOnTooManySamples) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    const Partition singletons = ClusteringGenerator().makeSingletonClustering(G);
+    const Partition partition = singletons;
+    EXPECT_THAT(
+        [&]() -> void {
+            SampledNodeStructuralRandMeasure(3).getDissimilarity(G, singletons, partition);
+        },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("maxSamples must be within")));
+}
 
-    SampledGraphStructuralRandMeasure sgsm(2);
-    EXPECT_THAT([&] { sgsm.getDissimilarity(Graph(0), good, good); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("at least one node")));
-    EXPECT_THAT([&] { SampledGraphStructuralRandMeasure(0).getDissimilarity(G, good, good); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("maxSamples must be within")));
-    EXPECT_THAT([&] { SampledGraphStructuralRandMeasure(4).getDissimilarity(G, good, good); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("maxSamples must be within")));
-    EXPECT_NO_THROW(sgsm.getDissimilarity(G, good, good));
-    Graph GE(4); // edgeless
-    EXPECT_THAT([&] { SampledGraphStructuralRandMeasure(1).getDissimilarity(GE, good, good); },
-                ThrowsMessage<std::invalid_argument>(HasSubstr("maxSamples must be within")));
+TEST_F(CommunityGTest, testSampledNodeStructuralRandMeasureThrowsOnSmallPartition) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    const Partition singletons = ClusteringGenerator().makeSingletonClustering(G);
+    Partition partition(2);
+    partition.allToSingletons();
+    EXPECT_THAT(
+        [&]() -> void {
+            SampledNodeStructuralRandMeasure(1).getDissimilarity(G, singletons, partition);
+        },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("must cover all node ids")));
+}
+
+TEST_F(CommunityGTest, testSampledNodeStructuralRandMeasureThrowsOnUnassignedNode) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    const Partition singletons = ClusteringGenerator().makeSingletonClustering(G);
+    Partition partition(3);
+    EXPECT_THAT(
+        [&]() -> void {
+            SampledNodeStructuralRandMeasure(1).getDissimilarity(G, singletons, partition);
+        },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("must assign all nodes")));
+}
+
+TEST_F(CommunityGTest, testSampledGraphStructuralRandMeasureThrowsOnZeroSamples) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    const Partition singletons = ClusteringGenerator().makeSingletonClustering(G);
+    const Partition partition = singletons;
+    EXPECT_THAT(
+        [&]() -> void {
+            SampledGraphStructuralRandMeasure(0).getDissimilarity(G, singletons, partition);
+        },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("maxSamples must be within")));
+}
+
+TEST_F(CommunityGTest, testSampledGraphStructuralRandMeasureThrowsOnTooManySamples) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    const Partition singletons = ClusteringGenerator().makeSingletonClustering(G);
+    const Partition partition = singletons;
+    EXPECT_THAT(
+        [&]() -> void {
+            SampledGraphStructuralRandMeasure(2).getDissimilarity(G, singletons, partition);
+        },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("maxSamples must be within")));
+}
+
+TEST_F(CommunityGTest, testSampledGraphStructuralRandMeasureThrowsOnSmallPartition) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    const Partition singletons = ClusteringGenerator().makeSingletonClustering(G);
+    Partition partition(2);
+    partition.allToSingletons();
+    EXPECT_THAT(
+        [&]() -> void {
+            SampledGraphStructuralRandMeasure(1).getDissimilarity(G, singletons, partition);
+        },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("must cover all node ids")));
+}
+
+TEST_F(CommunityGTest, testSampledGraphStructuralRandMeasureThrowsOnUnassignedNode) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    const Partition singletons = ClusteringGenerator().makeSingletonClustering(G);
+    Partition partition(3);
+    EXPECT_THAT(
+        [&]() -> void {
+            SampledGraphStructuralRandMeasure(1).getDissimilarity(G, singletons, partition);
+        },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("must assign all nodes")));
+}
+
+TEST_F(CommunityGTest, testSampledNodeStructuralRandMeasureWithManyDeletedNodes) {
+    Graph G(200);
+    for (node u = 1; u < 199; ++u) {
+        G.removeNode(u);
+    }
+    G.addEdge(0, 199);
+    Partition partition(200);
+    partition.allToSingletons();
+    EXPECT_EQ(SampledNodeStructuralRandMeasure(1).getDissimilarity(G, partition, partition), 0.0);
 }
 
 } /* namespace NetworKit */

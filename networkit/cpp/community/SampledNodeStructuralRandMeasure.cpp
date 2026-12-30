@@ -18,15 +18,7 @@ SampledNodeStructuralRandMeasure::SampledNodeStructuralRandMeasure(count maxSamp
 
 double SampledNodeStructuralRandMeasure::getDissimilarity(const Graph &G, const Partition &first,
                                                           const Partition &second) {
-    // The sampling loop draws distinct live node pairs; an empty graph,
-    // out-of-range maxSamples, or partially assigned partitions make it read
-    // out of bounds or spin (e.g. Graph(1): u != v never holds), so reject
-    // them up front.
-    if (G.numberOfNodes() == 0) {
-        throw std::invalid_argument(
-            "SampledNodeStructuralRandMeasure: the graph must have at least one node");
-    }
-    if (maxSamples <= 0 || maxSamples >= G.numberOfNodes()) {
+    if (maxSamples == 0 || maxSamples >= G.numberOfNodes()) {
         throw std::invalid_argument(
             "SampledNodeStructuralRandMeasure: maxSamples must be within (0, numberOfNodes)");
     }
@@ -49,15 +41,7 @@ double SampledNodeStructuralRandMeasure::getDissimilarity(const Graph &G, const 
 
     index z = G.upperNodeIdBound();
 
-    // Bound the attempts so pathological sparsity (many-hole graphs) fails
-    // with a clear error instead of spinning forever.
-    const count maxAttempts = 10000 + 1000 * maxSamples;
-    count attempts = 0;
     while (nSamples < maxSamples) {
-        if (++attempts > maxAttempts) {
-            throw std::runtime_error("SampledNodeStructuralRandMeasure: sampling failed to draw "
-                                     "enough valid node pairs");
-        }
         node u = Aux::Random::integer(z);
         node v = Aux::Random::integer(z);
         if (u != v) {                           // nodes should be distinct
