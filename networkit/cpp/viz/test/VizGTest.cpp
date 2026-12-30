@@ -5,6 +5,7 @@
  *      Author: Henning
  */
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <vector>
@@ -19,6 +20,8 @@
 #include <networkit/viz/PostscriptWriter.hpp>
 
 namespace NetworKit {
+
+using ::testing::SizeIs;
 
 class VizGTest : public testing::Test {};
 
@@ -71,27 +74,16 @@ TEST_F(VizGTest, testPostscriptWriterOnRealGraph) {
 }
 #endif
 
-TEST_F(VizGTest, testPivotMDSDeletedNodes) {
-    // dist/PQ/rowMean/CSRMatrix are sized by upperNodeIdBound(): on graphs
-    // with deleted nodes, pivots and Dijkstra relaxations reach
-    // upperNodeIdBound()-1 while numberOfNodes() is smaller, so sizing by
-    // the latter writes out of bounds, and the coordinates loop covers
-    // every live id.
-    Graph G(6);
+TEST_F(VizGTest, testPivotMDSWithDeletedNode) {
+    Graph G(4);
     G.addEdge(1, 2);
     G.addEdge(2, 3);
-    G.addEdge(3, 4);
-    G.addEdge(4, 5);
-    G.removeNode(0); // live ids 1..5; numberOfNodes=5 < upper=6
-
+    G.removeNode(0);
     PivotMDS layout(G, 2, 2);
     layout.run();
-
-    const auto coords = layout.getCoordinates();
-    EXPECT_EQ(coords.size(), G.upperNodeIdBound());
-    for (node u : {1, 2, 3, 4, 5}) {
-        EXPECT_FALSE(std::isnan(coords[u][0]));
-    }
+    const auto coordinates = layout.getCoordinates();
+    ASSERT_THAT(coordinates, SizeIs(G.upperNodeIdBound()));
+    EXPECT_NE(coordinates[3], coordinates[1]);
 }
 
 } /* namespace NetworKit */

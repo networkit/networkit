@@ -26,9 +26,6 @@ void PivotMDS::run() {
     }
     std::vector<node> pivots = GraphTools::randomNodes(*G, numPivots);
 
-    // All node-id-indexed containers must cover the full id range: on graphs
-    // with deleted nodes, live ids (pivots, Dijkstra relaxations, triplets)
-    // reach upperNodeIdBound()-1 while numberOfNodes() is smaller.
     const count z = G->upperNodeIdBound();
 
     std::vector<Triplet> triplets;
@@ -62,7 +59,7 @@ void PivotMDS::run() {
     double grandMean = 0.0;
     double rowDivisor = 1.0 / (2.0 * (double)n);
     double colDivisor = 1.0 / (2.0 * (double)numPivots);
-    for (index i = 0; i < z; ++i) { // rows of deleted nodes stay 0
+    for (index i = 0; i < z; ++i) {
         grandMean += rowMean[i] * rowDivisor;
     }
 
