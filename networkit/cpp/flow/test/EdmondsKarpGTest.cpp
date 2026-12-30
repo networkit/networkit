@@ -5,15 +5,18 @@
  *      Author: Michael Wegner (michael.wegner@student.kit.edu)
  */
 
-#include <gmock/gmock-matchers.h>
-#include <gtest/gtest.h>
-
 #include <stdexcept>
+
+#include <gmock/gmock.h>
+#include <gtest/gtest.h>
 
 #include <networkit/flow/EdmondsKarp.hpp>
 #include <networkit/graph/Graph.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class EdmondsKarpGTest : public testing::Test {};
 
@@ -420,26 +423,31 @@ TEST_F(EdmondsKarpGTest, testUndirectedSourceEqualsSink) {
     EXPECT_DOUBLE_EQ(0, solver.getMaxFlow());
 }
 
-TEST_F(EdmondsKarpGTest, testGetFlowBoundsChecked) {
-    using ::testing::HasSubstr;
-    using ::testing::ThrowsMessage;
-
-    // getFlow validates the edge id and the node membership before
-    // indexing.
-    Graph G(4);
+TEST_F(EdmondsKarpGTest, testGetFlowThrowsOnInvalidEdgeId) {
+    Graph G(3, false, true);
     G.addEdge(0, 1);
     G.addEdge(1, 2);
     G.indexEdges();
     EdmondsKarp ek(G, 0, 2);
     ek.run();
 
-    EXPECT_NO_THROW(ek.getFlow(G.edgeId(0, 1)));
-    EXPECT_DOUBLE_EQ(1.0, ek.getFlow(0, 1)); // normalized (u,v) path: max flow = 1
-    EXPECT_THAT([&] { ek.getFlow(1000); },
+    EXPECT_DOUBLE_EQ(ek.getFlow(G.edgeId(0, 1)), 1.0);
+    EXPECT_THAT([&]() -> void { ek.getFlow(G.upperEdgeIdBound()); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("edge id out of range")));
-    EXPECT_THAT([&] { ek.getFlow(999, 0); },
+}
+
+TEST_F(EdmondsKarpGTest, testGetFlowThrowsOnInvalidNode) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.indexEdges();
+    EdmondsKarp ek(G, 0, 2);
+    ek.run();
+
+    EXPECT_DOUBLE_EQ(ek.getFlow(0, 1), 1.0);
+    EXPECT_THAT([&]() -> void { ek.getFlow(3, 0); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("node is not in the graph")));
-    EXPECT_THAT([&] { ek.getFlow(0, 999); },
+    EXPECT_THAT([&]() -> void { ek.getFlow(0, 3); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("node is not in the graph")));
 }
 

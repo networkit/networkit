@@ -274,8 +274,6 @@ std::vector<node> EdmondsKarp::getSourceSet() const {
 
 edgeweight EdmondsKarp::getFlow(node u, node v) const {
     assureFinished();
-    // edgeId() -> indexInOutEdgeArray() reads outEdges[u] without
-    // validating u; check first.
     if (!graph->hasNode(u) || !graph->hasNode(v)) {
         throw std::invalid_argument("EdmondsKarp::getFlow: node is not in the graph");
     }

@@ -64,6 +64,7 @@ public:
      * @param u The first node
      * @param v The second node
      * @return The flow between node u and v.
+     * @throws std::invalid_argument if @a u or @a v is not in the graph.
      */
     edgeweight getFlow(node u, node v) const;
 

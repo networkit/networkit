@@ -87,6 +87,11 @@ cdef class EdmondsKarp(Algorithm):
 		-------
 		float
 			The flow on the specified edge.
+
+		Raises
+		------
+		ValueError
+			If the edge id is out of range, or if u or v is not in the graph.
 		"""
 		if v == none: # Assume that node and edge ids are the same type
 			return (<_EdmondsKarp*>(self._this)).getFlow(u)
