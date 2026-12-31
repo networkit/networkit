@@ -413,6 +413,19 @@ class TestSuccessiveShortestPathMinCostFlow(unittest.TestCase):
 
 		self._check_flow_conservation(G, flow, supply)
 
+	def testEdmondsKarpGetFlowBounds(self):
+		# getFlow validates the edge id and the node membership.
+		G = nk.Graph(4)
+		G.addEdge(0, 1)
+		G.addEdge(1, 2)
+		G.indexEdges()
+		ek = nk.flow.EdmondsKarp(G, 0, 2)
+		ek.run()
+		self.assertEqual(ek.getFlow(0, 1), 1.0)  # normalized (u,v) path
+		self.assertRaisesRegex(ValueError, "edge id out of range", ek.getFlow, 1000)
+		self.assertRaisesRegex(ValueError, "node is not in the graph", ek.getFlow, 999, 0)
+		self.assertRaisesRegex(ValueError, "node is not in the graph", ek.getFlow, 0, 999)
+
 	def testEdmondsKarpAccessorsBeforeRunRaise(self):
 		# Accessors called before run() propagate the assureFinished error
 		# to Python as RuntimeError.

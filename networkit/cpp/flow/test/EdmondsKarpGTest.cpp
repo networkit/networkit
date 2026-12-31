@@ -5,13 +5,18 @@
  *      Author: Michael Wegner (michael.wegner@student.kit.edu)
  */
 
-#include <gmock/gmock-matchers.h>
+#include <stdexcept>
+
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/flow/EdmondsKarp.hpp>
 #include <networkit/graph/Graph.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class EdmondsKarpGTest : public testing::Test {};
 
@@ -416,6 +421,34 @@ TEST_F(EdmondsKarpGTest, testUndirectedSourceEqualsSink) {
     solver.run();
 
     EXPECT_DOUBLE_EQ(0, solver.getMaxFlow());
+}
+
+TEST_F(EdmondsKarpGTest, testGetFlowThrowsOnInvalidEdgeId) {
+    Graph G(3, false, true);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.indexEdges();
+    EdmondsKarp ek(G, 0, 2);
+    ek.run();
+
+    EXPECT_DOUBLE_EQ(ek.getFlow(G.edgeId(0, 1)), 1.0);
+    EXPECT_THAT([&]() -> void { ek.getFlow(G.upperEdgeIdBound()); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("edge id out of range")));
+}
+
+TEST_F(EdmondsKarpGTest, testGetFlowThrowsOnInvalidNode) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.indexEdges();
+    EdmondsKarp ek(G, 0, 2);
+    ek.run();
+
+    EXPECT_DOUBLE_EQ(ek.getFlow(0, 1), 1.0);
+    EXPECT_THAT([&]() -> void { ek.getFlow(3, 0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("node is not in the graph")));
+    EXPECT_THAT([&]() -> void { ek.getFlow(0, 3); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("node is not in the graph")));
 }
 
 } /* namespace NetworKit */

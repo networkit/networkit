@@ -9,6 +9,7 @@
 #ifndef NETWORKIT_FLOW_EDMONDS_KARP_HPP_
 #define NETWORKIT_FLOW_EDMONDS_KARP_HPP_
 
+#include <stdexcept>
 #include <vector>
 
 #include <networkit/base/Algorithm.hpp>
@@ -63,6 +64,7 @@ public:
      * @param u The first node
      * @param v The second node
      * @return The flow between node u and v.
+     * @throws std::invalid_argument if @a u or @a v is not in the graph.
      */
     edgeweight getFlow(node u, node v) const;
 
@@ -71,9 +73,13 @@ public:
      *
      * @param eid The id of the edge
      * @return The flow on the edge identified by eid
+     * @throws std::invalid_argument if @a eid is out of range.
      */
     edgeweight getFlow(edgeid eid) const {
         assureFinished();
+        if (eid >= flow.size()) {
+            throw std::invalid_argument("EdmondsKarp::getFlow: edge id out of range");
+        }
         return flow[eid];
     };
 
