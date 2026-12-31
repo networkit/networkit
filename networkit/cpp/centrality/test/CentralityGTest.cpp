@@ -20,6 +20,7 @@
 #include <gtest/gtest.h>
 
 #include <networkit/auxiliary/Log.hpp>
+#include <networkit/auxiliary/Parallelism.hpp>
 #include <networkit/auxiliary/Random.hpp>
 #include <networkit/auxiliary/Timer.hpp>
 #include <networkit/centrality/ApproxBetweenness.hpp>
@@ -66,6 +67,7 @@
 #include <networkit/generators/HyperbolicGenerator.hpp>
 #include <networkit/graph/BFS.hpp>
 #include <networkit/graph/Dijkstra.hpp>
+#include <networkit/graph/Graph.hpp>
 #include <networkit/graph/GraphTools.hpp>
 #include <networkit/io/EdgeListReader.hpp>
 #include <networkit/io/METISGraphReader.hpp>
@@ -2349,6 +2351,22 @@ TEST_F(CentralityGTest, testGroupClosenessInvalidGroupSize) {
         g.removeNode(2);
         EXPECT_THROW(gc.run(), std::invalid_argument);
     }
+}
+
+TEST_F(CentralityGTest, testGroupClosenessStartsWithHighestCloseness) {
+    Graph g(4);
+    g.addEdge(1, 2);
+    g.addEdge(2, 3);
+    g.removeNode(0);
+
+    // One thread fixes the order in which TopCloseness looks at the nodes.
+    const int maxThreads = Aux::getMaxNumberOfThreads();
+    Aux::setNumberOfThreads(1);
+    GroupCloseness gc(g, 1);
+    gc.run();
+    Aux::setNumberOfThreads(maxThreads);
+
+    EXPECT_THAT(gc.groupMaxCloseness(), ElementsAre(2));
 }
 
 TEST_F(CentralityGTest, testGroupClosenessWithoutImprovingCandidates) {

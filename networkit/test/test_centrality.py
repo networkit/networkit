@@ -1010,6 +1010,18 @@ class TestCentrality(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             nk.centrality.TopCloseness(nk.Graph(5), 0)
 
+    def testTopClosenessWithRemovedNode(self):
+        G = nk.Graph(4)
+        G.addEdge(1, 2)
+        G.addEdge(1, 3)
+        G.removeNode(0)
+
+        for first_heu, sec_heu in product((False, True), repeat=2):
+            with self.subTest(first_heu=first_heu, sec_heu=sec_heu):
+                TC = nk.centrality.TopCloseness(G, 3, first_heu, sec_heu).run()
+                self.assertEqual(TC.topkNodesList(), [1, 2, 3])
+                self.assertEqual(TC.topkScoresList(), [1.0, 2 / 3, 2 / 3])
+
     def testTopHarmonicCloseness(self):
         CC = nk.centrality.HarmonicCloseness(self.L, False)
         CC.run()
