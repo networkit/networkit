@@ -147,6 +147,13 @@ class TestLinkprediction(unittest.TestCase):
 		VI.setGraph(self.L)
 		self.assertEqual(VI.run(0,7), 3.0)													
 
+	def testRunOnRaisesOnNodeAboveUpperBound(self):
+		G = nk.Graph(2)
+		G.addEdge(0, 1)
+		index = nk.linkprediction.CommonNeighborsIndex(G)
+		with self.assertRaisesRegex(ValueError, "Invalid node provided."):
+			index.runOn([(0, 2)])
+
 if __name__ == "__main__":
 	unittest.main()
 
