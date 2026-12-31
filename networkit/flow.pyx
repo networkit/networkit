@@ -16,10 +16,10 @@ cdef extern from "<networkit/flow/EdmondsKarp.hpp>":
 
 	cdef cppclass _EdmondsKarp "NetworKit::EdmondsKarp"(_Algorithm):
 		_EdmondsKarp(const _Graph &graph, node source, node sink) except +
-		edgeweight getMaxFlow() const
+		edgeweight getMaxFlow() except +
 		vector[node] getSourceSet() except +
 		edgeweight getFlow(node u, node v) except +
-		edgeweight getFlow(edgeid eid) const
+		edgeweight getFlow(edgeid eid) except +
 		vector[edgeweight] getFlowVector() except +
 
 cdef class EdmondsKarp(Algorithm):
