@@ -124,6 +124,43 @@ class TestMatching(unittest.TestCase):
 		m1.unmatch(0,2)
 		self.assertTrue(m1.isUnmatched(0))
 
+	def testBMatchingHoleGraph(self):
+		H = nk.Graph(6)
+		H.addEdge(4, 5)
+		H.addEdge(2, 3)
+		H.removeNode(0)
+		H.removeNode(1)
+		M = nk.matching.BMatching(H, [1] * H.upperNodeIdBound())
+		M.match(4, 5)
+		self.assertTrue(M.areMatched(4, 5))
+		self.assertTrue(M.isProper())
+		self.assertEqual(M.size(), 1)
+		M.unmatch(4, 5)
+		self.assertTrue(M.isUnmatched(4))
+
+	def testBMatchingRaisesOnInvalidInput(self):
+		H = nk.Graph(6)
+		H.removeNode(0)
+		with self.assertRaisesRegex(ValueError, "upperNodeIdBound"):
+			nk.matching.BMatching(H, [1] * H.numberOfNodes())
+		M = nk.matching.BMatching(H, [1] * H.upperNodeIdBound())
+		for call in (lambda: M.match(0, 1), lambda: M.unmatch(0, 1),
+				lambda: M.isUnmatched(0), lambda: M.areMatched(0, 1)):
+			with self.assertRaisesRegex(ValueError, "not in the graph"):
+				call()
+
+		G = nk.Graph(3)
+		G.addEdge(0, 1)
+		G.addEdge(0, 2)
+		B = nk.matching.BMatching(G, [1, 1, 1])
+		B.match(0, 1)
+		with self.assertRaisesRegex(ValueError, "b-value"):
+			B.match(0, 2)
+
+		empty = nk.matching.BMatching()
+		with self.assertRaisesRegex(RuntimeError, "not initialized"):
+			empty.match(0, 1)
+
 	# Test constructor passing int (BSuitorMatching)
 	def testBSuitorMatchingInt(self):
 		G = nk.readGraph("input/lesmis.graph")

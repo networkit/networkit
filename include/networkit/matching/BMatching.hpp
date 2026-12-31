@@ -23,7 +23,7 @@ class BMatching {
 public:
     /**
      * @brief WARNING: This contructor is required for Python and should not be used as the
-     * BMatching is not correctly initialized.
+     * BMatching is not correctly initialized. Calling its methods throws std::logic_error.
      *
      */
     BMatching() = default;
@@ -33,6 +33,7 @@ public:
      *
      * @param G The graph
      * @param b b values for all nodes
+     * @throws std::invalid_argument if @a b has fewer than @a G.upperNodeIdBound() entries.
      */
     BMatching(const Graph &G, const std::vector<count> &b);
 
@@ -40,6 +41,7 @@ public:
      * Checks whether this is a proper b-matching.
      *
      * @return bool
+     * @throws std::logic_error if this BMatching was default-constructed.
      */
     bool isProper() const;
 
@@ -48,6 +50,9 @@ public:
      *
      * @param u
      * @param v
+     * @throws std::logic_error if this BMatching was default-constructed.
+     * @throws std::invalid_argument if @a u or @a v is not in the graph, or if matching them
+     * exceeds their b-values.
      */
     void match(node u, node v);
 
@@ -56,6 +61,8 @@ public:
      *
      * @param u
      * @param v
+     * @throws std::logic_error if this BMatching was default-constructed.
+     * @throws std::invalid_argument if @a u or @a v is not in the graph.
      */
     void unmatch(node u, node v);
 
@@ -64,6 +71,8 @@ public:
      *
      * @param u
      * @return bool
+     * @throws std::logic_error if this BMatching was default-constructed.
+     * @throws std::invalid_argument if @a u is not in the graph.
      */
     bool isUnmatched(node u) const;
 
@@ -73,6 +82,8 @@ public:
      * @param u node.
      * @param v node.
      * @return bool
+     * @throws std::logic_error if this BMatching was default-constructed.
+     * @throws std::invalid_argument if @a u or @a v is not in the graph.
      */
     bool areMatched(node u, node v) const;
 
@@ -80,6 +91,7 @@ public:
      * Get the number of edges in this b-matching.
      *
      * @return Number of edges in b-matching.
+     * @throws std::logic_error if this BMatching was default-constructed.
      */
     count size() const;
 
@@ -87,6 +99,7 @@ public:
      * Get total weight of edges in this b-matching.
      *
      * @return edgeweight
+     * @throws std::logic_error if this BMatching was default-constructed.
      */
     edgeweight weight() const;
 
@@ -106,7 +119,10 @@ public:
     void reset();
 
 protected:
-    const Graph *G;
+    void assureInitialized() const;
+    void checkNode(node u) const;
+
+    const Graph *G = nullptr;
     std::vector<count> b;
     std::vector<std::unordered_set<node>> matches;
 };
