@@ -564,6 +564,8 @@ cdef class SNAPGraphWriter(GraphWriter):
 	SNAPGraphWriter()
 	
 	Writes graphs in a format suitable for the Georgia Tech SNAP software: http://snap-graph.sourceforge.net/
+
+	Node ids are compacted to 0..numberOfNodes()-1.
 	"""
 
 	def __cinit__(self):

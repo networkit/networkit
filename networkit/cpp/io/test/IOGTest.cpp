@@ -2355,4 +2355,17 @@ TEST_F(IOGTest, testWriteReadNonContinuousDirectedEdgesIndexed) {
     }
 }
 
+TEST_F(IOGTest, testSNAPGraphWriterCompactsNodeIds) {
+    Graph G(4);
+    G.addEdge(1, 3);
+    G.removeNode(0);
+    G.removeNode(2);
+    const TestUtils::TemporaryDirectory directory;
+    const std::string path = directory.path("deleted_nodes.snap");
+    SNAPGraphWriter{}.write(G, path);
+    std::ifstream file(path);
+    const std::string contents{std::istreambuf_iterator<char>(file), {}};
+    EXPECT_EQ(contents, "p 2 1 u u 0\n1 0\n");
+}
+
 } /* namespace NetworKit */
