@@ -169,7 +169,7 @@ cdef extern from "<string_view>" namespace "std":
 # but it still names a concrete C++ type.
 cdef extern from "<networkit/graph/Graph.hpp>":
 	cdef cppclass _EdgeDoubleAttribute "NetworKit::Graph::EdgeDoubleAttribute":
-		double get(index i) const
+		double get(index i) except +
 		index size() const
 
 cdef class EdgeDoubleAttribute:
