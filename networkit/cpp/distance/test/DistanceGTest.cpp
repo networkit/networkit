@@ -1581,4 +1581,32 @@ TEST_P(DistanceGTest, testDynPrunedLandmarkLabelingBuildClique) {
     }
 }
 
+TEST_F(DistanceGTest, testSTSPSetSourceThrowsOnNodeAboveUpperBound) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    BidirectionalDijkstra dijkstra(G, 0, 1);
+    EXPECT_THAT([&]() -> void { dijkstra.setSource(2); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("source node not in the graph")));
+}
+
+TEST_F(DistanceGTest, testSTSPSetTargetThrowsOnNodeAboveUpperBound) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    BidirectionalDijkstra dijkstra(G, 0, 1);
+    EXPECT_THAT([&]() -> void { dijkstra.setTarget(2); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("target node not in the graph")));
+}
+
+TEST_F(DistanceGTest, testSTSPSetTargetsThrowsOnNodeAboveUpperBound) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    BidirectionalDijkstra dijkstra(G, 0, 1);
+    const std::vector<node> targets{1, 2};
+    EXPECT_THAT([&]() -> void { dijkstra.setTargets(targets.begin(), targets.end()); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("target node not in the graph")));
+}
+
 } /* namespace NetworKit */
