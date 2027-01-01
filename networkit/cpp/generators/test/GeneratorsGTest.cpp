@@ -12,6 +12,7 @@
 #include <fstream>
 #include <numbers>
 #include <numeric>
+#include <stdexcept>
 
 #include <networkit/generators/BarabasiAlbertGenerator.hpp>
 #include <networkit/generators/ChungLuGenerator.hpp>
@@ -1495,6 +1496,21 @@ TEST_F(GeneratorsGTest, testMocnikGeneratorBasic) {
     EXPECT_NEAR(G.numberOfEdges() * 1. / G.numberOfNodes(), std::pow(k, dim), 10000);
 }
 
+TEST_F(GeneratorsGTest, testMocnikGeneratorBasicThrowsOnZeroDimension) {
+    EXPECT_THAT([]() -> void { MocnikGeneratorBasic(0, 20, 2.0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("requires dim > 0")));
+}
+
+TEST_F(GeneratorsGTest, testMocnikGeneratorBasicThrowsOnZeroNodes) {
+    EXPECT_THAT([]() -> void { MocnikGeneratorBasic(2, 0, 2.0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("requires dim > 0")));
+}
+
+TEST_F(GeneratorsGTest, testMocnikGeneratorBasicThrowsOnDensityOne) {
+    EXPECT_THAT([]() -> void { MocnikGeneratorBasic(2, 20, 1.0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("requires dim > 0")));
+}
+
 TEST_F(GeneratorsGTest, testPowerLawDegreeSequenceFromDegreeSequence) {
     std::vector<double> inputVector = {2, 4, 3, 2, 1, 6};
     double sum = 0.0;
@@ -1523,5 +1539,14 @@ TEST_F(GeneratorsGTest, testPowerLawDegreeSequenceFromGraph) {
     EXPECT_EQ(PLDS.getMaximumDegree(), 100);
 }
 
+TEST_F(GeneratorsGTest, testDynamicHyperbolicGeneratorQuadtreeRadius) {
+    DynamicHyperbolicGenerator gen(50, 6, 3, 0.5, 0.1, 0.1);
+    gen.generate(1);
+    const Graph G = gen.getGraph();
+    EXPECT_EQ(G.numberOfNodes(), 50u);
+    EXPECT_GT(G.numberOfEdges(), 0u);
+}
+
 } // namespace
+
 } // namespace NetworKit

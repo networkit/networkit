@@ -35,6 +35,7 @@ public:
      * @param k Size of the group of nodes
      * @param countGroupNodes if nodes inside the group should be counted in the
      * centrality score.
+     * @throws std::runtime_error if @a k is 0 or larger than the number of nodes.
      */
     GroupDegree(const Graph &G, count k = 1, bool countGroupNodes = true);
 

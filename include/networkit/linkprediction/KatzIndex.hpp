@@ -75,6 +75,11 @@ public:
     // Overriding this method is necessary as the implementation of the Katz index makes use
     // of caching. This makes run() not thread-safe. To still achieve performance gains
     // we split the nodePairs into subsets and create a new Katz instance for every subset.
+    /**
+     * @throws std::logic_error if no graph is set.
+     * @throws std::invalid_argument if the graph is directed or a node-pair
+     * contains a node that is not in the graph.
+     */
     std::vector<LinkPredictor::prediction>
     runOn(std::vector<std::pair<node, node>> nodePairs) override;
 };

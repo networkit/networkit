@@ -1234,6 +1234,11 @@ cdef class MocnikGeneratorBasic(StaticGraphGenerator):
 		Number of nodes in the graph.
 	k : float
 		Density parameter, determining the ratio of edges to nodes.
+
+	Raises
+	------
+	ValueError
+		If dim or n is 0, or if k is at most 1.
 	"""
 
 	def __cinit__(self, dim, n, k):

@@ -288,9 +288,10 @@ bool LouvainMapEquation::tryLocalMove(node u, SparseVector<double> &neighborClus
     double weightToCurrent = 0;
     const index currentCluster = result[u];
 
+    // vol is summed like weightedDegree(u, true), so that both are equal.
     G->forEdgesOf(u, [&](node, node v, edgeweight weight) {
-        vol += weight;
         if (u != v) {
+            vol += weight;
             const index neighborCluster = result[v];
             if (neighborCluster == currentCluster) {
                 weightToCurrent += weight;
@@ -301,7 +302,7 @@ bool LouvainMapEquation::tryLocalMove(node u, SparseVector<double> &neighborClus
             }
         } else {
             loop += weight;
-            vol += weight;
+            vol += 2 * weight;
         }
     });
 
