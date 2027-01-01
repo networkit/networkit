@@ -1184,6 +1184,13 @@ cdef class MocnikGenerator(StaticGraphGenerator):
 		Determines whether weights should be added to the edges;
 		in case of a hierarchical model, also a list of relative weights can be
 		provided. Default: False
+
+	Raises
+	------
+	ValueError
+		By the constructor if dim is less than 1. By generate() if there is no
+		layer, if n is less than 2 or k is not finite or at most 1 for a layer, or
+		if the lists differ in length.
 	"""
 
 	def __cinit__(self, dim, n, k, weighted=False):

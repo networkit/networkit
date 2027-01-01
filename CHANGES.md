@@ -38,6 +38,9 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
 - Link prediction
   - `ROCMetric.getCurve` and `PrecisionRecallMetric.getCurve` use exact integer ranks. Floating-point rounding could skip a score threshold and change the area under the curve.
 
+- Generators
+  - `MocnikGenerator::generate()` throws `std::invalid_argument` (Python: `ValueError`) if there is no layer, if a layer has less than 2 nodes or a `k` that is not finite or not greater than 1, or if the numbers of layers, `k` values and relative weights differ. Before, debug builds aborted and release builds went on with these values.
+
 - Numerics
   - `GaussSeidelRelaxation::relax()` throws `std::invalid_argument` if the matrix is not square, or if the right-hand side or the initial guess is transposed or does not have the dimension of the matrix. Before, it read out of bounds.
   - `GaussSeidelRelaxation::relax()` throws `std::runtime_error` if a row has a zero diagonal entry and a nonzero off-diagonal entry, or if a row is zero and its entry of the right-hand side is not. Before, it divided by zero and returned `inf` or `NaN`, and with the default `maxIterations` it could run without end. A zero row whose entry of the right-hand side is zero keeps the value of the initial guess; before, that entry of the result was `NaN`.

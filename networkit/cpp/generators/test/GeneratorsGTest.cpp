@@ -10,8 +10,10 @@
 
 #include <cmath>
 #include <fstream>
+#include <limits>
 #include <numbers>
 #include <numeric>
+#include <stdexcept>
 
 #include <networkit/generators/BarabasiAlbertGenerator.hpp>
 #include <networkit/generators/ChungLuGenerator.hpp>
@@ -1479,6 +1481,25 @@ TEST_F(GeneratorsGTest, testMocnikGenerator) {
     EXPECT_FALSE(G.isEmpty());
     EXPECT_EQ(G.numberOfNodes(), n);
     EXPECT_NEAR(G.numberOfEdges() * 1. / G.numberOfNodes(), std::pow(k, dim), 20000);
+}
+
+TEST_F(GeneratorsGTest, testMocnikGeneratorThrowsOnInvalidParameters) {
+    const auto expectThrow = [](MocnikGenerator generator, const char *message) {
+        EXPECT_THAT([&]() -> void { generator.generate(); },
+                    ThrowsMessage<std::invalid_argument>(HasSubstr(message)));
+    };
+    using Nodes = std::vector<count>;
+    using Values = std::vector<double>;
+
+    expectThrow(MocnikGenerator(0, 10, 2.0), "requires dim > 0");
+    expectThrow(MocnikGenerator(2, Nodes{}, 2.0), "at least one layer");
+    expectThrow(MocnikGenerator(2, 0, 2.0), "requires n > 1");
+    expectThrow(MocnikGenerator(2, Nodes{10, 1}, 2.0), "requires n > 1");
+    expectThrow(MocnikGenerator(2, 10, 1.0), "finite k > 1");
+    expectThrow(MocnikGenerator(2, 10, std::numeric_limits<double>::quiet_NaN()), "finite k > 1");
+    expectThrow(MocnikGenerator(2, 10, std::numeric_limits<double>::infinity()), "finite k > 1");
+    expectThrow(MocnikGenerator(2, Nodes{10, 5}, Values{2.0}), "one k for each layer");
+    expectThrow(MocnikGenerator(2, 10, 2.0, Values{1.0, 2.0}), "one relative weight");
 }
 
 TEST_F(GeneratorsGTest, testMocnikGeneratorBasic) {

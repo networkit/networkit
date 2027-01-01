@@ -140,6 +140,13 @@ public:
     MocnikGenerator(count dim, std::vector<count> ns, std::vector<double> ks,
                     std::vector<double> weighted);
 
+    /**
+     * Generate the graph.
+     *
+     * @throws std::invalid_argument if the dimension is 0, if there is no layer, if a layer has
+     *     less than 2 nodes or a density parameter that is not finite or not greater than 1, or if
+     *     the numbers of layers, density parameters and relative weights differ.
+     */
     Graph generate() override;
 };
 
