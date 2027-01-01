@@ -49,6 +49,11 @@ cdef class Node2Vec(Algorithm):
 		The number of walks per node.
 	D: int
 		The dimension of the calculated embedding. 
+
+	Raises
+	------
+	ValueError
+		If L, N or D is 0.
 	"""
 
 	cdef Graph _G

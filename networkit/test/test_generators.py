@@ -275,6 +275,9 @@ class TestGraph(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "no finite positive target radius"):
             nk.generators.HyperbolicGenerator(200, 10, 3, 2.0)
 
+    def testMocnikGeneratorBasicRaisesOnDensityOne(self):
+        with self.assertRaisesRegex(ValueError, "requires dim > 0"):
+            nk.generators.MocnikGeneratorBasic(2, 20, 1.0)
 
 if __name__ == "__main__":
     unittest.main()

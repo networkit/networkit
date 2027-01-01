@@ -57,6 +57,7 @@ public:
      * @param dimension Defines how many rows and columns this matrix has.
      * @param triplets The nonzero elements.
      * @param zero The zero element (default is 0.0).
+     * @throws std::invalid_argument if a triplet lies outside the matrix.
      */
     DenseMatrix(count dimension, const std::vector<Triplet> &triplets, double zero = 0.0);
 
@@ -67,6 +68,7 @@ public:
      * @param nCols Defines how many columns this matrix has.
      * @param triplets The nonzero elements.
      * @param zero The zero element (default is 0.0).
+     * @throws std::invalid_argument if a triplet lies outside the matrix.
      */
     DenseMatrix(count nRows, count nCols, const std::vector<Triplet> &triplets, double zero = 0.0);
 
