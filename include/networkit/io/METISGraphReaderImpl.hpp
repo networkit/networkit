@@ -77,6 +77,8 @@ GraphT GenericMETISGraphReader<GraphT>::read(std::string_view path) {
     count u = 0; // begin with 0
     count edgeCounter = 0;
     count selfLoops = 0;
+    // lastSource[v] is the last node whose adjacency list contained v, to detect parallel edges.
+    std::vector<count> lastSource(n, none);
 
     // Adds the edge from u to the 1-based METIS node id metisV, returns false if it is skipped.
     const auto addEdge = [&](NodeT metisV, EdgeWeightT weight) -> bool {
@@ -95,11 +97,11 @@ GraphT GenericMETISGraphReader<GraphT>::read(std::string_view path) {
             ++edgeCounter;
             ++selfLoops;
         }
-        if (!G.addPartialEdge(unsafe, static_cast<NodeT>(u), v, weight, 0, true)) {
+        if (std::exchange(lastSource[v], u) == u) {
             WARN("Not adding edge ", u, "-", v, " since it is already present.");
             return false;
         }
-        return true;
+        return G.addPartialEdge(unsafe, static_cast<NodeT>(u), v, weight);
     };
 
     while (parser.hasNext() && u < n) {
