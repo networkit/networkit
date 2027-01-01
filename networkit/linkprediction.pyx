@@ -103,6 +103,13 @@ cdef class LinkPredictor:
 		list(tuple(int, int))
 			A list of pairs containing all currently unconnected node-pairs as the first elements 
 			and the corresponding scores as the second elements. The list is sorted ascendingly by node-pair.
+
+		Raises
+		------
+		RuntimeError
+			If no graph is set.
+		ValueError
+			If the graph is directed.
 		"""
 		return move(self._this.runAll())
 
@@ -126,6 +133,13 @@ cdef class LinkPredictor:
 		list(tuple(int, float))
 			A list of pairs containing the given node-pair as the first element and it's corresponding score 
 			as the second element. The list is sorted ascendingly by node-pair.
+
+		Raises
+		------
+		RuntimeError
+			If no graph is set.
+		ValueError
+			If the graph is directed or a node-pair contains a node that is not in the graph.
 		"""
 		return move(self._this.runOn(nodePairs))
 

@@ -6,6 +6,7 @@
  */
 
 #include <algorithm>
+#include <stdexcept>
 
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/auxiliary/Parallel.hpp>
@@ -24,8 +25,23 @@ void LinkPredictor::setGraph(const Graph &newGraph) {
     validCache = false;
 }
 
+void LinkPredictor::validateNodePairs(const std::vector<std::pair<node, node>> &nodePairs) const {
+    if (G == nullptr) {
+        throw std::logic_error("Set a graph first.");
+    } else if (G->isDirected()) {
+        throw std::invalid_argument("Only undirected graphs accepted.");
+    }
+    for (const auto &pair : nodePairs) {
+        if (!G->hasNode(pair.first) || !G->hasNode(pair.second)) {
+            throw std::invalid_argument("Invalid node provided.");
+        }
+    }
+}
+
 std::vector<LinkPredictor::prediction>
 LinkPredictor::runOn(std::vector<std::pair<node, node>> nodePairs) {
+    // run() would throw inside the parallel region, which terminates the program
+    validateNodePairs(nodePairs);
     std::vector<prediction> predictions(nodePairs.size());
     Aux::Parallel::sort(nodePairs.begin(), nodePairs.end());
 #pragma omp parallel for schedule(dynamic) shared(predictions)
@@ -50,6 +66,9 @@ double LinkPredictor::run(node u, node v) {
 }
 
 std::vector<LinkPredictor::prediction> LinkPredictor::runAll() {
+    if (G == nullptr) {
+        throw std::logic_error("Set a graph first.");
+    }
     std::vector<std::pair<node, node>> nodePairs;
     // Exclude all node-pairs that are already connected and ensure u != v for all node-pairs (u,
     // v).
