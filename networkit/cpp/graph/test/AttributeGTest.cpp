@@ -460,23 +460,25 @@ TEST_F(AttributeGTest, testDeleteOtherNode) {
 
     graph.removeNode(1);
 
-    // Debug builds reject the node when indexing, release builds when reading the value.
+    // Debug builds check that the node exists, release builds only that its value is valid.
 #ifdef NDEBUG
-    const std::string message = "Invalid attribute value";
+    const char *const message = "Invalid attribute value";
 #else
-    const std::string message = "This node does not exist";
+    const char *const message = "This node does not exist";
 #endif // NDEBUG
-    auto read = [&](node u) { static_cast<void>(static_cast<node>(nodeAttr[u])); };
 
     EXPECT_EQ(nodeAttr[0], 0);
-    EXPECT_THAT([&] { read(1); }, ThrowsMessage<std::runtime_error>(HasSubstr(message)));
+    EXPECT_THAT([&]() -> void { nodeAttr.get(1); },
+                ThrowsMessage<std::runtime_error>(HasSubstr(message)));
     EXPECT_EQ(nodeAttr[2], 2);
     std::cout << nodeAttr[2] << "\n";
 
     graph.removeNode(0);
 
-    EXPECT_THAT([&] { read(0); }, ThrowsMessage<std::runtime_error>(HasSubstr(message)));
-    EXPECT_THAT([&] { read(1); }, ThrowsMessage<std::runtime_error>(HasSubstr(message)));
+    EXPECT_THAT([&]() -> void { nodeAttr.get(0); },
+                ThrowsMessage<std::runtime_error>(HasSubstr(message)));
+    EXPECT_THAT([&]() -> void { nodeAttr.get(1); },
+                ThrowsMessage<std::runtime_error>(HasSubstr(message)));
     EXPECT_EQ(nodeAttr[2], 2);
 }
 
