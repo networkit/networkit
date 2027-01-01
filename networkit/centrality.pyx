@@ -681,10 +681,6 @@ cdef class DynBetweennessOneNode(Algorithm, DynAlgorithm):
 		self._G = G
 		self._this = new _DynBetweennessOneNode(G._this, node)
 
-	# this is necessary so that the C++ object gets properly garbage collected
-	def __dealloc__(self):
-		del self._this
-
 	def getDistance(self, u, v):
 		""" 
 		getDistance(u, v)

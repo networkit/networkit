@@ -1539,6 +1539,14 @@ TEST_F(GeneratorsGTest, testPowerLawDegreeSequenceFromGraph) {
     EXPECT_EQ(PLDS.getMaximumDegree(), 100);
 }
 
+TEST_F(GeneratorsGTest, testDynamicHyperbolicGeneratorQuadtreeRadius) {
+    DynamicHyperbolicGenerator gen(50, 6, 3, 0.5, 0.1, 0.1);
+    gen.generate(1);
+    const Graph G = gen.getGraph();
+    EXPECT_EQ(G.numberOfNodes(), 50u);
+    EXPECT_GT(G.numberOfEdges(), 0u);
+}
+
 TEST_F(GeneratorsGTest, testHyperbolicGeneratorThrowsOnInfiniteRadius) {
     EXPECT_THAT([]() -> void { HyperbolicGenerator(2000, 10, 3, 2.0); },
                 ThrowsMessage<std::runtime_error>(HasSubstr("no finite positive target radius")));
