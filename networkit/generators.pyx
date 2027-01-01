@@ -450,7 +450,8 @@ cdef class ChungLuGenerator(StaticGraphGenerator):
 	Parameters
 	----------
 	degreeSequence : list(float)
-		Input degree sequence used to generate the graph.
+		Input degree sequence used to generate the graph. A sequence with fewer than two entries
+		gives a graph without edges.
 	"""
 
 	def __cinit__(self, vector[count] degreeSequence):
