@@ -28,6 +28,9 @@
 
 namespace NetworKit {
 
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
+
 class GraphToolsGTest : public testing::TestWithParam<std::pair<bool, bool>> {
 protected:
     bool weighted() const noexcept;
@@ -2721,6 +2724,19 @@ TEST_F(GraphToolsGTest, testRandomNodesDeletedNodes) {
             EXPECT_TRUE(G.hasNode(u));
         }
     }
+}
+
+TEST_F(GraphToolsGTest, testRandomNeighborThrowsOnDeletedNode) {
+    Graph G(2);
+    G.removeNode(1);
+    EXPECT_THAT([&]() -> void { GraphTools::randomNeighbor(G, 1); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("node is not in the graph")));
+}
+
+TEST_F(GraphToolsGTest, testRandomNeighborThrowsOnNodeAboveUpperBound) {
+    const Graph G(2);
+    EXPECT_THAT([&]() -> void { GraphTools::randomNeighbor(G, 2); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("node is not in the graph")));
 }
 
 } // namespace NetworKit
