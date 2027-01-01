@@ -627,6 +627,19 @@ class TestGraph(unittest.TestCase):
                 self.assertEqual(G.numberOfEdges(), 0)
                 G.forNodePairs(lambda u, v: self.assertFalse(G.hasEdge(u, v)))
 
+    def testRemoveAllEdgesWithSelfLoops(self):
+        for directed in [True, False]:
+            for weighted in [True, False]:
+                G = nk.Graph(1, weighted=weighted, directed=directed)
+                G.addEdge(0, 0)
+
+                G.removeAllEdges()
+                self.assertEqual(G.numberOfSelfLoops(), 0)
+                self.assertEqual(G.numberOfEdges(), 0)
+
+                G.removeSelfLoops()
+                self.assertEqual(G.numberOfEdges(), 0)
+
     def testRemoveSelfLoops(self):
         for directed in [True, False]:
             for weighted in [True, False]:
