@@ -40,6 +40,7 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
 
 - Link prediction
   - `ROCMetric.getCurve` and `PrecisionRecallMetric.getCurve` use exact integer ranks. Floating-point rounding could skip a score threshold and change the area under the curve.
+  - `AlgebraicDistanceIndex` keeps the loads of isolated nodes. Before, they became NaN, so every distance to an isolated node was 0.
 
 - Numerics
   - `GaussSeidelRelaxation::relax()` throws `std::invalid_argument` if the matrix is not square, or if the right-hand side or the initial guess is transposed or does not have the dimension of the matrix. Before, it read out of bounds.
