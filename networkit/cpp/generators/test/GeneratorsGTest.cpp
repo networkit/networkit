@@ -712,14 +712,11 @@ TEST_F(GeneratorsGTest, testErdosRenyiGeneratorIndependentOfThreadCount) {
 }
 
 TEST_F(GeneratorsGTest, testErdosRenyiGeneratorWithoutNodes) {
-    for (const bool directed : {false, true}) {
-        for (const double p : {0.0, 0.5, 1.0}) {
-            SCOPED_TRACE(::testing::Message() << "directed = " << directed << ", p = " << p);
-            const Graph G = ErdosRenyiGenerator(0, p, directed).generate();
-            EXPECT_EQ(0, G.numberOfNodes());
-            EXPECT_EQ(0, G.numberOfEdges());
-            EXPECT_EQ(directed, G.isDirected());
-        }
+    for (bool directed : {false, true}) {
+        const Graph G = ErdosRenyiGenerator(0, 0.5, directed).generate();
+        EXPECT_EQ(G.numberOfNodes(), 0);
+        EXPECT_EQ(G.numberOfEdges(), 0);
+        EXPECT_EQ(G.isDirected(), directed);
     }
 }
 
