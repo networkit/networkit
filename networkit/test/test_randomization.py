@@ -173,5 +173,12 @@ class TestRandomization(unittest.TestCase):
             G2 = algo.getGraph()
             check_graphs(G, G2)
 
+class TestCurveballInput(unittest.TestCase):
+	def testCurveballRejectsSelfLoops(self):
+		G = nk.Graph(1)
+		G.addEdge(0, 0)
+		with self.assertRaisesRegex(ValueError, "^Curveball does not support graphs with self-loops$"):
+			nk.randomization.Curveball(G)
+
 if __name__ == "__main__":
     unittest.main()

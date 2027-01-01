@@ -43,6 +43,9 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
   - `GaussSeidelRelaxation::relax()` throws `std::runtime_error` if a row has a zero diagonal entry and a nonzero off-diagonal entry, or if a row is zero and its entry of the right-hand side is not. Before, it divided by zero and returned `inf` or `NaN`, and with the default `maxIterations` it could run without end. A zero row whose entry of the right-hand side is zero keeps the value of the initial guess; before, that entry of the result was `NaN`.
   - `GaussSeidelRelaxation::relax()` compares the absolute residual with the tolerance if the right-hand side is zero. Before, the relative residual was `inf` or `NaN`, so the solver ran until `maxIterations` or until the iterate was exactly zero.
 
+- Randomization
+  - `Curveball` throws `std::invalid_argument` (Python: `ValueError`) for graphs with self-loops.
+
 ## Changes in NetworKit 11.0
 
 ### Function/Class removed

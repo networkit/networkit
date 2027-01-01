@@ -356,6 +356,13 @@ cdef class Curveball(Algorithm):
 	G : networkit.Graph
 		The graph to be randomized. For a given degree sequence, e.g.
 		generators.HavelHakimi can be used to obtain this graph.
+		G must have no self-loops. GlobalCurveball supports self-loops
+		in unweighted directed graphs with ``allowSelfLoops=True``.
+
+	Raises
+	------
+	ValueError
+		If G contains self-loops.
 	"""
 	def __cinit__(self, G):
 		if isinstance(G, Graph):
