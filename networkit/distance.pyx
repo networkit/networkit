@@ -557,6 +557,11 @@ cdef class Eccentricity:
 		-------
 		tuple(int, float)
 			First index is the farthest node v from u, and the second index is the length of the shortest path from u to v.
+
+		Raises
+		------
+		ValueError
+			If v is not in the graph.
 		"""
 		return getValue(G._this, v)
 
