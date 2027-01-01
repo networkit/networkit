@@ -4,13 +4,18 @@
  *  Authors: Andreas Scharf (andreas.b.scharf@gmail.com)
  *
  */
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <networkit/graph/Graph.hpp>
 #include <networkit/simulation/EpidemicSimulationSEIR.hpp>
 
 #include <array>
+#include <stdexcept>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class EpidemicSimulationSEIRTest : public ::testing::Test {
 protected:
@@ -309,5 +314,30 @@ TEST_F(EpidemicSimulationSEIRTest, testStartNoneChoosesRandomNode) {
     EXPECT_EQ(SEIR[2], 1);
     EXPECT_EQ(SEIR[3], 0);
     expectTotal(SEIR, 4);
+}
+
+TEST_F(EpidemicSimulationSEIRTest, testThrowsOnEmptyGraph) {
+    const Graph G;
+    EpidemicSimulationSEIR sim(G, 5, 0.5, 2, 2, none);
+    EXPECT_THAT([&]() -> void { sim.run(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("start node is not in the graph")));
+}
+
+TEST_F(EpidemicSimulationSEIRTest, testThrowsOnDeletedStartNode) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.removeNode(2);
+    EpidemicSimulationSEIR sim(G, 5, 0.5, 2, 2, 2);
+    EXPECT_THAT([&]() -> void { sim.run(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("start node is not in the graph")));
+}
+
+TEST_F(EpidemicSimulationSEIRTest, testThrowsOnStartNodeAboveUpperBound) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.removeNode(2);
+    EpidemicSimulationSEIR sim(G, 5, 0.5, 2, 2, 3);
+    EXPECT_THAT([&]() -> void { sim.run(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("start node is not in the graph")));
 }
 } // namespace NetworKit
