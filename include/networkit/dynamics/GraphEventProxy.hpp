@@ -33,6 +33,11 @@ public:
 
     void registerObserver(GraphEventHandler *observer);
 
+    /**
+     * Removes one registration of @a observer. Does nothing if @a observer is not registered.
+     */
+    void unregisterObserver(GraphEventHandler *observer);
+
     node addNode();
 
     void removeNode(node u);

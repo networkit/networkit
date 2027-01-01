@@ -7,9 +7,11 @@
 
 #include <networkit/dynamics/GraphEventProxy.hpp>
 
+#include <algorithm>
+
 namespace NetworKit {
 
-GraphEventProxy::GraphEventProxy() {}
+GraphEventProxy::GraphEventProxy() : G(nullptr) {}
 
 GraphEventProxy::GraphEventProxy(Graph &G) {
     this->G = &G;
@@ -76,6 +78,13 @@ void GraphEventProxy::timeStep() {
 
 void GraphEventProxy::registerObserver(GraphEventHandler *observer) {
     this->observers.push_back(observer);
+}
+
+void GraphEventProxy::unregisterObserver(GraphEventHandler *observer) {
+    auto it = std::find(this->observers.begin(), this->observers.end(), observer);
+    if (it != this->observers.end()) {
+        this->observers.erase(it);
+    }
 }
 
 } /* namespace NetworKit */

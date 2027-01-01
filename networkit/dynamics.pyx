@@ -228,6 +228,11 @@ cdef class DGSWriter:
 			A list of graph events.
 		path : str
 			File to write the stream to.
+
+		Raises
+		------
+		RuntimeError
+			If the file cannot be opened.
 		"""
 		cdef vector[_GraphEvent] _stream
 		for ev in stream:
@@ -421,6 +426,12 @@ cdef class GraphUpdater:
 		----------
 		stream : list(networkit.dynamics.GraphEvent)
 			A list of graph events.
+
+		Raises
+		------
+		ValueError
+			If an event references a node or an edge that is not in the graph, or restores a node
+			that is not deleted.
 		"""
 
 		cdef vector[_GraphEvent] _stream
