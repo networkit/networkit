@@ -47,13 +47,13 @@ void GraphDifference::run() {
                 while (u > updatedUpperNodeIdBound) {
                     // add and remove the same node immediately until we reach
                     // the desired node id.
-                    nodeEvents.emplace_back(GraphEvent::NODE_ADDITION);
+                    nodeEvents.emplace_back(GraphEvent::NODE_ADDITION, updatedUpperNodeIdBound);
                     nodeEvents.emplace_back(GraphEvent::NODE_REMOVAL, updatedUpperNodeIdBound);
                     ++updatedUpperNodeIdBound;
                 }
 
                 // add the actually wanted node.
-                nodeEvents.emplace_back(GraphEvent::NODE_ADDITION);
+                nodeEvents.emplace_back(GraphEvent::NODE_ADDITION, updatedUpperNodeIdBound);
                 ++updatedUpperNodeIdBound;
                 ++numNodeAdditions;
             }
