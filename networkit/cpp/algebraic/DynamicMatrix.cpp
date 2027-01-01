@@ -45,7 +45,11 @@ DynamicMatrix::DynamicMatrix(const count nRows, const count nCols,
                              const std::vector<Triplet> &triplets, const double zero)
     : graph(std::max(nRows, nCols), true, true), nRows(nRows), nCols(nCols), zero(zero) {
     for (size_t k = 0; k < triplets.size(); ++k) {
-        assert(triplets[k].row < nRows && triplets[k].column < nCols);
+        if (triplets[k].row >= static_cast<index>(nRows)
+            || triplets[k].column >= static_cast<index>(nCols)) {
+            throw std::invalid_argument(
+                "DynamicMatrix: triplet out of range for the matrix dimensions");
+        }
         graph.addEdge(triplets[k].row, triplets[k].column, triplets[k].value);
     }
 }
