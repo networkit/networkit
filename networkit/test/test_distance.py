@@ -330,6 +330,15 @@ class TestDistance(unittest.TestCase):
 					algoDyn.updateBatch(batch)
 					self.assertIsInstance(algoDyn.modified(), bool)
 
+	def testPrunedLandmarkLabelingQueryRaisesOnDeletedNode(self):
+		g = nk.Graph(3)
+		g.addEdge(0, 1)
+		g.removeNode(2)
+		pll = nk.distance.PrunedLandmarkLabeling(g)
+		pll.run()
+		with self.assertRaisesRegex(ValueError, "not in the graph"):
+			pll.query(0, 2)
+
 	def testPrunedLandmarkLabeling(self):
 		for g in self.genERGraphs():
 			pll = nk.distance.PrunedLandmarkLabeling(g)

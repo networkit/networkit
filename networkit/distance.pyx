@@ -1773,6 +1773,11 @@ cdef class PrunedLandmarkLabeling(Algorithm):
 		-------
 		int
 			The shortest-path distances from the source node to the target node.
+
+		Raises
+		------
+		ValueError
+			If u or v is not in the graph.
 		"""
 		return (<_PrunedLandmarkLabeling*>(self._this)).query(u, v)
 
@@ -1826,6 +1831,11 @@ cdef class DynPrunedLandmarkLabeling(Algorithm, DynAlgorithm):
 		-------
 		int
 			The shortest-path distances from the source node to the target node.
+
+		Raises
+		------
+		ValueError
+			If u or v is not in the graph.
 		"""
 		return (<_DynPrunedLandmarkLabeling*>(self._this)).query(u, v)
 

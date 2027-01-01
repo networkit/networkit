@@ -1581,4 +1581,37 @@ TEST_P(DistanceGTest, testDynPrunedLandmarkLabelingBuildClique) {
     }
 }
 
+TEST_F(DistanceGTest, testPLLQueryThrowsOnDeletedNode) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.removeNode(2);
+    PrunedLandmarkLabeling pll(G);
+    pll.run();
+    EXPECT_THAT(
+        [&]() -> void { pll.query(0, 2); },
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("not in the graph")));
+}
+
+TEST_F(DistanceGTest, testPLLQueryThrowsOnNodeAboveUpperBound) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.removeNode(2);
+    PrunedLandmarkLabeling pll(G);
+    pll.run();
+    EXPECT_THAT(
+        [&]() -> void { pll.query(3, 0); },
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("not in the graph")));
+}
+
+TEST_F(DistanceGTest, testDynPLLQueryThrowsOnDeletedNode) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.removeNode(2);
+    DynPrunedLandmarkLabeling pll(G);
+    pll.run();
+    EXPECT_THAT(
+        [&]() -> void { pll.query(2, 0); },
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("not in the graph")));
+}
+
 } /* namespace NetworKit */

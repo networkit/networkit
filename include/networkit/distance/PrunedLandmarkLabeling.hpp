@@ -35,6 +35,7 @@ public:
      * @param v Target node.
      *
      * @return The shortest-path distance from @a u to @a v.
+     * @throws std::invalid_argument if u or v is not in the graph.
      */
     count query(node u, node v) const;
 
