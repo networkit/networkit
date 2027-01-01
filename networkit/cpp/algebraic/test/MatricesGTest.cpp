@@ -29,19 +29,7 @@ namespace NetworKit {
 
 namespace {
 
-using ::testing::HasSubstr;
-using ::testing::IsEmpty;
-using ::testing::ThrowsMessage;
-
 using ::testing::ElementsAre;
-using ::testing::HasSubstr;
-using ::testing::IsEmpty;
-using ::testing::ThrowsMessage;
-
-using ::testing::HasSubstr;
-using ::testing::IsEmpty;
-using ::testing::ThrowsMessage;
-
 using ::testing::HasSubstr;
 using ::testing::IsEmpty;
 using ::testing::ThrowsMessage;
@@ -792,6 +780,20 @@ TYPED_TEST(MatricesGTest, testMatrixAssignmentOperator) {
 
     mat(2, 3) = 4;
     EXPECT_TRUE(mat == mat_plus_one);
+}
+
+TYPED_TEST(MatricesGTest, testTripletConstructorThrowsOnRowOutOfRange) {
+    using Matrix = typename TestFixture::Matrix;
+    const std::vector<Triplet> triplets{{2, 0, 1.0}};
+    EXPECT_THAT([&]() -> void { Matrix(2, 3, triplets); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("triplet out of range")));
+}
+
+TYPED_TEST(MatricesGTest, testTripletConstructorThrowsOnColumnOutOfRange) {
+    using Matrix = typename TestFixture::Matrix;
+    const std::vector<Triplet> triplets{{0, 3, 1.0}};
+    EXPECT_THAT([&]() -> void { Matrix(2, 3, triplets); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("triplet out of range")));
 }
 
 TYPED_TEST(MatricesGTest, LaplacianMatrixRemoveNode) {

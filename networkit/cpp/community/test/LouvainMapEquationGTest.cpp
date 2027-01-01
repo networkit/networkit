@@ -89,4 +89,15 @@ TEST_F(MapEquationGTest, testLocalMove) {
     EXPECT_EQ(partition.getSubsets(), groundTruth.getSubsets());
 }
 
+TEST_F(MapEquationGTest, testSelfLoopWithInexactSum) {
+    // (49.54350870919409 + w) + w and 49.54350870919409 + 2 * w differ in the last bit.
+    Graph G(3, true);
+    G.addEdge(0, 1, 49.54350870919409);
+    G.addEdge(0, 0, 44.949106478873816);
+    G.addEdge(1, 2, 1.0);
+    LouvainMapEquation mapequation(G, false, 32, "relaxmap");
+    mapequation.run();
+    EXPECT_EQ(mapequation.getPartition().numberOfSubsets(), 1);
+}
+
 } // namespace NetworKit

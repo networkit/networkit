@@ -539,4 +539,33 @@ TEST_F(GraphBLASGTest, columnReductionTest) {
     EXPECT_EQ(-1, columnReduction[3]);
 }
 
+TEST_F(GraphBLASGTest, testMxMWithMoreColumnsThanRows) {
+    const CSRMatrix A(1, 1, std::vector<Triplet>{{0, 0, 1.0}});
+    const CSRMatrix B(1, 2, std::vector<Triplet>{{0, 0, 1.0}, {0, 1, 2.0}});
+    const CSRMatrix C = GraphBLAS::MxM<ArithmeticSemiring>(A, B);
+    ASSERT_EQ(C.numberOfColumns(), 2);
+    EXPECT_DOUBLE_EQ(C(0, 0), 1.0);
+    EXPECT_DOUBLE_EQ(C(0, 1), 2.0);
+}
+
+TEST_F(GraphBLASGTest, testMxMIntoMatrixWithMoreColumnsThanRows) {
+    const CSRMatrix A(1, 1, std::vector<Triplet>{{0, 0, 1.0}});
+    const CSRMatrix B(1, 2, std::vector<Triplet>{{0, 0, 1.0}, {0, 1, 2.0}});
+    CSRMatrix C(1, 2, std::vector<Triplet>{});
+    GraphBLAS::MxM<ArithmeticSemiring>(A, B, C);
+    ASSERT_EQ(C.numberOfColumns(), 2);
+    EXPECT_DOUBLE_EQ(C(0, 0), 1.0);
+    EXPECT_DOUBLE_EQ(C(0, 1), 2.0);
+}
+
+TEST_F(GraphBLASGTest, testMxMWithAccumulatorAndMoreColumnsThanRows) {
+    const CSRMatrix A(1, 1, std::vector<Triplet>{{0, 0, 1.0}});
+    const CSRMatrix B(1, 2, std::vector<Triplet>{{0, 0, 1.0}, {0, 1, 2.0}});
+    CSRMatrix C(1, 2, std::vector<Triplet>{});
+    GraphBLAS::MxM<ArithmeticSemiring>(A, B, C, [](double x, double y) -> double { return x + y; });
+    ASSERT_EQ(C.numberOfColumns(), 2);
+    EXPECT_DOUBLE_EQ(C(0, 0), 1.0);
+    EXPECT_DOUBLE_EQ(C(0, 1), 2.0);
+}
+
 } /* namespace NetworKit */

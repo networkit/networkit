@@ -486,6 +486,21 @@ TEST_F(ConnectedComponentsGTest, testDynWeaklyConnectedComponentsTiny) {
     EXPECT_NE(dw.componentOfNode(3), dw.componentOfNode(0));
 }
 
+TEST_F(ConnectedComponentsGTest, testDynWeaklyConnectedComponentsRemoveAfterBidirectionalPair) {
+    Graph g(4, false, true);
+    g.addEdge(2, 3);
+    g.addEdge(3, 2);
+    DynWeaklyConnectedComponents dw(g);
+    dw.run();
+    g.addEdge(0, 1);
+    dw.update(GraphEvent(GraphEvent::EDGE_ADDITION, 0, 1, 0));
+
+    g.removeEdge(0, 1);
+    dw.update(GraphEvent(GraphEvent::EDGE_REMOVAL, 0, 1, 0));
+    EXPECT_EQ(3, dw.numberOfComponents());
+    EXPECT_NE(dw.componentOfNode(0), dw.componentOfNode(1));
+}
+
 TEST_F(ConnectedComponentsGTest, testDynWeaklyConnectedComponents) {
     auto G = KONECTGraphReader{}.read("input/foodweb-baydry.konect");
     DynWeaklyConnectedComponents dw(G);

@@ -502,6 +502,13 @@ class TestCentrality(unittest.TestCase):
 		self.assertEqual(dynOne.getSigmax(0,3), 1.0)
 		self.assertEqual(dynOne.getbcx(), 4.0)	"""
 
+    def testDynBetweennessOneNodeDealloc(self):
+        G = nk.Graph(3)
+        G.addEdge(0, 1)
+        dynOne = nk.centrality.DynBetweennessOneNode(G, 0)
+        dynOne.run()
+        del dynOne
+
     def testDynKatzCentrality(self):
         CL = nk.centrality.DynKatzCentrality(self.L, 9)
         CL.run()
@@ -1010,6 +1017,18 @@ class TestCentrality(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             nk.centrality.TopCloseness(nk.Graph(5), 0)
 
+    def testTopClosenessWithRemovedNode(self):
+        G = nk.Graph(4)
+        G.addEdge(1, 2)
+        G.addEdge(1, 3)
+        G.removeNode(0)
+
+        for first_heu, sec_heu in product((False, True), repeat=2):
+            with self.subTest(first_heu=first_heu, sec_heu=sec_heu):
+                TC = nk.centrality.TopCloseness(G, 3, first_heu, sec_heu).run()
+                self.assertEqual(TC.topkNodesList(), [1, 2, 3])
+                self.assertEqual(TC.topkScoresList(), [1.0, 2 / 3, 2 / 3])
+
     def testTopHarmonicCloseness(self):
         CC = nk.centrality.HarmonicCloseness(self.L, False)
         CC.run()
@@ -1073,6 +1092,12 @@ class TestCentralityParameterValidation(unittest.TestCase):
         with self.assertRaises(ValueError):
             nk.centrality.ApproxCloseness(G, 6, -1.0)
 
+    def testDynKatzRaisesOnZeroK(self):
+        G = nk.Graph(3)
+        G.addEdge(0, 1)
+        G.addEdge(1, 2)
+        with self.assertRaisesRegex(ValueError, "k must be between"):
+            nk.centrality.DynKatzCentrality(G, 0)
 
 if __name__ == "__main__":
     unittest.main()
