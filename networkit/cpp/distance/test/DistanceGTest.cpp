@@ -51,6 +51,8 @@
 namespace NetworKit {
 
 using ::testing::ElementsAre;
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class DistanceGTest : public testing::TestWithParam<std::pair<bool, bool>> {
 
@@ -977,8 +979,10 @@ TEST_F(DistanceGTest, testEffectiveDiameterDeletedNode) {
 TEST_F(DistanceGTest, testEffectiveDiameterInvalidRatio) {
     Graph G(2);
     G.addEdge(0, 1);
-    for (const double ratio : {0., -0.5, 1.5, std::numeric_limits<double>::quiet_NaN()}) {
-        EXPECT_THROW(EffectiveDiameter ed(G, ratio), std::invalid_argument) << "ratio " << ratio;
+    for (double ratio : {0., -0.5, 1.5, std::numeric_limits<double>::quiet_NaN()}) {
+        EXPECT_THAT([&]() -> void { EffectiveDiameter ed(G, ratio); },
+                    ThrowsMessage<std::invalid_argument>(HasSubstr("ratio must be in (0, 1]")))
+            << "ratio " << ratio;
     }
 }
 

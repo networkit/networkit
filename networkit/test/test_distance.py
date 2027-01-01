@@ -191,7 +191,7 @@ class TestDistance(unittest.TestCase):
 		self.assertEqual(algo.getEffectiveDiameter(), 4.0)
 
 	def testEffectiveDiameterInvalidRatio(self):
-		with self.assertRaises(ValueError):
+		with self.assertRaisesRegex(ValueError, r"ratio must be in \(0, 1\]"):
 			nk.distance.EffectiveDiameter(self.L, 1.5)
 
 	def testApproxEffectiveDiameter(self):
