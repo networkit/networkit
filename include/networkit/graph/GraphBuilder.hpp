@@ -161,6 +161,11 @@ public:
      */
     void setWeight(node u, node v, edgeweight ew) { setOutWeight(u, v, ew); }
     void setOutWeight(node u, node v, edgeweight ew);
+    /**
+     * Sets the weight of an in-edge; requires a weighted, directed graph builder.
+     *
+     * @throws std::invalid_argument if the builder is unweighted or undirected.
+     */
     void setInWeight(node u, node v, edgeweight ew);
 
     /**
@@ -173,6 +178,11 @@ public:
      */
     void increaseWeight(node u, node v, edgeweight ew) { increaseOutWeight(u, v, ew); }
     void increaseOutWeight(node u, node v, edgeweight ew);
+    /**
+     * Increases the weight of an in-edge; requires a weighted, directed graph builder.
+     *
+     * @throws std::invalid_argument if the builder is unweighted or undirected.
+     */
     void increaseInWeight(node u, node v, edgeweight ew);
 
     /**

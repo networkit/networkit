@@ -37,7 +37,8 @@ public:
     ChungLuGenerator(const std::vector<count> &degreeSequence);
 
     /**
-     * Generates graph with expected degree sequence seq.
+     * Generates graph with expected degree sequence seq. The graph has no edges if seq has fewer
+     * than two entries.
      */
     Graph generate() override;
 };

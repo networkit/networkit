@@ -56,18 +56,21 @@ public:
      * WARNING: closeness centrality of some nodes below the top-k could be equal
      * to the k-th closeness, we call them trail. Set the parameter includeTrail
      * to true to also include those nodes but consider that the resulting vector
-     * could be longer than k.
+     * could be longer than k. Rounding errors can leave out nodes of the trail.
      *
      * @param includeTrail Whether or not to include trail nodes.
      */
     std::vector<node> topkNodesList(bool includeTrail = false);
 
     /**
-     * Returns a list with the scores of the k nodes with highest closeness
+     * Returns a list with the scores of the k nodes with highest closeness.
+     * The scores are normalized and defined as for Closeness with ClosenessVariant::GENERALIZED,
+     * but can differ from it by rounding errors.
      * WARNING: closeness centrality of some nodes below the top-k could be equal
      * to the k-th closeness, we call them trail. Set the parameter includeTrail
      * to true to also include those centrality values but consider that the
-     * resulting vector could be longer than k.
+     * resulting vector could be longer than k. Rounding errors can leave out
+     * values of the trail.
      *
      * @param includeTrail Whether or not to include trail centrality value.
      */

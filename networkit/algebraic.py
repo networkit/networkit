@@ -114,15 +114,19 @@ def PageRankMatrix(G, damp=0.85):
 	Returns
 	-------
 	:py:class:`scipy.sparse.csr_matrix`
-		The N x N PageRank matrix of the graph. An empty graph returns a 0 x 0 matrix.
+		The N x N PageRank matrix of the graph, where N is `G.upperNodeIdBound()`. The rows and
+		columns of deleted nodes are zero. An empty graph returns a 0 x 0 matrix.
 	"""
 	n = G.numberOfNodes()
 	if n == 0:
 		return scipy.sparse.csr_matrix((0, 0))
 
 	A = adjacencyMatrix(G)
-	stochastify = scipy.sparse.lil_matrix((n,n))
+	size = G.upperNodeIdBound()
+	stochastify = scipy.sparse.lil_matrix((size,size))
+	teleport = np.zeros(size)
 	for v in G.iterNodes():
+		teleport[v] = (1 - damp) / n
 		neighbors = G.degree(v)
 		if neighbors == 0:
 			stochastify[v,v] = 0.0	# TODO: check correctness
@@ -134,9 +138,7 @@ def PageRankMatrix(G, damp=0.85):
 
 	dampened = stochastic * damp
 
-	teleport = scipy.sparse.identity(n, format="csr") * ((1 - damp) / n)
-
-	return dampened + teleport
+	return dampened + scipy.sparse.diags(teleport, format="csr")
 
 def symmetricEigenvectors(matrix, cutoff=-1, reverse=False):
 	"""
