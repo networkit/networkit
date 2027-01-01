@@ -71,6 +71,41 @@ class TestAlgebraic(unittest.TestCase):
 				self.assertEqual(matrix.shape, (0, 0))
 				self.assertEqual(matrix.nnz, 0)
 
+	def testPageRankMatrixWithDeletedNodes(self):
+		for directed in (False, True):
+			for deleted in ([2], [0, 5]):
+				with self.subTest(directed=directed, deleted=deleted):
+					G = nk.Graph(6, weighted=True, directed=directed)
+					for u in range(5):
+						G.addEdge(u, u + 1, u + 2)
+					for v in deleted:
+						G.removeNode(v)
+					matrix = nk.algebraic.PageRankMatrix(G)
+					self.assertIsInstance(matrix, scipy.sparse.csr_matrix)
+					matrix = matrix.toarray()
+					self.assertEqual(matrix.shape, (6, 6))
+					self.assertFalse(matrix[deleted].any())
+					self.assertFalse(matrix[:, deleted].any())
+
+					nodes = list(G.iterNodes())
+					compact = nk.graphtools.getCompactedGraph(G, dict(zip(nodes, range(len(nodes)))))
+					expected = nk.algebraic.PageRankMatrix(compact).toarray()
+					np.testing.assert_allclose(matrix[np.ix_(nodes, nodes)], expected)
+
+	def testPageRankMatrixWithDeletedLastNode(self):
+		G = nk.Graph(3)
+		G.addEdge(0, 1)
+		G.addEdge(1, 2)
+		G.removeNode(2)
+		matrix = nk.algebraic.PageRankMatrix(G).toarray()
+		np.testing.assert_allclose(matrix, [[0.075, 0.85, 0], [0.85, 0.075, 0], [0, 0, 0]])
+
+	def testSciPyPageRankWithDeletedNode(self):
+		G = nk.Graph(2)
+		G.removeNode(1)
+		scores = nk.centrality.SciPyPageRank(G, normalized=True).run().scores()
+		np.testing.assert_allclose(scores, [1.0])
+
 	def testAdjacencyEigenvector(self):
 		G = nk.readGraph("input/jazz2_directed.gml",nk.Format.GML)
 		eigen1 = nk.algebraic.adjacencyEigenvector(G, 1)

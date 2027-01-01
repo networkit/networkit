@@ -277,6 +277,9 @@ class TestGraph(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "finite k > 1"):
             nk.generators.MocnikGenerator(2, 10, 1).generate()
 
+    def testMocnikGeneratorBasicRaisesOnDensityOne(self):
+        with self.assertRaisesRegex(ValueError, "requires dim > 0"):
+            nk.generators.MocnikGeneratorBasic(2, 20, 1.0)
 
 if __name__ == "__main__":
     unittest.main()

@@ -39,6 +39,11 @@ cdef class EpidemicSimulationSEIR(Algorithm):
 		Infectious time.
 	zero : int
 		Starting node.
+
+	Raises
+	------
+	ValueError
+		From run(), if zero is not in the graph or the graph is empty.
 	"""
 	cdef Graph G
 	def __cinit__(self, Graph G, count tMax, double transP=0.5, count eTime=2, count iTime=7, node zero=none):

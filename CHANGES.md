@@ -21,6 +21,9 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
 - Community
   - `kCoreCommunityDetection` runs on all nodes with core number at least `k`. Before, it left out the nodes with a core number above the number of distinct core numbers, so it returned a partition of only a part of the k-core or raised `RuntimeError` for a `k` that has a core.
 
+- Graph
+  - `removeAllEdges()` resets the self-loop count, so a subsequent `removeSelfLoops()` leaves the edge count at zero.
+
 - GML I/O
   - `GMLGraphReader` now reads edge `weight` attributes and returns a weighted graph when they are present. Previously all weights were dropped. Reading a GML file throws `std::runtime_error` if an edge `weight` is not a finite number: `nan`, `inf`, a value that does not parse (such as `abc`), or a value out of range (such as `1e400`).
   - `GMLGraphWriter` now writes edge `weight` attributes for weighted graphs.
@@ -37,6 +40,7 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
 
 - Link prediction
   - `ROCMetric.getCurve` and `PrecisionRecallMetric.getCurve` use exact integer ranks. Floating-point rounding could skip a score threshold and change the area under the curve.
+  - `AlgebraicDistanceIndex` keeps the loads of isolated nodes. Before, they became NaN, so every distance to an isolated node was 0.
 
 - Generators
   - `MocnikGenerator::generate()` throws `std::invalid_argument` (Python: `ValueError`) if there is no layer, if a layer has less than 2 nodes or a `k` that is not finite or not greater than 1, or if the numbers of layers, `k` values and relative weights differ. Before, debug builds aborted and release builds went on with these values.
@@ -45,6 +49,7 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
   - `GaussSeidelRelaxation::relax()` throws `std::invalid_argument` if the matrix is not square, or if the right-hand side or the initial guess is transposed or does not have the dimension of the matrix. Before, it read out of bounds.
   - `GaussSeidelRelaxation::relax()` throws `std::runtime_error` if a row has a zero diagonal entry and a nonzero off-diagonal entry, or if a row is zero and its entry of the right-hand side is not. Before, it divided by zero and returned `inf` or `NaN`, and with the default `maxIterations` it could run without end. A zero row whose entry of the right-hand side is zero keeps the value of the initial guess; before, that entry of the result was `NaN`.
   - `GaussSeidelRelaxation::relax()` compares the absolute residual with the tolerance if the right-hand side is zero. Before, the relative residual was `inf` or `NaN`, so the solver ran until `maxIterations` or until the iterate was exactly zero.
+  - `ConjugateGradient::solve()` stops before a zero or non-finite divisor or an unrepresentable step can corrupt the solution. Check `SolverStatus::converged` before using the returned iterate. A zero right-hand side with zero residual now reports convergence.
 
 ## Changes in NetworKit 11.0
 

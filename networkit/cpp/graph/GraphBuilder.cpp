@@ -198,8 +198,9 @@ void GraphBuilder::setOutWeight(node u, node v, edgeweight ew) {
 }
 
 void GraphBuilder::setInWeight(node u, node v, edgeweight ew) {
-    assert(isWeighted());
-    assert(isDirected());
+    if (!isWeighted() || !isDirected()) {
+        throw std::invalid_argument("setInWeight requires a weighted directed graph builder");
+    }
     const index vi = indexInInEdgeArrayPerThread(u, v);
     if (vi != none) {
         inEdgeWeightsPerThread[omp_get_thread_num()][u % omp_get_max_threads()][vi] = ew;
@@ -223,8 +224,9 @@ void GraphBuilder::increaseOutWeight(node u, node v, edgeweight ew) {
 }
 
 void GraphBuilder::increaseInWeight(node u, node v, edgeweight ew) {
-    assert(isWeighted());
-    assert(isDirected());
+    if (!isWeighted() || !isDirected()) {
+        throw std::invalid_argument("increaseInWeight requires a weighted directed graph builder");
+    }
     const index vi = indexInInEdgeArrayPerThread(u, v);
     if (vi != none) {
         inEdgeWeightsPerThread[omp_get_thread_num()][u % omp_get_max_threads()][vi] += ew;

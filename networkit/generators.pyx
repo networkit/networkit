@@ -450,7 +450,8 @@ cdef class ChungLuGenerator(StaticGraphGenerator):
 	Parameters
 	----------
 	degreeSequence : list(float)
-		Input degree sequence used to generate the graph.
+		Input degree sequence used to generate the graph. A sequence with fewer than two entries
+		gives a graph without edges.
 	"""
 
 	def __cinit__(self, vector[count] degreeSequence):
@@ -1241,6 +1242,11 @@ cdef class MocnikGeneratorBasic(StaticGraphGenerator):
 		Number of nodes in the graph.
 	k : float
 		Density parameter, determining the ratio of edges to nodes.
+
+	Raises
+	------
+	ValueError
+		If dim or n is 0, or if k is at most 1.
 	"""
 
 	def __cinit__(self, dim, n, k):
