@@ -1,3 +1,5 @@
+#include <stdexcept>
+
 #include <networkit/auxiliary/Enforce.hpp>
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/io/MTXGraphReader.hpp>
@@ -24,6 +26,9 @@ Graph MTXGraphReader::read(std::string_view path) {
 
     while (current_edge.has_value()) {
         WeightedEdge e = current_edge.value();
+        if (e.u >= G.upperNodeIdBound() || e.v >= G.upperNodeIdBound()) {
+            throw std::runtime_error("Invalid MTX file: node id out of range.");
+        }
         G.addEdge(e.u, e.v, e.weight);
         current_edge = parser.getNext(weighted);
     }

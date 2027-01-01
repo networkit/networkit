@@ -591,6 +591,38 @@ TEST_F(IOGTest, testCoverReader) {
     EXPECT_EQ(1u, zeta[3].size());
 }
 
+TEST_F(IOGTest, testMTXGraphReaderThrowsOnNonNumericNodeId) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.writeFile(
+        "graph.mtx", "%%MatrixMarket matrix coordinate real general\n2 2 1\nx 2 1.0\n");
+    EXPECT_THAT([&]() -> void { MTXGraphReader{}.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("expected two node ids")));
+}
+
+TEST_F(IOGTest, testMTXGraphReaderThrowsOnNodeIdZero) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.writeFile(
+        "graph.mtx", "%%MatrixMarket matrix coordinate real general\n2 2 1\n0 2 1.0\n");
+    EXPECT_THAT([&]() -> void { MTXGraphReader{}.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("1-based")));
+}
+
+TEST_F(IOGTest, testMTXGraphReaderThrowsOnNodeIdAboveMatrixSize) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.writeFile(
+        "graph.mtx", "%%MatrixMarket matrix coordinate real general\n2 2 1\n1 3 1.0\n");
+    EXPECT_THAT([&]() -> void { MTXGraphReader{}.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("out of range")));
+}
+
+TEST_F(IOGTest, testMTXGraphReaderThrowsOnMissingWeight) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.writeFile(
+        "graph.mtx", "%%MatrixMarket matrix coordinate real general\n2 2 1\n1 2\n");
+    EXPECT_THAT([&]() -> void { MTXGraphReader{}.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("without weight")));
+}
+
 TEST_F(IOGTest, testCoverWriter) {
     std::string outpath = "output/coverWriter_test.cover";
     CoverWriter writer;
