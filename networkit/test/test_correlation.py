@@ -11,7 +11,16 @@ class TestCorrelation(unittest.TestCase):
 		G.addEdge(2,3)
 		assor = nk.correlation.Assortativity(G, [0.2, 0.4, 1.2, 2.2])
 		assor.run()
-		self.assertEqual(assor.getCoefficient(), 1.0)
+		self.assertAlmostEqual(assor.getCoefficient(), 0.5806452)
+
+	def testAssortativityDegreesOfPath(self):
+		G=nk.Graph(4)
+		G.addEdge(0,1)
+		G.addEdge(1,2)
+		G.addEdge(2,3)
+		assor = nk.correlation.Assortativity(G, [1, 2, 2, 1])
+		assor.run()
+		self.assertAlmostEqual(assor.getCoefficient(), -0.5)
 
 	def testAssortativityPartition(self):
 		G=nk.Graph(4)

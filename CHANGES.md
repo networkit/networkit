@@ -21,6 +21,9 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
 - Community
   - `kCoreCommunityDetection` runs on all nodes with core number at least `k`. Before, it left out the nodes with a core number above the number of distinct core numbers, so it returned a partition of only a part of the k-core or raised `RuntimeError` for a `k` that has a core.
 
+- Correlation
+  - `Assortativity` with a numerical attribute counts each undirected edge in both directions, as it does with a partition. Before, it counted each edge once, so the coefficient depended on the numbering of the nodes.
+
 - GML I/O
   - `GMLGraphReader` now reads edge `weight` attributes and returns a weighted graph when they are present. Previously all weights were dropped. Reading a GML file throws `std::runtime_error` if an edge `weight` is not a finite number: `nan`, `inf`, a value that does not parse (such as `abc`), or a value out of range (such as `1e400`).
   - `GMLGraphWriter` now writes edge `weight` attributes for weighted graphs.

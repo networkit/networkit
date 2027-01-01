@@ -77,13 +77,20 @@ void Assortativity::run() {
         // Pearson correlation coefficient of the lists x and y where (x_u, y_v) are the attributes
         // of connected pairs of nodes r_{xy} := \frac{\sum_{i=1}^n(x_i-\bar x)(y_i-\bar
         // y)}{\sqrt{\sum_{i=1}^n(x_i-\bar x)^2\cdot \sum_{i=1}^n(y_i-\bar y)^2}}
+        // The pairs are counted as in the mixing matrix above: an undirected edge {u, v} with
+        // u != v gives the pairs (x_u, x_v) and (x_v, x_u).
 
-        count m = G->numberOfEdges();
+        const bool directed = G->isDirected();
+        count m = directed ? G->numberOfEdges() : 2 * G->numberOfEdges() - G->numberOfSelfLoops();
         double xSum = 0.0;
         double ySum = 0.0;
         G->forEdges([&](node u, node v) {
             xSum += (*attribute)[u];
             ySum += (*attribute)[v];
+            if (!directed && u != v) {
+                xSum += (*attribute)[v];
+                ySum += (*attribute)[u];
+            }
         });
         double xMean = xSum / m;
         double yMean = ySum / m;
@@ -97,6 +104,12 @@ void Assortativity::run() {
             A += x * y;
             B += x * x;
             C += y * y;
+            if (!directed && u != v) {
+                // xMean and yMean are equal, so the pair (x_v, x_u) swaps x and y
+                A += x * y;
+                B += y * y;
+                C += x * x;
+            }
         });
 
         double r = A / std::sqrt(B * C);
