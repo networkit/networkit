@@ -712,6 +712,15 @@ TEST_F(GeneratorsGTest, testErdosRenyiGeneratorIndependentOfThreadCount) {
     serial.forEdges([&](node u, node v) { EXPECT_TRUE(parallel.hasEdge(u, v)) << u << " " << v; });
 }
 
+TEST_F(GeneratorsGTest, testErdosRenyiGeneratorWithoutNodes) {
+    for (bool directed : {false, true}) {
+        const Graph G = ErdosRenyiGenerator(0, 0.5, directed).generate();
+        EXPECT_EQ(G.numberOfNodes(), 0);
+        EXPECT_EQ(G.numberOfEdges(), 0);
+        EXPECT_EQ(G.isDirected(), directed);
+    }
+}
+
 TEST_F(GeneratorsGTest, testRmatGeneratorException) {
     count scale = 9;
     count edgeFactor = 12;
