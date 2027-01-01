@@ -88,5 +88,48 @@ TEST_F(DegreePreservingShuffleGTest, DirectedErdosRenyi) {
     }
 }
 
+TEST_F(DegreePreservingShuffleGTest, testDeletedNodesUndirected) {
+    Graph G(10);
+    for (node u = 0; u < 9; ++u) {
+        G.addEdge(u, u + 1);
+    }
+    G.removeNode(5);
+    G.removeNode(2);
+
+    DegreePreservingShuffle dps(G);
+    dps.run();
+    const Graph Gperm = dps.getGraph();
+
+    EXPECT_EQ(Gperm.upperNodeIdBound(), 10);
+    EXPECT_EQ(Gperm.numberOfNodes(), 8);
+    EXPECT_EQ(Gperm.numberOfEdges(), G.numberOfEdges());
+    G.forNodes([&](node u) -> void {
+        EXPECT_TRUE(Gperm.hasNode(u));
+        EXPECT_EQ(Gperm.degree(u), G.degree(u));
+    });
+}
+
+TEST_F(DegreePreservingShuffleGTest, testDeletedNodesDirected) {
+    Graph G(10, false, true);
+    for (node u = 0; u < 9; ++u) {
+        G.addEdge(u, u + 1);
+    }
+    G.removeNode(5);
+    G.removeNode(2);
+
+    DegreePreservingShuffle dps(G);
+    dps.run();
+    const Graph Gperm = dps.getGraph();
+
+    EXPECT_EQ(Gperm.upperNodeIdBound(), 10);
+    EXPECT_EQ(Gperm.numberOfNodes(), 8);
+    EXPECT_EQ(Gperm.numberOfEdges(), G.numberOfEdges());
+    G.forNodes([&](node u) -> void {
+        EXPECT_TRUE(Gperm.hasNode(u));
+        EXPECT_EQ(Gperm.degreeIn(u), G.degreeIn(u));
+        EXPECT_EQ(Gperm.degreeOut(u), G.degreeOut(u));
+    });
+}
+
 } // namespace CurveballDetails
 } // namespace NetworKit
