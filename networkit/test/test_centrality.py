@@ -1085,6 +1085,12 @@ class TestCentralityParameterValidation(unittest.TestCase):
         with self.assertRaises(ValueError):
             nk.centrality.ApproxCloseness(G, 6, -1.0)
 
+    def testDynKatzRaisesOnZeroK(self):
+        G = nk.Graph(3)
+        G.addEdge(0, 1)
+        G.addEdge(1, 2)
+        with self.assertRaisesRegex(ValueError, "k must be between"):
+            nk.centrality.DynKatzCentrality(G, 0)
 
 if __name__ == "__main__":
     unittest.main()
