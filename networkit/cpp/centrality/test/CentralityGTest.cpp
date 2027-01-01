@@ -2211,6 +2211,16 @@ TEST_P(CentralityGTest, testGroupDegree) {
     EXPECT_EQ(scorePlusGroup, gdIncludeGroup.scoreOfGroup(gdIncludeGroup.groupMaxDegree()));
 }
 
+TEST_F(CentralityGTest, testGroupDegreeThrowsOnKAboveLiveNodes) {
+    Graph G(5);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.removeNode(4);
+    G.removeNode(3);
+    EXPECT_THAT([&]() -> void { GroupDegree(G, 4); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("k must be between 1 and n")));
+}
+
 TEST_F(CentralityGTest, testGroupBetweennessScore) {
     /** 0           5
      *  | \       / |

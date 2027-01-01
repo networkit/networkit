@@ -1320,6 +1320,11 @@ cdef class GroupDegree(Algorithm):
 			Size of the group of nodes. Default: 1
 		countGroupNodes: bool, optional
 			If nodes inside the group should be counted in the centrality score. Default: True
+
+	Raises
+	------
+	RuntimeError
+		If k is 0 or larger than the number of nodes.
 	"""
 	cdef Graph _G
 
