@@ -27,7 +27,7 @@ Graph ChungLuGenerator::generate() {
     /* We need a sorted list in descending order for this algorithm */
     Aux::Parallel::sort(seq.begin(), seq.end(), [](count a, count b) { return a > b; });
 
-    for (node u = 0; u <= n - 2; u++) {
+    for (node u = 0; u + 1 < n; u++) {
         node v = u + 1;
         /* Apparently it is necessary to include all these casts for
          * the probability to be properly calculated */

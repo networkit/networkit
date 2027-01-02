@@ -11,6 +11,7 @@
 #include <random>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include <networkit/Globals.hpp>
 #include <networkit/base/Algorithm.hpp>
@@ -79,7 +80,8 @@ public:
 protected:
     Graph &graph;
     std::discrete_distribution<node>
-        degreeDistribution; ///< Return node x with probability proportional to degree(x)
+        degreeDistribution;        ///< Return node x with probability proportional to degree(x)
+    std::vector<node> liveNodeIds; ///< Node ids of the live nodes; sample positions index into this
 
     double numberOfSwitchesPerEdge;
     count numberOfSwapsPerformed{0};
