@@ -30,7 +30,10 @@ namespace NetworKit {
 
 using ::testing::ElementsAre;
 using ::testing::ElementsAreArray;
+using ::testing::HasSubstr;
+using ::testing::Pair;
 using ::testing::SizeIs;
+using ::testing::ThrowsMessage;
 
 class GraphGTest : public testing::TestWithParam<std::tuple<bool, bool>> {
 public:
@@ -2108,6 +2111,27 @@ TEST_P(GraphGTest, testEdgeIndexResolver) {
         auto edge = G.edgeById(eid);
         EXPECT_EQ(expectedEdges[edge], eid);
     });
+}
+
+TEST_P(GraphGTest, testEdgeByIdWithParallelEdges) {
+    Graph G = createGraph(3);
+    G.indexEdges();
+    G.addEdge(0, 1);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+
+    EXPECT_THAT(G.edgeById(0), Pair(0, 1));
+    EXPECT_THAT(G.edgeById(1), Pair(0, 1));
+    EXPECT_THAT(G.edgeById(2), Pair(1, 2));
+    EXPECT_THAT(G.edgeById(3), Pair(none, none));
+}
+
+TEST_P(GraphGTest, testEdgeByIdRequiresIndexedEdges) {
+    Graph G = createGraph(2);
+    G.addEdge(0, 1);
+
+    EXPECT_THAT([&] { G.edgeById(0); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("edges have not been indexed")));
 }
 
 TEST_P(GraphGTest, testForEdgesWithIds) {
