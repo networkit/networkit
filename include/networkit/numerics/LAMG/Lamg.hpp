@@ -281,7 +281,11 @@ void Lamg<Matrix>::initializeMultipleComponents(const Graph &G,
     numComponents = decomp.numberOfComponents();
 
     components.resize(numComponents);
-    graph2Components.resize(G.numberOfNodes());
+    // graph2Components is indexed by ORIGINAL node ids (the
+    // decomposition's partitions carry them) — sizing by numberOfNodes()
+    // is an OOB write on graphs with deleted nodes (the family
+    // convention is upperNodeIdBound()).
+    graph2Components.resize(G.upperNodeIdBound());
 
     compHierarchies.resize(numComponents);
 
