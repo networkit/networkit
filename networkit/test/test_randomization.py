@@ -185,5 +185,14 @@ class TestRandomization(unittest.TestCase):
         with self.assertRaises(ValueError):
             nk.randomization.EdgeSwitchingInPlace(G).setNumberOfSwitchesPerEdge(-1.0)
 
+class TestCurveballInput(unittest.TestCase):
+    def testCurveballRejectsSelfLoops(self):
+        G = nk.Graph(1)
+        G.addEdge(0, 0)
+        with self.assertRaisesRegex(
+            ValueError, "^Curveball does not support graphs with self-loops$"
+        ):
+            nk.randomization.Curveball(G)
+
 if __name__ == "__main__":
     unittest.main()

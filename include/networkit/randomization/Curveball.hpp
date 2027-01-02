@@ -24,6 +24,7 @@ class CurveballIM;
 
 class Curveball final : public Algorithm {
 public:
+    /** @throws std::invalid_argument if @a G contains self-loops. */
     explicit Curveball(const Graph &G);
 
     ~Curveball() override;

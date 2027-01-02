@@ -57,6 +57,9 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
   - `GaussSeidelRelaxation::relax()` compares the absolute residual with the tolerance if the right-hand side is zero. Before, the relative residual was `inf` or `NaN`, so the solver ran until `maxIterations` or until the iterate was exactly zero.
   - `ConjugateGradient::solve()` stops before a zero or non-finite divisor or an unrepresentable step can corrupt the solution. Check `SolverStatus::converged` before using the returned iterate. A zero right-hand side with zero residual now reports convergence.
 
+- Randomization
+  - `Curveball` throws `std::invalid_argument` (Python: `ValueError`) for graphs with self-loops.
+
 ## Changes in NetworKit 11.0
 
 ### Function/Class removed
