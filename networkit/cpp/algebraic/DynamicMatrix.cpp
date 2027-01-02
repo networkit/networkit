@@ -366,7 +366,11 @@ DynamicMatrix DynamicMatrix::incidenceMatrix(const Graph &graph, double zero) {
 }
 
 DynamicMatrix DynamicMatrix::laplacianMatrix(const Graph &graph, double zero) {
-    DynamicMatrix L(graph.numberOfNodes(), zero);
+    // setValue is indexed by ORIGINAL node id (and writes into the
+    // internal graph sized max(nRows, nCols)); sizing by numberOfNodes()
+    // is an assert-abort (debug) / out-of-bounds node access (release) on
+    // graphs with deleted nodes.
+    DynamicMatrix L(graph.upperNodeIdBound(), zero);
     graph.forNodes([&](const index i) {
         double weightedDegree = 0.0;
 

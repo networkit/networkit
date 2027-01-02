@@ -813,12 +813,43 @@ TYPED_TEST(MatricesGTest, LaplacianMatrixRemoveNode) {
     G.removeNode(3);
     auto L3 = Matrix::laplacianMatrix(G);
 
-    Matrix expected3(3);
+    // The laplacian now spans the full node id range (upperNodeIdBound()),
+    // consistent with adjacencyMatrix/normalizedLaplacianMatrix — the
+    // deleted node's row/column are zero.
+    Matrix expected3(4);
     expected3.setValue(1, 2, -1);
     expected3.setValue(2, 1, -1);
     expected3.setValue(1, 1, 1);
     expected3.setValue(2, 2, 1);
     EXPECT_TRUE(L3 == expected3);
+}
+
+TYPED_TEST(MatricesGTest, LaplacianMatrixDeletedLowIdNode) {
+    using Matrix = typename TestFixture::Matrix;
+
+    // The laplacian builders size the matrix by upperNodeIdBound():
+    // triples/setValue use ORIGINAL node ids, so sizing by
+    // numberOfNodes() while deleting low-id nodes (live ids >=
+    // numberOfNodes) writes out of bounds (CSR rowIdx/columnIdx; Dense
+    // entries silently; Dynamic assert-abort / UB).
+    Graph G(5);
+    G.addEdge(0, 1); // disappears with its endpoints
+    G.addEdge(2, 3);
+    G.addEdge(3, 4);
+    G.removeNode(0);
+    G.removeNode(1); // live {2,3,4}; numberOfNodes=3 < upper=5
+
+    auto L = Matrix::laplacianMatrix(G);
+
+    Matrix expected(5);
+    expected.setValue(2, 3, -1);
+    expected.setValue(3, 2, -1);
+    expected.setValue(3, 4, -1);
+    expected.setValue(4, 3, -1);
+    expected.setValue(2, 2, 1);
+    expected.setValue(3, 3, 2);
+    expected.setValue(4, 4, 1);
+    EXPECT_TRUE(L == expected);
 }
 
 TYPED_TEST(MatricesGTest, LaplacianMatrixRemoveEdge) {

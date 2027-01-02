@@ -334,7 +334,9 @@ DenseMatrix DenseMatrix::incidenceMatrix(const Graph &graph, double zero) {
 }
 
 DenseMatrix DenseMatrix::laplacianMatrix(const Graph &graph, double zero) {
-    DenseMatrix L(graph.numberOfNodes(), zero);
+    // setValue is indexed by ORIGINAL node id; sizing by numberOfNodes()
+    // is a silent out-of-bounds write on graphs with deleted nodes.
+    DenseMatrix L(graph.upperNodeIdBound(), zero);
     graph.forNodes([&](const index i) {
         double weightedDegree = 0.0;
 
