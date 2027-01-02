@@ -28,6 +28,9 @@
 
 namespace NetworKit {
 
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
+
 class GraphToolsGTest : public testing::TestWithParam<std::pair<bool, bool>> {
 protected:
     bool weighted() const noexcept;
@@ -2721,6 +2724,34 @@ TEST_F(GraphToolsGTest, testRandomNodesDeletedNodes) {
             EXPECT_TRUE(G.hasNode(u));
         }
     }
+}
+
+TEST_F(GraphToolsGTest, testGetCompactedGraphThrowsOnMissingNode) {
+    const Graph G(2);
+    const std::unordered_map<node, node> nodeIdMap{{0, 0}};
+    EXPECT_THAT([&]() -> void { GraphTools::getCompactedGraph(G, nodeIdMap); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("entry for every node")));
+}
+
+TEST_F(GraphToolsGTest, testGetCompactedGraphThrowsOnIdAboveMapSize) {
+    const Graph G(2);
+    const std::unordered_map<node, node> nodeIdMap{{0, 0}, {1, 2}};
+    EXPECT_THAT([&]() -> void { GraphTools::getCompactedGraph(G, nodeIdMap); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("mapped node ids must be within")));
+}
+
+TEST_F(GraphToolsGTest, testInvertContinuousNodeIdsThrowsOnMissingNode) {
+    const Graph G(2);
+    const std::unordered_map<node, node> nodeIdMap{{0, 0}};
+    EXPECT_THAT([&]() -> void { GraphTools::invertContinuousNodeIds(nodeIdMap, G); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("exactly one entry per node")));
+}
+
+TEST_F(GraphToolsGTest, testInvertContinuousNodeIdsThrowsOnIdAboveNumberOfNodes) {
+    const Graph G(2);
+    const std::unordered_map<node, node> nodeIdMap{{0, 0}, {1, 2}};
+    EXPECT_THAT([&]() -> void { GraphTools::invertContinuousNodeIds(nodeIdMap, G); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("mapped node ids must be within")));
 }
 
 } // namespace NetworKit

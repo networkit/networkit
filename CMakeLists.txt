@@ -17,7 +17,7 @@ option(NETWORKIT_WARNINGS_AS_ERRORS "Treat warnings as errors" OFF)
 option(NETWORKIT_CLANG_TIDY "Check code with clang-tidy" OFF)
 option(NETWORKIT_FLATINSTALL "Install into a flat directory structure (useful when building a Python package)" OFF)
 option(NETWORKIT_COVERAGE "Build with support for coverage" OFF)
-option(NETWORKIT_SANITY_CHECKS "Algorithms will perform further (expensive) checks" OFF)
+option(NETWORKIT_SANITY_CHECKS "Algorithms will perform further (expensive) checks. Needs a build type that does not define NDEBUG, such as Debug" OFF)
 set(NETWORKIT_PYTHON "" CACHE STRING "Directory containing Python.h. Implies MONOLITH=TRUE")
 set(NETWORKIT_NUMPY "" CACHE STRING "Directory containing Numpy.h.")
 set(NETWORKIT_PYTHON_SOABI "" CACHE STRING "Platform specific file extension. Implies MONOLITH=TRUE")
@@ -137,6 +137,33 @@ endif()
 # ENABLE ADDITIONAL SANITY CHECKS
 if (NETWORKIT_SANITY_CHECKS)
     set(NETWORKIT_CXX_FLAGS "${NETWORKIT_CXX_FLAGS} -DNETWORKIT_SANITY_CHECKS")
+
+    # The checks are assertions, which NDEBUG disables. Ask the compiler, because any flag can define NDEBUG.
+    # The function keeps the settings of the test compilation local.
+    function(networkit_warn_about_ndebug)
+        include(CheckCXXSourceCompiles)
+        set(CMAKE_TRY_COMPILE_CONFIGURATION "${CMAKE_BUILD_TYPE}")
+        set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+        set(CMAKE_CXX_STANDARD "${NETWORKIT_CXX_STANDARD}")
+        set(CMAKE_REQUIRED_QUIET ON)
+        foreach(INPUT FLAGS DEFINITIONS INCLUDES LINK_OPTIONS LIBRARIES)
+            set(CMAKE_REQUIRED_${INPUT} "")
+        endforeach()
+        unset(NETWORKIT_NDEBUG_DEFINED CACHE)
+        check_cxx_source_compiles("
+            #ifndef NDEBUG
+            #error NDEBUG is not defined
+            #endif" NETWORKIT_NDEBUG_DEFINED)
+        if (NETWORKIT_NDEBUG_DEFINED)
+            message(WARNING "The compiler flags define NDEBUG, which disables the assertions of NETWORKIT_SANITY_CHECKS. Remove the definition from CMAKE_CXX_FLAGS or use a build type that does not add it, such as Debug.")
+        endif()
+    endfunction()
+
+    # A multi-config generator chooses the build type only at build time.
+    get_property(NETWORKIT_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+    if (NOT NETWORKIT_MULTI_CONFIG)
+        networkit_warn_about_ndebug()
+    endif()
 endif()
 
 

@@ -100,8 +100,9 @@ template <bool WeaklyCC>
 void DynConnectedComponentsImpl<WeaklyCC>::init() {
     edgesMap.clear();
     componentPtr->reset(G->upperNodeIdBound(), none);
-    isTree.assign(G->numberOfEdges(), false);
     indexEdges();
+    // edgesMap merges opposite and parallel edges, so it can hold fewer edges than G
+    isTree.assign(edgesMap.size(), false);
     hasRun = false;
 }
 

@@ -21,6 +21,7 @@ public:
      * @param zeta The first partiton
      * @param eta  The second partition
      * @return The adjusted rand dissimilarity.
+     * @throws std::invalid_argument if @a zeta or @a eta leaves a node of @a G unassigned.
      */
     double getDissimilarity(const Graph &G, const NetworKit::Partition &zeta,
                             const NetworKit::Partition &eta) override;

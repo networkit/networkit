@@ -4,6 +4,8 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <stdexcept>
+
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/coarsening/ParallelPartitionCoarsening.hpp>
 #include <networkit/community/Conductance.hpp>
@@ -22,6 +24,7 @@
 #include <networkit/scd/LocalTightnessExpansion.hpp>
 #include <networkit/scd/PageRankNibble.hpp>
 #include <networkit/scd/RandomBFS.hpp>
+#include <networkit/scd/SCDGroundTruthComparison.hpp>
 #include <networkit/scd/SelectiveCommunityDetector.hpp>
 #include <networkit/scd/SetConductance.hpp>
 #include <networkit/scd/TCE.hpp>
@@ -461,6 +464,28 @@ TEST_F(SelectiveCDGTest, testDeletedSeedIsRejected) {
     EXPECT_THAT([&]() -> void { LocalT(G).expandOneCommunity(deletedSeed); }, notANode);
     EXPECT_THAT([&]() -> void { CliqueDetect(G).expandOneCommunity(2); }, notANode);
     EXPECT_THAT([&]() -> void { TwoPhaseL(G).run(deletedSeed); }, notANode);
+}
+
+TEST_F(SelectiveCDGTest, testSCDGroundTruthComparisonThrowsOnSmallCover) {
+    Graph G(3);
+    G.addEdge(1, 2);
+    G.removeNode(0);
+    Cover cover(G.numberOfNodes());
+    cover.allToSingletons();
+    const std::map<node, std::set<node>> found{{1, {1}}};
+    EXPECT_THAT([&]() -> void { SCDGroundTruthComparison(G, cover, found, false); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("must provide an entry")));
+}
+
+TEST_F(SelectiveCDGTest, testSCDGroundTruthComparisonThrowsOnSeedAboveUpperBound) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    Cover cover(G.upperNodeIdBound());
+    cover.allToSingletons();
+    const std::map<node, std::set<node>> found{{2, {1}}};
+    SCDGroundTruthComparison comparison(G, cover, found, true);
+    EXPECT_THAT([&]() -> void { comparison.run(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("out of range")));
 }
 
 } /* namespace NetworKit */
