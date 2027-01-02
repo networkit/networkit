@@ -5,6 +5,7 @@
  *      Author: Michael
  */
 
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -43,6 +44,9 @@
 #include <cstdio>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class MaxentStressGTest : public testing::Test {};
 
@@ -207,6 +211,23 @@ TEST_F(MaxentStressGTest, testGraphWithDeletedNodes) {
     }
     EXPECT_EQ(coldStart.getCoordinates()[1], Point<double>(0.0, 0.0));
     EXPECT_EQ(warmStart.getCoordinates()[1], start[1]);
+}
+
+TEST_F(MaxentStressGTest, testThrowsOnCoordinatesOfLiveNodesOnly) {
+    Graph G(3);
+    G.addEdge(1, 2);
+    G.removeNode(0);
+    const std::vector<Point<double>> coordinates(G.numberOfNodes(), Point<double>(2));
+    EXPECT_THAT([&]() -> void { MaxentStress(G, 2, coordinates, 1, 0.001); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("must cover all node ids")));
+}
+
+TEST_F(MaxentStressGTest, testThrowsOnCoordinatesWithTooFewDimensions) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    const std::vector<Point<double>> coordinates(G.upperNodeIdBound(), Point<double>(2));
+    EXPECT_THAT([&]() -> void { MaxentStress(G, 3, coordinates, 1, 0.001); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("fewer dimensions")));
 }
 
 } /* namespace NetworKit */

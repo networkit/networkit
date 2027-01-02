@@ -603,6 +603,12 @@ class TestDistance(unittest.TestCase):
 				bfs.run()
 				self.assertEqual(dyn.getDistances(), bfs.getDistances())
 
+	def testEccentricityGetValueRaisesOnDeletedNode(self):
+		G = nk.Graph(3)
+		G.addEdge(0, 1)
+		G.removeNode(2)
+		with self.assertRaisesRegex(ValueError, "node not in the graph"):
+			nk.distance.Eccentricity.getValue(G, 2)
 
 if __name__ == "__main__":
 	unittest.main()

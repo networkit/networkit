@@ -3,6 +3,7 @@ import os
 import tempfile
 import unittest
 import warnings
+import xml.etree.ElementTree as ET
 
 import networkit as nk
 
@@ -78,6 +79,74 @@ class TestGEXFIO(unittest.TestCase):
         self.checkDynamic(self.events2, testEvents2)
         self.checkDynamic(self.events3, testEvents3)
         self.checkDynamic(self.events4, testEvents4)
+
+
+class TestGEXFWriter(unittest.TestCase):
+    def writeGraph(self, graph, **kwargs):
+        with tempfile.TemporaryDirectory(dir="output") as tmp:
+            path = os.path.join(tmp, "graph.gexf")
+            nk.graphio.GEXFWriter().write(graph, path, **kwargs)
+            return ET.parse(path).find("graph")
+
+    def testRemovedNode(self):
+        graph = nk.Graph(4, weighted=True, directed=True)
+        graph.removeNode(1)
+        graph.addEdge(3, 0, 2.5)
+        result = self.writeGraph(graph)
+        self.assertEqual(
+            [n.get("id") for n in result.findall("nodes/node")], ["0", "2", "3"]
+        )
+        self.assertEqual(
+            [
+                (e.get("source"), e.get("target"), e.get("weight"))
+                for e in result.findall("edges/edge")
+            ],
+            [("3", "0", "2.5")],
+        )
+
+    def testMappedDynamicNodes(self):
+        graph = nk.Graph(3)
+        graph.removeNode(1)
+        graph.addEdge(0, 2)
+        event = nk.dynamics.GraphEvent
+        kind = nk.dynamics.GraphEventType
+        events = [
+            event(kind.TIME_STEP, 0, 0, 0),
+            event(kind.NODE_RESTORATION, 1, 0, 0),
+            event(kind.NODE_ADDITION, 3, 0, 0),
+            event(kind.EDGE_ADDITION, 3, 1, 1),
+            event(kind.TIME_STEP, 0, 0, 0),
+            event(kind.NODE_REMOVAL, 2, 0, 0),
+            event(kind.TIME_STEP, 0, 0, 0),
+            event(kind.NODE_RESTORATION, 2, 0, 0),
+        ]
+        result = self.writeGraph(graph, eventStream=events, mapping=[10, 20, 30, 40])
+        self.assertEqual(
+            [
+                (n.get("id"), [s.attrib for s in n.findall("spells/spell")])
+                for n in result.findall("nodes/node")
+            ],
+            [
+                ("10", []),
+                ("20", [{"end": "2"}, {"start": "3"}]),
+                ("30", [{"start": "1"}]),
+                ("40", [{"start": "1"}]),
+            ],
+        )
+        self.assertEqual(
+            [(e.get("source"), e.get("target")) for e in result.findall("edges/edge")],
+            [("10", "20"), ("40", "30")],
+        )
+        self.assertEqual(result.find("edges/edge/spells/spell").get("start"), "1")
+
+    def testEmptyAfterRemoval(self):
+        graph = nk.Graph(1)
+        graph.removeNode(0)
+        result = self.writeGraph(graph)
+        self.assertEqual(result.findall("nodes/node"), [])
+        self.assertEqual(result.findall("edges/edge"), [])
+        with self.assertRaisesRegex(Exception, "Size of nodes and mapping must match"):
+            self.writeGraph(graph, mapping=[0])
 
 
 class TestMTXGraphReader(unittest.TestCase):
@@ -589,6 +658,15 @@ class TestMatIO(unittest.TestCase):
             self.assertFalse(H.isWeighted())
             self.assertEqual(H.numberOfEdges(), 2)
 
+
+class TestKONECTIO(unittest.TestCase):
+
+    def testKonectReaderRaisesOnEmptyFile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "empty.konect")
+            open(path, "w").close()
+            with self.assertRaisesRegex(RuntimeError, "No graph properties line found"):
+                nk.graphio.KONECTGraphReader().read(path)
 
 if __name__ == "__main__":
     unittest.main()

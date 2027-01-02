@@ -138,6 +138,9 @@ public:
 
     /**
      * Get the METIS graph file header
+     *
+     * @throws std::runtime_error if the header line has fewer than two
+     * tokens.
      */
     std::tuple<count, count, index, count> getHeader();
 

@@ -183,4 +183,42 @@ TEST_P(EdgeSwitchingGTest, testPreprocessing) {
     }
 }
 
+TEST_P(EdgeSwitchingGTest, testInPlaceWithDeletedNodes) {
+    Graph G(10, false, isDirected());
+    for (node u = 0; u < 9; ++u) {
+        G.addEdge(u, u + 1);
+    }
+    G.removeNode(5);
+    G.removeNode(2);
+    const Graph original = G;
+
+    EdgeSwitchingInPlace es(G, 10.0);
+    es.run();
+
+    EXPECT_EQ(G.numberOfNodes(), 8);
+    original.forNodes([&](node u) -> void {
+        EXPECT_EQ(G.degreeIn(u), original.degreeIn(u));
+        EXPECT_EQ(G.degreeOut(u), original.degreeOut(u));
+    });
+}
+
+TEST_P(EdgeSwitchingGTest, testWithDeletedNodes) {
+    Graph G(10, false, isDirected());
+    for (node u = 0; u < 9; ++u) {
+        G.addEdge(u, u + 1);
+    }
+    G.removeNode(5);
+    G.removeNode(2);
+
+    EdgeSwitching es(G, 10.0, false);
+    es.run();
+    const Graph &result = es.getGraph();
+
+    EXPECT_EQ(result.numberOfNodes(), 8);
+    G.forNodes([&](node u) -> void {
+        EXPECT_EQ(result.degreeIn(u), G.degreeIn(u));
+        EXPECT_EQ(result.degreeOut(u), G.degreeOut(u));
+    });
+}
+
 } // namespace NetworKit
