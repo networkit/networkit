@@ -11,12 +11,16 @@
 #include <ranges>
 #include <utility>
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/graph/Graph.hpp>
 #include <networkit/graph/GraphTools.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class AttributeGTest : public testing::Test {};
 
@@ -439,7 +443,7 @@ TEST_F(AttributeGTest, testDefaultGet) {
     EXPECT_EQ(intAttr.get(2, 0), 0);
 }
 
-TEST_F(AttributeGTest, deleteOtherNode) {
+TEST_F(AttributeGTest, testDeleteOtherNode) {
     Graph graph(3, false, true, true);
 
     graph.addEdge(0, 1);
@@ -456,15 +460,25 @@ TEST_F(AttributeGTest, deleteOtherNode) {
 
     graph.removeNode(1);
 
+    // Debug builds check that the node exists, release builds only that its value is valid.
+#ifdef NDEBUG
+    const char *const message = "Invalid attribute value";
+#else
+    const char *const message = "This node does not exist";
+#endif // NDEBUG
+
     EXPECT_EQ(nodeAttr[0], 0);
-    EXPECT_THROW(nodeAttr[1], std::runtime_error);
+    EXPECT_THAT([&]() -> void { nodeAttr.get(1); },
+                ThrowsMessage<std::runtime_error>(HasSubstr(message)));
     EXPECT_EQ(nodeAttr[2], 2);
     std::cout << nodeAttr[2] << "\n";
 
     graph.removeNode(0);
 
-    EXPECT_THROW(nodeAttr[0], std::runtime_error);
-    EXPECT_THROW(nodeAttr[1], std::runtime_error);
+    EXPECT_THAT([&]() -> void { nodeAttr.get(0); },
+                ThrowsMessage<std::runtime_error>(HasSubstr(message)));
+    EXPECT_THAT([&]() -> void { nodeAttr.get(1); },
+                ThrowsMessage<std::runtime_error>(HasSubstr(message)));
     EXPECT_EQ(nodeAttr[2], 2);
 }
 
