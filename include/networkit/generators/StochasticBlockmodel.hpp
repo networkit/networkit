@@ -25,6 +25,7 @@ public:
      * @param n    number of blocks (=k)
      * @param membership    maps node ids to block ids (consecutive, 0 <= i < nBlocks)
      * @param affinity    matrix of size k x k with edge probabilities between the blocks
+     * @throws std::invalid_argument if a block id in @a membership is not below @a nBlocks.
      */
     StochasticBlockmodel(count n, count nBlocks, const std::vector<index> &membership,
                          const std::vector<std::vector<double>> &affinity);

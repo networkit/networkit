@@ -1578,6 +1578,12 @@ TEST_F(GeneratorsGTest, testDynamicHyperbolicGeneratorQuadtreeRadius) {
     EXPECT_GT(G.numberOfEdges(), 0u);
 }
 
+TEST_F(GeneratorsGTest, testStochasticBlockmodelThrowsOnBlockIdAboveNumberOfBlocks) {
+    const std::vector<std::vector<double>> affinity{{0.5, 0.1}, {0.1, 0.5}};
+    EXPECT_THAT([&]() -> void { StochasticBlockmodel(2, 2, {0, 2}, affinity); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("membership values")));
+}
+
 } // namespace
 
 } // namespace NetworKit

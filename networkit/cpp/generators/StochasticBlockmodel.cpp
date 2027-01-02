@@ -5,6 +5,8 @@
  *      Author: Christian Staudt
  */
 
+#include <stdexcept>
+
 #include <networkit/auxiliary/Random.hpp>
 #include <networkit/generators/StochasticBlockmodel.hpp>
 
@@ -29,6 +31,11 @@ StochasticBlockmodel::StochasticBlockmodel(count n, count nBlocks,
     if (membership.size() != n) {
         throw std::runtime_error("membership list must be of size nNodes");
     }
+    for (const index block : membership) {
+        if (block >= nBlocks) {
+            throw std::invalid_argument("membership values must be in [0, nBlocks)");
+        }
+    }
 }
 
 Graph StochasticBlockmodel::generate() {
@@ -37,8 +44,6 @@ Graph StochasticBlockmodel::generate() {
     G.forNodePairs([&](node u, node v) {
         index a = membership.at(u);
         index b = membership.at(v);
-        assert(a < affinity.size());
-        assert(b < affinity.size());
         double p = affinity.at(a).at(b);
         double r = Aux::Random::real();
         if (r <= p) {
