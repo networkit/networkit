@@ -13,6 +13,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <networkit/auxiliary/Random.hpp>
 #include <networkit/components/StronglyConnectedComponents.hpp>
 #include <networkit/distance/APSP.hpp>
 #include <networkit/distance/AStar.hpp>
@@ -50,6 +51,8 @@
 namespace NetworKit {
 
 using ::testing::ElementsAre;
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class DistanceGTest : public testing::TestWithParam<std::pair<bool, bool>> {
 
@@ -939,6 +942,48 @@ Number of steps needed per node: (1-21)
     ed2.run();
     double effective2 = ed2.getEffectiveDiameter();
     EXPECT_NEAR(5.619047, effective2, tol);
+}
+
+TEST_F(DistanceGTest, testEffectiveDiameterPath) {
+    // 0 - 1 - 2 - 3 - 4
+    Graph G(5);
+    for (node u = 0; u < 4; ++u) {
+        G.addEdge(u, u + 1);
+    }
+    // One node: the first level counts even if a node reaches enough nodes on its own.
+    EffectiveDiameter oneNode(G, 0.1);
+    oneNode.run();
+    EXPECT_DOUBLE_EQ(oneNode.getEffectiveDiameter(), 1.);
+    // Three nodes: one hop from 1, 2 and 3, two hops from 0 and 4.
+    EffectiveDiameter half(G, 0.5);
+    half.run();
+    EXPECT_DOUBLE_EQ(half.getEffectiveDiameter(), 7. / 5.);
+    // All nodes: the eccentricities 4, 3, 2, 3, 4.
+    EffectiveDiameter all(G, 1.);
+    all.run();
+    EXPECT_DOUBLE_EQ(all.getEffectiveDiameter(), 16. / 5.);
+}
+
+TEST_F(DistanceGTest, testEffectiveDiameterDeletedNode) {
+    // 1 - 2 - 3 - 4 - 5, node 0 deleted: the largest node id is not below the number of nodes.
+    Graph G(6);
+    G.removeNode(0);
+    for (node u = 1; u < 5; ++u) {
+        G.addEdge(u, u + 1);
+    }
+    EffectiveDiameter ed(G, 0.5);
+    ed.run();
+    EXPECT_DOUBLE_EQ(ed.getEffectiveDiameter(), 7. / 5.);
+}
+
+TEST_F(DistanceGTest, testEffectiveDiameterInvalidRatio) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    for (double ratio : {0., -0.5, 1.5, std::numeric_limits<double>::quiet_NaN()}) {
+        EXPECT_THAT([&]() -> void { EffectiveDiameter ed(G, ratio); },
+                    ThrowsMessage<std::invalid_argument>(HasSubstr("ratio must be in (0, 1]")))
+            << "ratio " << ratio;
+    }
 }
 
 TEST_F(DistanceGTest, testHopPlotApproximation) {

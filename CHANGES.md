@@ -44,6 +44,10 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
 - Profiling
   - `Stat` returns NaN as the interquartile mean of a sample that contains NaN. Before, the result depended on where sorting left the NaN values.
 
+- Distance
+  - `EffectiveDiameter` now throws `std::invalid_argument` (`ValueError` in Python) if `ratio` is not in (0, 1]. Previously such a ratio was accepted.
+  - `EffectiveDiameter` now counts all nodes of a graph with deleted nodes. Previously it ignored the nodes whose ids are not below the number of nodes, so the result for such graphs changes.
+
 - Link prediction
   - `ROCMetric.getCurve` and `PrecisionRecallMetric.getCurve` use exact integer ranks. Floating-point rounding could skip a score threshold and change the area under the curve.
   - `AlgebraicDistanceIndex` keeps the loads of isolated nodes. Before, they became NaN, so every distance to an isolated node was 0.

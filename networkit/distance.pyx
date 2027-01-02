@@ -639,7 +639,12 @@ cdef class EffectiveDiameter(Algorithm):
 	G : networkit.Graph
 		The graph.
 	ratio : float, optional
-		The percentage of nodes that shall be within stepwidth; default = 0.9
+		The percentage of nodes that shall be within stepwidth, in (0, 1]; default = 0.9
+
+	Raises
+	------
+	ValueError
+		If ratio is not in (0, 1].
 	"""
 	cdef Graph _G
 

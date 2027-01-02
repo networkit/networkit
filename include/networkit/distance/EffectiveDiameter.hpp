@@ -22,9 +22,11 @@ public:
     /**
      * Computes the effective diameter exactly.
      * The effective diameter is defined as the number of edges on average to reach \p ratio of all
-     * other nodes.
+     * other nodes. Runs a BFS from each node until it reaches that many nodes, in parallel: O(nm)
+     * time and O(n) memory per thread.
      * @param G the given graph
      * @param ratio the ratio of nodes that should be connected (0,1], default = 0.9
+     * @throws std::invalid_argument if \p ratio is not in (0, 1]
      */
     EffectiveDiameter(const Graph &G, double ratio = 0.9);
 
