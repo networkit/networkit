@@ -1197,7 +1197,7 @@ public:
     void removeEdge(NodeT u, NodeT v);
 
     /**
-     * Removes all the edges in the graph.
+     * Removes all the edges in the graph, self-loops included, and resets the counts of both.
      */
     void removeAllEdges();
 

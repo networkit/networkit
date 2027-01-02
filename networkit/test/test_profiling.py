@@ -172,6 +172,54 @@ class TestStat(unittest.TestCase):
 			).run()
 		self.assertTrue(math.isnan(results["Location"]["Interquartile Mean"]))
 
+	def _binning(self, sample):
+		with warnings.catch_warnings():
+			warnings.simplefilter("ignore", RuntimeWarning)
+			results = Stat(
+				"measure", (sample, sorted(sample), list(nk.helpers.ranked(sample)), False)
+			).run()
+		return results["Binning"]
+
+	def testHistogramCountsValuesOnInnerEdgesInTheLowerBin(self):
+		binning = self._binning([10, 0, 4, 1, 2, 3, 5])
+		self.assertEqual(binning["Intervals Histogram"], [0, 2, 4, 6, 8, 10])
+		self.assertEqual(binning["Absolute Frequencies Histogram"], [3, 2, 1, 0, 1])
+		self.assertEqual(binning["Absolute Frequencies CDF"], [1, 2, 3, 4, 5, 6, 7])
+		for key in ("Absolute Frequencies Histogram", "Absolute Frequencies CDF"):
+			with self.subTest(key=key):
+				self.assertEqual([type(x) for x in binning[key]], [int] * len(binning[key]))
+
+	def testHistogramOfAConstantSample(self):
+		binning = self._binning([2.0, 2.0, 2.0])
+		self.assertEqual(binning["Absolute Frequencies Histogram"], [3])
+		self.assertEqual(binning["Absolute Frequencies CDF"], [3])
+
+	def testHistogramWhenTheMaximumIsBelowTheLastBin(self):
+		# Rounding, or an infinite or NaN edge, puts the maximum into an earlier bin.
+		inf = float("inf")
+		for sample, histogram, cdf in (
+			([1.0, math.nextafter(1.0, 2.0)], [1, 0, 1, 0, 0], [1, 2]),
+			([1.0, inf], [2, 0, 0, 0, 0], [2]),
+			([-inf, 1.0], [2, 0, 0, 0, 0], [2]),
+		):
+			with self.subTest(sample=sample):
+				binning = self._binning(sample)
+				self.assertEqual(binning["Absolute Frequencies Histogram"], histogram)
+				self.assertEqual(binning["Absolute Frequencies CDF"], cdf)
+
+	def testHistogramCountsNanInTheBinOfTheValueBeforeIt(self):
+		binning = self._binning([1.0, 2.0, float("nan"), 3.0])
+		self.assertEqual(binning["Absolute Frequencies Histogram"], [1, 0, 2, 0, 1])
+		self.assertEqual(binning["Absolute Frequencies CDF"], [1, 3, 4])
+
+	def testHistogramOfNonFiniteSamples(self):
+		# The bin edges of these samples are all infinite or all NaN.
+		for value in (float("-inf"), float("nan")):
+			with self.subTest(value=value):
+				binning = self._binning([value] * 3)
+				self.assertEqual(binning["Absolute Frequencies Histogram"], [3])
+				self.assertEqual(binning["Absolute Frequencies CDF"], [3])
+
 	def testCorrelationPinsTiedSamples(self):
 		sampleA = [1, 1, 2, 3, 3]
 		sampleB = [5, 4, 4, 2, 1]

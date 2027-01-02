@@ -792,6 +792,28 @@ TEST_P(GraphGTest, testRemoveAllEdges) {
     }
 }
 
+TEST_P(GraphGTest, testRemoveAllEdgesWithSelfLoops) {
+    auto g = createGraph(3);
+    g.removeNode(1);
+    g.addEdge(0, 0);
+    g.addEdge(2, 2);
+
+    g.removeAllEdges();
+    EXPECT_EQ(g.numberOfSelfLoops(), 0);
+    EXPECT_EQ(g.numberOfEdges(), 0);
+    EXPECT_TRUE(g.checkConsistency());
+
+    g.removeSelfLoops();
+    EXPECT_EQ(g.numberOfEdges(), 0);
+}
+
+TEST_P(GraphGTest, testRemoveAllEdgesWithoutNodes) {
+    auto g = createGraph(0);
+    g.removeAllEdges();
+    EXPECT_EQ(g.numberOfSelfLoops(), 0);
+    EXPECT_EQ(g.numberOfEdges(), 0);
+}
+
 TEST_P(GraphGTest, testRemoveSelfLoops) {
     constexpr count n = 100;
     constexpr count nSelfLoops = 100;

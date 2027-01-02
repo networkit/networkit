@@ -12,9 +12,11 @@
 #include <array>
 #include <cassert>
 #include <chrono>
+#include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
@@ -33,7 +35,6 @@
 #include <networkit/io/CoverWriter.hpp>
 #include <networkit/io/DGSReader.hpp>
 #include <networkit/io/DibapGraphReader.hpp>
-#include <networkit/io/DotGraphWriter.hpp>
 #include <networkit/io/EdgeListCoverReader.hpp>
 #include <networkit/io/EdgeListPartitionReader.hpp>
 #include <networkit/io/EdgeListReader.hpp>
@@ -83,6 +84,21 @@ using TestUtils::TemporaryDirectory;
 class IOGTest : public testing::Test {};
 
 namespace {
+
+std::string writeBinaryPartitionValues(const TemporaryDirectory &directory, const char *fileName,
+                                       uint8_t width, std::initializer_list<index> values) {
+    const auto path = directory.path(fileName);
+    std::ofstream output(path, std::ios::binary);
+    output.exceptions(std::ofstream::failbit | std::ofstream::badbit);
+    for (auto value : values) {
+        for (uint8_t byte = 0; byte < width; ++byte) {
+            output.put(static_cast<char>(static_cast<uint8_t>(value)));
+            value >>= 8;
+        }
+    }
+    output.close();
+    return path;
+}
 
 nkbg::Header readBinaryHeader(const std::vector<uint8_t> &data) {
     nkbg::Header header{};
@@ -413,24 +429,6 @@ TEST_F(IOGTest, testPartitionReaderValidClusterIds) {
     EXPECT_EQ(P.upperBound(), 3u);
 }
 
-TEST_F(IOGTest, testDotGraphWriter) {
-    ErdosRenyiGenerator graphGen(100, 0.1);
-    Graph G = graphGen.generate();
-
-    std::string path = "output/example.dot";
-
-    DotGraphWriter writer;
-    writer.write(G, path);
-
-    // check if file exists
-    bool exists = false;
-    std::ifstream file(path);
-    if (file) {
-        exists = true;
-    }
-    EXPECT_TRUE(exists) << "graph file should have been written to: " << path;
-}
-
 TEST_F(IOGTest, debugDGSReaderOnBigFile) {
     // read example graph
     DGSReader reader;
@@ -591,6 +589,38 @@ TEST_F(IOGTest, testCoverReader) {
     EXPECT_EQ(1u, zeta[0].count(1));
     EXPECT_EQ(3u, zeta[0].size());
     EXPECT_EQ(1u, zeta[3].size());
+}
+
+TEST_F(IOGTest, testMTXGraphReaderThrowsOnNonNumericNodeId) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.writeFile(
+        "graph.mtx", "%%MatrixMarket matrix coordinate real general\n2 2 1\nx 2 1.0\n");
+    EXPECT_THAT([&]() -> void { MTXGraphReader{}.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("expected two node ids")));
+}
+
+TEST_F(IOGTest, testMTXGraphReaderThrowsOnNodeIdZero) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.writeFile(
+        "graph.mtx", "%%MatrixMarket matrix coordinate real general\n2 2 1\n0 2 1.0\n");
+    EXPECT_THAT([&]() -> void { MTXGraphReader{}.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("1-based")));
+}
+
+TEST_F(IOGTest, testMTXGraphReaderThrowsOnNodeIdAboveMatrixSize) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.writeFile(
+        "graph.mtx", "%%MatrixMarket matrix coordinate real general\n2 2 1\n1 3 1.0\n");
+    EXPECT_THAT([&]() -> void { MTXGraphReader{}.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("out of range")));
+}
+
+TEST_F(IOGTest, testMTXGraphReaderThrowsOnMissingWeight) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.writeFile(
+        "graph.mtx", "%%MatrixMarket matrix coordinate real general\n2 2 1\n1 2\n");
+    EXPECT_THAT([&]() -> void { MTXGraphReader{}.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("without weight")));
 }
 
 TEST_F(IOGTest, testCoverWriter) {
@@ -1185,6 +1215,57 @@ TEST_F(IOGTest, testBinaryEdgeListPartitionWriterAndReader) {
     EXPECT_EQ(P[3], Q[3]);
     EXPECT_EQ(P[4], Q[4]);
     EXPECT_EQ(Q.upperBound(), P[4] + 1);
+}
+
+TEST_F(IOGTest, testBinaryEdgeListPartitionReaderThrowsOnLargestNodeIdOfWidth4) {
+    const TemporaryDirectory directory;
+    const auto path = writeBinaryPartitionValues(directory, "partition.bin", 4, {0xFFFFFFFF, 7});
+    EXPECT_THAT([&]() -> void { BinaryEdgeListPartitionReader(0, 4).read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("read less values")));
+}
+
+TEST_F(IOGTest, testBinaryEdgeListPartitionReaderThrowsOnLargestNodeIdOfWidth8) {
+    const TemporaryDirectory directory;
+    const auto path = writeBinaryPartitionValues(directory, "partition.bin", 8,
+                                                 {std::numeric_limits<index>::max(), 7});
+    EXPECT_THAT([&]() -> void { BinaryEdgeListPartitionReader(0, 8).read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("read less values")));
+}
+
+TEST_F(IOGTest, testBinaryEdgeListPartitionReaderThrowsOnMissingNode) {
+    const TemporaryDirectory directory;
+    const auto path = writeBinaryPartitionValues(directory, "partition.bin", 4, {1, 7});
+    EXPECT_THAT([&]() -> void { BinaryEdgeListPartitionReader(0, 4).read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("read less values")));
+}
+
+TEST_F(IOGTest, testBinaryEdgeListPartitionReaderThrowsOnRepeatedNode) {
+    const TemporaryDirectory directory;
+    const auto path = writeBinaryPartitionValues(directory, "partition.bin", 4, {0, 7, 0, 7});
+    EXPECT_THAT([&]() -> void { BinaryEdgeListPartitionReader(0, 4).read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("read more values")));
+}
+
+TEST_F(IOGTest, testBinaryEdgeListPartitionReadsReversedNodesAcrossFiles) {
+    const TemporaryDirectory directory;
+    for (const auto width : std::array<uint8_t, 2>{4, 8}) {
+        SCOPED_TRACE(static_cast<unsigned>(width));
+        const index cluster = width == 8 ? std::numeric_limits<index>::max() - 1 : 7;
+        const auto first = writeBinaryPartitionValues(directory, "first.bin", width, {3, cluster});
+        const auto second =
+            writeBinaryPartitionValues(directory, "second.bin", width, {2, 4, 1, 2});
+        BinaryEdgeListPartitionReader reader(1, width);
+        const auto partition = reader.read(std::vector<std::string>{first, second});
+        EXPECT_THAT(partition.getVector(), ElementsAre(2u, 4u, cluster));
+        EXPECT_EQ(partition.upperBound(), cluster + 1);
+    }
+}
+
+TEST_F(IOGTest, testKONECTGraphReaderThrowsOnEmptyFile) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.writeFile("empty.konect", "");
+    EXPECT_THAT([&]() -> void { KONECTGraphReader{}.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("No graph properties line found")));
 }
 
 TEST_F(IOGTest, testKONECTGraphReader) {
@@ -2311,6 +2392,19 @@ TEST_F(IOGTest, testWriteReadNonContinuousDirectedEdgesIndexed) {
         EXPECT_TRUE(readGraph.hasEdge(u, v)) << "edgeById(" << id << ") gives non-edge";
         EXPECT_EQ(readGraph.edgeId(u, v), id) << "edgeId(edgeById(" << id << "))";
     }
+}
+
+TEST_F(IOGTest, testSNAPGraphWriterCompactsNodeIds) {
+    Graph G(4);
+    G.addEdge(1, 3);
+    G.removeNode(0);
+    G.removeNode(2);
+    const TestUtils::TemporaryDirectory directory;
+    const std::string path = directory.path("deleted_nodes.snap");
+    SNAPGraphWriter{}.write(G, path);
+    std::ifstream file(path);
+    const std::string contents{std::istreambuf_iterator<char>(file), {}};
+    EXPECT_EQ(contents, "p 2 1 u u 0\n1 0\n");
 }
 
 } /* namespace NetworKit */

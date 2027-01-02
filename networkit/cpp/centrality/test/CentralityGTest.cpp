@@ -20,6 +20,7 @@
 #include <gtest/gtest.h>
 
 #include <networkit/auxiliary/Log.hpp>
+#include <networkit/auxiliary/Parallelism.hpp>
 #include <networkit/auxiliary/Random.hpp>
 #include <networkit/auxiliary/Timer.hpp>
 #include <networkit/centrality/ApproxBetweenness.hpp>
@@ -66,6 +67,7 @@
 #include <networkit/generators/HyperbolicGenerator.hpp>
 #include <networkit/graph/BFS.hpp>
 #include <networkit/graph/Dijkstra.hpp>
+#include <networkit/graph/Graph.hpp>
 #include <networkit/graph/GraphTools.hpp>
 #include <networkit/io/EdgeListReader.hpp>
 #include <networkit/io/METISGraphReader.hpp>
@@ -1609,6 +1611,13 @@ TEST_F(CentralityGTest, testKPathCentralityWithInfiniteEdgeWeight) {
     EXPECT_GT(centrality.score(2) + centrality.score(3), 0.0);
 }
 
+TEST_F(CentralityGTest, testCoreDecompositionCoverOfEmptyGraph) {
+    const Graph G;
+    CoreDecomposition coreDec(G);
+    coreDec.run();
+    EXPECT_EQ(coreDec.getCover().numberOfSubsets(), 0);
+}
+
 TEST_F(CentralityGTest, testCoreDecompositionSimple) {
     count n = 3;
     Graph G(n);
@@ -2209,6 +2218,16 @@ TEST_P(CentralityGTest, testGroupDegree) {
     EXPECT_EQ(scorePlusGroup, gdIncludeGroup.scoreOfGroup(gdIncludeGroup.groupMaxDegree()));
 }
 
+TEST_F(CentralityGTest, testGroupDegreeThrowsOnKAboveLiveNodes) {
+    Graph G(5);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.removeNode(4);
+    G.removeNode(3);
+    EXPECT_THAT([&]() -> void { GroupDegree(G, 4); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("k must be between 1 and n")));
+}
+
 TEST_F(CentralityGTest, testGroupBetweennessScore) {
     /** 0           5
      *  | \       / |
@@ -2349,6 +2368,22 @@ TEST_F(CentralityGTest, testGroupClosenessInvalidGroupSize) {
         g.removeNode(2);
         EXPECT_THROW(gc.run(), std::invalid_argument);
     }
+}
+
+TEST_F(CentralityGTest, testGroupClosenessStartsWithHighestCloseness) {
+    Graph g(4);
+    g.addEdge(1, 2);
+    g.addEdge(2, 3);
+    g.removeNode(0);
+
+    // One thread fixes the order in which TopCloseness looks at the nodes.
+    const int maxThreads = Aux::getMaxNumberOfThreads();
+    Aux::setNumberOfThreads(1);
+    GroupCloseness gc(g, 1);
+    gc.run();
+    Aux::setNumberOfThreads(maxThreads);
+
+    EXPECT_THAT(gc.groupMaxCloseness(), ElementsAre(2));
 }
 
 TEST_F(CentralityGTest, testGroupClosenessWithoutImprovingCandidates) {
@@ -3167,6 +3202,48 @@ TEST_F(CentralityGTest, testComplexPathsAllNodes) {
     for (index i = 0; i < normalizedProbability.size(); ++i) {
         EXPECT_EQ(typeid(normalizedProbability[i]), typeid(double));
     }
+}
+
+TEST_F(CentralityGTest, testDynKatzThrowsOnZeroK) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    EXPECT_THAT([&]() -> void { DynKatzCentrality(G, 0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("k must be between")));
+}
+
+TEST_F(CentralityGTest, testDynKatzThrowsOnKAboveNumberOfNodes) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    EXPECT_THAT([&]() -> void { DynKatzCentrality(G, 4); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("k must be between")));
+}
+
+TEST_F(CentralityGTest, testApproxGroupBetweennessRunWithDeletedFirstNode) {
+    // Path 1-2-3-4-5 without node 0.
+    Graph G(6);
+    for (node u = 0; u < 5; ++u) {
+        G.addEdge(u, u + 1);
+    }
+    G.removeNode(0);
+
+    ApproxGroupBetweenness agb(G, 2, 0.1);
+    agb.run();
+    EXPECT_THAT(agb.groupMaxBetweenness(), testing::SizeIs(2));
+}
+
+TEST_F(CentralityGTest, testApproxGroupBetweennessScoreOfGroupWithDeletedFirstNode) {
+    // Path 1-2-3-4-5 without node 0.
+    Graph G(6);
+    for (node u = 0; u < 5; ++u) {
+        G.addEdge(u, u + 1);
+    }
+    G.removeNode(0);
+
+    const ApproxGroupBetweenness agb(G, 2, 0.1);
+    // The ordered pairs (s, t) with s in {1, 2} and t in {4, 5}, or vice versa.
+    EXPECT_DOUBLE_EQ(agb.scoreOfGroup({3}), 8.0);
 }
 
 } /* namespace NetworKit */
