@@ -116,6 +116,10 @@ public:
      * @param spectralDelta Delta to be used for the spectral bound.
      *
      * Note: if the graph is weighted, all weights should be in (0, 1].
+     *
+     * @throws std::invalid_argument if an edge weight is not in [0, 1], or if @a alpha times the
+     * bound of @a bs (the largest singular value, the maximum in-degree, or the sum of the maximum
+     * in- and out-degree) is at least 1.
      */
     GedWalk(const Graph &G, count k = 1, double initEpsilon = 0.1, double alpha = -1.,
             BoundStrategy bs = BoundStrategy::GEOMETRIC, GreedyStrategy gs = GreedyStrategy::LAZY,

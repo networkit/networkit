@@ -1451,6 +1451,11 @@ cdef class GedWalk(Algorithm):
 		Default: networkit.centrality.GreedyStrategy.LAZY
 	spectralDelta : float, optional
 		Delta to be used for the spectral bound. Default: 0.5
+
+	Raises
+	------
+	ValueError
+		If an edge weight is not in [0, 1], or if alpha times the bound of bs is at least 1.
 	"""
 	
 	cdef Graph _G

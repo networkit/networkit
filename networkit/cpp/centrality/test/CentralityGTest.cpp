@@ -3246,4 +3246,18 @@ TEST_F(CentralityGTest, testApproxGroupBetweennessScoreOfGroupWithDeletedFirstNo
     EXPECT_DOUBLE_EQ(agb.scoreOfGroup({3}), 8.0);
 }
 
+TEST_F(CentralityGTest, testGedWalkThrowsOnWeightAboveOne) {
+    Graph G(2, true);
+    G.addEdge(0, 1, 2.0);
+    EXPECT_THAT([&]() -> void { GedWalk(G, 1, 0.1); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("edge weights within")));
+}
+
+TEST_F(CentralityGTest, testGedWalkThrowsOnTooLargeAlpha) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    EXPECT_THAT([&]() -> void { GedWalk(G, 1, 0.1, 1.0, GedWalk::BoundStrategy::GEOMETRIC); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("alpha too large")));
+}
+
 } /* namespace NetworKit */

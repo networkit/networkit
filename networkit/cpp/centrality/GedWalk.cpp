@@ -8,6 +8,7 @@
 #include <cmath>
 #include <omp.h>
 #include <ranges>
+#include <stdexcept>
 
 #include <networkit/auxiliary/Random.hpp>
 #include <networkit/centrality/GedWalk.hpp>
@@ -28,11 +29,18 @@ GedWalk::GedWalk(const Graph &graph, count k, double initEpsilon, double alpha, 
     if (spectralDelta < 0 || spectralDelta > 1)
         throw std::runtime_error("Error: spectralDelta should be between 0 and 1.");
 
-    if (G->isWeighted())
-        G->parallelForEdges([&](node, node, const edgeweight ew) {
-            tlx::unused(ew);
-            assert(ew >= 0.0 && ew <= 1.0);
+    if (G->isWeighted()) {
+        bool weightsInRange = true;
+        G->forEdges([&](node, node, const edgeweight ew) {
+            if (ew < 0.0 || ew > 1.0) {
+                weightsInRange = false;
+            }
         });
+        if (!weightsInRange) {
+            throw std::invalid_argument("Error: GedWalk requires edge weights within [0, 1] "
+                                        "(normalize the weights).");
+        }
+    }
 
     init();
 }
@@ -124,6 +132,19 @@ void GedWalk::init() {
             assert(boundStrategy == BoundStrategy::ADAPTIVE_GEOMETRIC);
             alpha = 1.0 / (1.0 + degOutMax + degInMax);
         }
+    }
+
+    // the bounds divide by 1 - alpha * alphaBound
+    const double alphaBound =
+        boundStrategy == BoundStrategy::SPECTRAL
+            ? sigmaMax
+            : (boundStrategy == BoundStrategy::GEOMETRIC ? degInMax : degOutMax + degInMax);
+    if (alpha * alphaBound >= 1.0) {
+        throw std::invalid_argument(
+            "Error: alpha too large for the guaranteed bounds "
+            "(alpha * (sigmaMax | degInMax | degOutMax + degInMax) must be < 1); "
+            "use alpha <= 0 for automatic selection (and spectralDelta < 1 "
+            "for the spectral strategy).");
     }
 
     updateAlphas();
