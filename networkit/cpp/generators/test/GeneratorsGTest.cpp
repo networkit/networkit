@@ -1578,6 +1578,11 @@ TEST_F(GeneratorsGTest, testDynamicHyperbolicGeneratorQuadtreeRadius) {
     EXPECT_GT(G.numberOfEdges(), 0u);
 }
 
+TEST_F(GeneratorsGTest, testRmatGeneratorThrowsOnScaleZero) {
+    EXPECT_THAT([]() -> void { RmatGenerator(0, 8, 0.4, 0.2, 0.2, 0.2); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("scale must be at least 1")));
+}
+
 } // namespace
 
 } // namespace NetworKit

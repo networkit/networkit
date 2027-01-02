@@ -1464,6 +1464,11 @@ cdef class RmatGenerator(StaticGraphGenerator):
 		Indicates whether the resulting graph should be weighted. Default: False
 	reduceNodes : int, optional
 		The number of nodes, which should be deleted from the generated graph. Default: 0
+
+	Raises
+	------
+	ValueError
+		If scale is 0.
 	"""
 	paths = {"kronfitPath" : None}
 
