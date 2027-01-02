@@ -218,8 +218,15 @@ Input and results
 An algorithm must be correct for every input that its interface accepts:
 
 -  _`I1` Enforce each precondition on the input with an exception whose
-   message names it, or state it in the documentation of the C++ code
-   and of the Python binding.
+   message names it, where the check costs little next to the work of the
+   call: in constructors, setters, ``run()``, file readers and calls that
+   do real work themselves, such as a traversal of the graph. Like the
+   STL, which checks the index in ``std::vector::at`` but not in
+   ``operator[]``, a cheap call that may run in a loop does not check its
+   arguments, for example a getter that returns the result for one node
+   or one edge after ``run()``. ``assert`` its precondition instead and
+   state it in the documentation of the C++ code and of the Python
+   binding. A call that violates it is undefined behavior.
 -  _`I2` Reject NaN, and reject infinite values unless the algorithm gives
    them a meaning, for example an unlimited capacity.
 -  _`I3` Do not let a sentinel value (``none``,
