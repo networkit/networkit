@@ -9,7 +9,6 @@
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
-#include <networkit/graph/Graph.hpp>
 
 #include <networkit/randomization/Curveball.hpp>
 
@@ -22,6 +21,7 @@
 
 namespace NetworKit {
 
+using ::testing::HasSubstr;
 using ::testing::StrEq;
 using ::testing::ThrowsMessage;
 
@@ -91,6 +91,24 @@ void CurveballGTest::checkWithGraph(Graph &G, bool checkBuilder) {
                                    seq_neighbors.begin()));
         });
     }
+}
+
+TEST_F(CurveballGTest, testEmptyGraph) {
+    Graph G(1);
+    G.removeNode(0);
+    EXPECT_THAT([&] { Curveball{G}; },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("at least one node")));
+}
+
+TEST_F(CurveballGTest, testEmptyTradesPreserveResult) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    Curveball algo(G);
+    algo.run({{0, 1}});
+    EXPECT_THAT([&] { algo.run({}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("at least one trade")));
+    EXPECT_TRUE(algo.getGraph().hasEdge(0, 1));
+    EXPECT_EQ(algo.getNumberOfAffectedEdges(), 2);
 }
 
 TEST_F(CurveballGTest, testCurveballRejectsSelfLoops) {

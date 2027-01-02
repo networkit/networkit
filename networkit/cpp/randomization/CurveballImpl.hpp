@@ -182,9 +182,9 @@ private:
     count maxDegree;
     edgeid numAffectedEdges; // affected half-edges
 
-    void loadFromGraph(const trade_vector &trades);
+    void loadFromGraph();
 
-    void restructureGraph(const trade_vector &trades);
+    void restructureGraph();
 
     inline void update(node a, node b) {
         const tradeid ta = *(tradeList.getTrades(a));

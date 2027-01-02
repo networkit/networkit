@@ -392,7 +392,7 @@ cdef class Curveball(Algorithm):
 	Raises
 	------
 	ValueError
-		If G contains self-loops.
+		If G has no nodes or contains self-loops.
 	"""
 	def __cinit__(self, G):
 		if isinstance(G, Graph):
@@ -410,6 +410,11 @@ cdef class Curveball(Algorithm):
 		----------
 		trades : list(tuple(int, int))
 			List of pairs of nodes used for randomization of the graph.
+
+		Raises
+		------
+		ValueError
+			If trades is empty.
 		"""
 		with nogil:
 			(<_Curveball*>(self._this)).run(trades)

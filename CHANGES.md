@@ -59,6 +59,7 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
 
 - Randomization
   - `Curveball` throws `std::invalid_argument` (Python: `ValueError`) for graphs with self-loops.
+  - `Curveball` throws `std::invalid_argument` (Python: `ValueError`) for a graph with no nodes or an empty trade sequence passed to `run(trades)`. Previously, debug builds aborted and release builds accepted these inputs. Skip construction for graphs with no nodes and skip calls to `run` for empty sequences.
 
 ## Changes in NetworKit 11.0
 
