@@ -378,9 +378,17 @@ GraphT getCompactedGraph(
     const GraphT &graph,
     const std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT> &nodeIdMap) {
     using NodeT = typename GraphT::NodeT;
-    return getRemappedGraph(graph, nodeIdMap.size(), [&](NodeT u) {
+    const count numNodes = nodeIdMap.size();
+    return getRemappedGraph(graph, numNodes, [&](NodeT u) {
         const auto it = nodeIdMap.find(u);
-        assert(it != nodeIdMap.cend());
+        if (it == nodeIdMap.cend()) {
+            throw std::invalid_argument(
+                "getCompactedGraph: nodeIdMap must contain an entry for every node");
+        }
+        if (std::cmp_less(it->second, 0) || std::cmp_greater_equal(it->second, numNodes)) {
+            throw std::invalid_argument(
+                "getCompactedGraph: mapped node ids must be within [0, nodeIdMap.size())");
+        }
         return it->second;
     });
 }
@@ -423,12 +431,19 @@ std::vector<typename GraphT::NodeT> invertContinuousNodeIds(
     const std::unordered_map<typename GraphT::NodeT, typename GraphT::NodeT> &nodeIdMap,
     const GraphT &G) {
     using NodeT = typename GraphT::NodeT;
-    assert(nodeIdMap.size() == G.numberOfNodes());
+    if (nodeIdMap.size() != G.numberOfNodes()) {
+        throw std::invalid_argument(
+            "invertContinuousNodeIds: nodeIdMap must contain exactly one entry per node");
+    }
     std::vector<NodeT> invertedIdMap(G.numberOfNodes() + 1);
     // store upper node id bound
     invertedIdMap[G.numberOfNodes()] = G.upperNodeIdBound();
     // inverted node mapping
     for (const auto &x : nodeIdMap) {
+        if (std::cmp_less(x.second, 0) || std::cmp_greater_equal(x.second, G.numberOfNodes())) {
+            throw std::invalid_argument(
+                "invertContinuousNodeIds: mapped node ids must be within [0, numberOfNodes)");
+        }
         invertedIdMap[x.second] = x.first;
     }
     return invertedIdMap;

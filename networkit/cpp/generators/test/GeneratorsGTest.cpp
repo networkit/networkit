@@ -12,6 +12,7 @@
 #include <fstream>
 #include <numbers>
 #include <numeric>
+#include <stdexcept>
 
 #include <networkit/generators/BarabasiAlbertGenerator.hpp>
 #include <networkit/generators/ChungLuGenerator.hpp>
@@ -711,6 +712,15 @@ TEST_F(GeneratorsGTest, testErdosRenyiGeneratorIndependentOfThreadCount) {
     serial.forEdges([&](node u, node v) { EXPECT_TRUE(parallel.hasEdge(u, v)) << u << " " << v; });
 }
 
+TEST_F(GeneratorsGTest, testErdosRenyiGeneratorWithoutNodes) {
+    for (bool directed : {false, true}) {
+        const Graph G = ErdosRenyiGenerator(0, 0.5, directed).generate();
+        EXPECT_EQ(G.numberOfNodes(), 0);
+        EXPECT_EQ(G.numberOfEdges(), 0);
+        EXPECT_EQ(G.isDirected(), directed);
+    }
+}
+
 TEST_F(GeneratorsGTest, testRmatGeneratorException) {
     count scale = 9;
     count edgeFactor = 12;
@@ -854,6 +864,28 @@ TEST_F(GeneratorsGTest, testRmatGeneratorReduceNodes) {
     INFO("Modularity of R-MAT graph clustering: ", modVal);
     EXPECT_GE(modVal, 0.0);
     EXPECT_TRUE(G.checkConsistency());
+}
+
+TEST_F(GeneratorsGTest, testChungLuGeneratorEmptySequence) {
+    ChungLuGenerator gen(std::vector<count>{});
+    const Graph G = gen.generate();
+    EXPECT_EQ(0, G.numberOfNodes());
+    EXPECT_EQ(0, G.numberOfEdges());
+}
+
+TEST_F(GeneratorsGTest, testChungLuGeneratorSingleEntry) {
+    ChungLuGenerator gen({5});
+    const Graph G = gen.generate();
+    EXPECT_EQ(1, G.numberOfNodes());
+    EXPECT_EQ(0, G.numberOfEdges());
+}
+
+TEST_F(GeneratorsGTest, testChungLuGeneratorTwoEntries) {
+    ChungLuGenerator gen({2, 2});
+    const Graph G = gen.generate();
+    EXPECT_EQ(2, G.numberOfNodes());
+    EXPECT_EQ(1, G.numberOfEdges());
+    EXPECT_TRUE(G.hasEdge(0, 1));
 }
 
 TEST_F(GeneratorsGTest, testChungLuGenerator) {
@@ -1495,6 +1527,21 @@ TEST_F(GeneratorsGTest, testMocnikGeneratorBasic) {
     EXPECT_NEAR(G.numberOfEdges() * 1. / G.numberOfNodes(), std::pow(k, dim), 10000);
 }
 
+TEST_F(GeneratorsGTest, testMocnikGeneratorBasicThrowsOnZeroDimension) {
+    EXPECT_THAT([]() -> void { MocnikGeneratorBasic(0, 20, 2.0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("requires dim > 0")));
+}
+
+TEST_F(GeneratorsGTest, testMocnikGeneratorBasicThrowsOnZeroNodes) {
+    EXPECT_THAT([]() -> void { MocnikGeneratorBasic(2, 0, 2.0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("requires dim > 0")));
+}
+
+TEST_F(GeneratorsGTest, testMocnikGeneratorBasicThrowsOnDensityOne) {
+    EXPECT_THAT([]() -> void { MocnikGeneratorBasic(2, 20, 1.0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("requires dim > 0")));
+}
+
 TEST_F(GeneratorsGTest, testPowerLawDegreeSequenceFromDegreeSequence) {
     std::vector<double> inputVector = {2, 4, 3, 2, 1, 6};
     double sum = 0.0;
@@ -1523,5 +1570,14 @@ TEST_F(GeneratorsGTest, testPowerLawDegreeSequenceFromGraph) {
     EXPECT_EQ(PLDS.getMaximumDegree(), 100);
 }
 
+TEST_F(GeneratorsGTest, testDynamicHyperbolicGeneratorQuadtreeRadius) {
+    DynamicHyperbolicGenerator gen(50, 6, 3, 0.5, 0.1, 0.1);
+    gen.generate(1);
+    const Graph G = gen.getGraph();
+    EXPECT_EQ(G.numberOfNodes(), 50u);
+    EXPECT_GT(G.numberOfEdges(), 0u);
+}
+
 } // namespace
+
 } // namespace NetworKit

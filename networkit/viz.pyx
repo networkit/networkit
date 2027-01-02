@@ -232,6 +232,12 @@ cdef class MaxentStress (GraphLayoutAlgorithm):
 		Decides whether or not slightly faster computation should be employed, leading to slightly worse results. Default: False
 	graphDistance: networkit.viz.GraphDistance, optional
 		Decides what type of graph distance should be utilised. Default: networkit.community.GraphDistance.EdgeWeight
+
+	Raises
+	------
+	ValueError
+		If coordinates has fewer than G.upperNodeIdBound() points, or a point has fewer than dim
+		dimensions.
 	"""
 
 	def __cinit__(self, Graph G, count dim, count k, vector[vector[double]] coordinates = [], double tolerance = 1e-5, linearSolverType = LinearSolverType.LAMG, bool_t fastComputation = False, _GraphDistance graphDistance = GraphDistance.EDGE_WEIGHT):

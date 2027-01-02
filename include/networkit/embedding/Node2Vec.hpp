@@ -46,6 +46,9 @@ public:
      * @param L     Walk length.
      * @param N     Walk count.
      * @param D     Dimension of embedding vectors.
+     * @throws std::invalid_argument if L, N, or D is not positive.
+     * @throws std::runtime_error if the graph has deleted nodes (node ids
+     * must be continuous).
      */
     Node2Vec(const Graph &G, double P = 1, double Q = 1, count L = 80, count N = 10, count D = 128);
 

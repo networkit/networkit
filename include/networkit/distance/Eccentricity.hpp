@@ -23,6 +23,7 @@ class Eccentricity {
 public:
     /**
      * @return The farthest node v, and the length of the shortest path to v.
+     * @throws std::invalid_argument if u is not in the graph.
      */
     static std::pair<node, count> getValue(const Graph &G, node u);
 };

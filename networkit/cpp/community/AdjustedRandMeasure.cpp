@@ -1,9 +1,18 @@
+#include <stdexcept>
+
 #include <networkit/community/AdjustedRandMeasure.hpp>
 #include <networkit/community/PartitionIntersection.hpp>
 
 double NetworKit::AdjustedRandMeasure::getDissimilarity(const NetworKit::Graph &G,
                                                         const NetworKit::Partition &zeta,
                                                         const NetworKit::Partition &eta) {
+    G.forNodes([&](node u) {
+        if (!zeta.contains(u) || !eta.contains(u)) {
+            throw std::invalid_argument(
+                "AdjustedRandMeasure: partitions must assign all nodes of the graph");
+        }
+    });
+
     Partition intersection = PartitionIntersection().calculate(zeta, eta);
 
     std::vector<count> size_zeta(zeta.upperBound(), 0);
