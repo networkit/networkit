@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 
 #include <functional>
+#include <numeric>
 #include <omp.h>
 #include <random>
 
@@ -139,7 +140,21 @@ TEST_F(GeneratorsBenchmark, benchmarkDynamicHyperbolicGeneratorOnNodeMovement) {
 
 TEST_F(GeneratorsBenchmark, benchmarkParallelQuadtreeConstruction) {
     count n = 33554432;
-    Quadtree<index> quad(n, 1.0);
+    count capacity = 1000;
+    double s = 1;
+    double alpha = 1;
+    double R = s * HyperbolicSpace::hyperbolicAreaToRadius(n);
+    vector<double> angles(n);
+    vector<double> radii(n);
+    HyperbolicSpace::fillPoints(angles, radii, R, alpha);
+    // The tree takes Poincare disk coordinates.
+    for (double &r : radii) {
+        r = HyperbolicSpace::hyperbolicRadiusToEuclidean(r);
+    }
+    vector<index> content(n);
+    std::iota(content.begin(), content.end(), index{0});
+
+    Quadtree<index> quad(angles, radii, content, s, false, alpha, capacity);
     EXPECT_EQ(quad.size(), n);
 }
 
@@ -151,7 +166,11 @@ TEST_F(GeneratorsBenchmark, benchmarkSequentialQuadtreeConstruction) {
     double R = s * HyperbolicSpace::hyperbolicAreaToRadius(n);
     vector<double> angles(n);
     vector<double> radii(n);
-    HyperbolicSpace::fillPoints(angles, radii, s, alpha);
+    HyperbolicSpace::fillPoints(angles, radii, R, alpha);
+    // The tree takes Poincare disk coordinates.
+    for (double &r : radii) {
+        r = HyperbolicSpace::hyperbolicRadiusToEuclidean(r);
+    }
 
     Quadtree<index> quad(HyperbolicSpace::hyperbolicRadiusToEuclidean(R), false, alpha, capacity);
 

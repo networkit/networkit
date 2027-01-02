@@ -1611,6 +1611,13 @@ TEST_F(CentralityGTest, testKPathCentralityWithInfiniteEdgeWeight) {
     EXPECT_GT(centrality.score(2) + centrality.score(3), 0.0);
 }
 
+TEST_F(CentralityGTest, testCoreDecompositionCoverOfEmptyGraph) {
+    const Graph G;
+    CoreDecomposition coreDec(G);
+    coreDec.run();
+    EXPECT_EQ(coreDec.getCover().numberOfSubsets(), 0);
+}
+
 TEST_F(CentralityGTest, testCoreDecompositionSimple) {
     count n = 3;
     Graph G(n);
@@ -2209,6 +2216,16 @@ TEST_P(CentralityGTest, testGroupDegree) {
     EXPECT_TRUE(scorePlusGroup > (1.0 - 1.0 / std::numbers::e) * static_cast<double>(maxScore + k));
     EXPECT_EQ(scoreNoGroup, gd.scoreOfGroup(gd.groupMaxDegree()));
     EXPECT_EQ(scorePlusGroup, gdIncludeGroup.scoreOfGroup(gdIncludeGroup.groupMaxDegree()));
+}
+
+TEST_F(CentralityGTest, testGroupDegreeThrowsOnKAboveLiveNodes) {
+    Graph G(5);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    G.removeNode(4);
+    G.removeNode(3);
+    EXPECT_THAT([&]() -> void { GroupDegree(G, 4); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("k must be between 1 and n")));
 }
 
 TEST_F(CentralityGTest, testGroupBetweennessScore) {
@@ -3185,6 +3202,22 @@ TEST_F(CentralityGTest, testComplexPathsAllNodes) {
     for (index i = 0; i < normalizedProbability.size(); ++i) {
         EXPECT_EQ(typeid(normalizedProbability[i]), typeid(double));
     }
+}
+
+TEST_F(CentralityGTest, testDynKatzThrowsOnZeroK) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    EXPECT_THAT([&]() -> void { DynKatzCentrality(G, 0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("k must be between")));
+}
+
+TEST_F(CentralityGTest, testDynKatzThrowsOnKAboveNumberOfNodes) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    EXPECT_THAT([&]() -> void { DynKatzCentrality(G, 4); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("k must be between")));
 }
 
 } /* namespace NetworKit */

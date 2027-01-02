@@ -681,10 +681,6 @@ cdef class DynBetweennessOneNode(Algorithm, DynAlgorithm):
 		self._G = G
 		self._this = new _DynBetweennessOneNode(G._this, node)
 
-	# this is necessary so that the C++ object gets properly garbage collected
-	def __dealloc__(self):
-		del self._this
-
 	def getDistance(self, u, v):
 		""" 
 		getDistance(u, v)
@@ -1320,6 +1316,11 @@ cdef class GroupDegree(Algorithm):
 			Size of the group of nodes. Default: 1
 		countGroupNodes: bool, optional
 			If nodes inside the group should be counted in the centrality score. Default: True
+
+	Raises
+	------
+	RuntimeError
+		If k is 0 or larger than the number of nodes.
 	"""
 	cdef Graph _G
 
@@ -2043,6 +2044,11 @@ cdef class DynKatzCentrality(Centrality):
 		Set whether the update will only update top-k nodes. Default: False
 	tolerance : float, optional
 		The tolerance for convergence. Default: 1e-9
+
+	Raises
+	------
+	ValueError
+		If k is 0 or larger than the number of nodes.
 	"""
 
 	def __cinit__(self, Graph G, k, groupOnly=False, tolerance=1e-9):

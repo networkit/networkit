@@ -15,14 +15,14 @@ cdef extern from "<networkit/randomization/EdgeSwitching.hpp>":
 		_Graph getGraph() except +
 		count getNumberOfAffectedEdges()
 		double getNumberOfSwitchesPerEdge()
-		void setNumberOfSwitchesPerEdge(double)
+		void setNumberOfSwitchesPerEdge(double) except +
 
 	cdef cppclass _EdgeSwitchingInPlace "NetworKit::EdgeSwitchingInPlace"(_Algorithm):
 		_EdgeSwitchingInPlace(_Graph, double) except +
 		void run(count) except + nogil
 		count getNumberOfAffectedEdges()
 		double getNumberOfSwitchesPerEdge()
-		void setNumberOfSwitchesPerEdge(double)
+		void setNumberOfSwitchesPerEdge(double) except +
 
 
 cdef class EdgeSwitching(Algorithm):
@@ -80,6 +80,21 @@ cdef class EdgeSwitching(Algorithm):
 		return (<_EdgeSwitching*>(self._this)).getNumberOfSwitchesPerEdge()
 
 	def setNumberOfSwitchesPerEdge(self, numberOfSwitchesPerEdge):
+		"""
+		setNumberOfSwitchesPerEdge(numberOfSwitchesPerEdge)
+
+		Sets the average number of switches per edge.
+
+		Parameters
+		----------
+		numberOfSwitchesPerEdge : float
+			Average number of switches per edge.
+
+		Raises
+		------
+		ValueError
+			If numberOfSwitchesPerEdge is negative.
+		"""
 		(<_EdgeSwitching*>(self._this)).setNumberOfSwitchesPerEdge(numberOfSwitchesPerEdge)
 
 cdef class EdgeSwitchingInPlace(Algorithm):
@@ -163,6 +178,21 @@ cdef class EdgeSwitchingInPlace(Algorithm):
 		return (<_EdgeSwitchingInPlace*>(self._this)).getNumberOfSwitchesPerEdge()
 
 	def setNumberOfSwitchesPerEdge(self, numberOfSwitchesPerEdge):
+		"""
+		setNumberOfSwitchesPerEdge(numberOfSwitchesPerEdge)
+
+		Sets the average number of switches per edge.
+
+		Parameters
+		----------
+		numberOfSwitchesPerEdge : float
+			Average number of switches per edge.
+
+		Raises
+		------
+		ValueError
+			If numberOfSwitchesPerEdge is negative.
+		"""
 		(<_EdgeSwitchingInPlace*>(self._this)).setNumberOfSwitchesPerEdge(numberOfSwitchesPerEdge)
 
 

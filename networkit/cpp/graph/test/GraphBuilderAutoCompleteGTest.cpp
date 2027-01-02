@@ -5,9 +5,11 @@
  *      Author: Marvin Ritter (marvin.ritter@gmail.com)
  */
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <stdexcept>
 #include <tuple>
 
 #include <networkit/auxiliary/Parallel.hpp>
@@ -17,6 +19,9 @@
 #include <networkit/graph/GraphTools.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class GraphBuilderAutoCompleteGTest : public testing::TestWithParam<std::tuple<bool, bool>> {
 public:
@@ -544,6 +549,30 @@ TEST_P(GraphBuilderAutoCompleteGTest, testParallelForNodePairs) {
             }
         }
     }
+}
+
+TEST(GraphBuilderGTest, testSetInWeightThrowsOnUndirected) {
+    GraphBuilder builder(2, true, false);
+    EXPECT_THAT([&]() -> void { builder.setInWeight(0, 1, 1.0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("setInWeight requires")));
+}
+
+TEST(GraphBuilderGTest, testSetInWeightThrowsOnUnweighted) {
+    GraphBuilder builder(2, false, true);
+    EXPECT_THAT([&]() -> void { builder.setInWeight(0, 1, 1.0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("setInWeight requires")));
+}
+
+TEST(GraphBuilderGTest, testIncreaseInWeightThrowsOnUndirected) {
+    GraphBuilder builder(2, true, false);
+    EXPECT_THAT([&]() -> void { builder.increaseInWeight(0, 1, 1.0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("increaseInWeight requires")));
+}
+
+TEST(GraphBuilderGTest, testIncreaseInWeightThrowsOnUnweighted) {
+    GraphBuilder builder(2, false, true);
+    EXPECT_THAT([&]() -> void { builder.increaseInWeight(0, 1, 1.0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("increaseInWeight requires")));
 }
 
 } /* namespace NetworKit */
