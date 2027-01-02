@@ -483,6 +483,8 @@ void merge(GraphT &G, const GraphT &G1);
  * Computes a graph with the same structure but with continuous node ids.
  * @param  graph     The graph to be compacted.
  * @param  nodeIdMap The map providing the information about the node ids.
+ * @throws std::invalid_argument if nodeIdMap misses a node or maps outside
+ *  [0, nodeIdMap.size()).
  * @return           Returns a compacted Graph.
  */
 template <class GraphT>
@@ -571,6 +573,8 @@ getRandomContinuousNodeIds(const GraphT &graph);
  * @getContinuousNodeIds)
  * @param 	G 			The original graph with the deleted nodes (currently only needed for the
  * upper node id bound)
+ * @throws std::invalid_argument if nodeIdMap does not contain exactly one
+ *  entry per node or maps a node outside [0, numberOfNodes()).
  * @return 				A vector of nodes id where the index is the node id of the compacted graph
  * and the value is the node id of the noncontinuous graph.
  */

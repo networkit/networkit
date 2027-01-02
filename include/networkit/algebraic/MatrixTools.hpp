@@ -18,15 +18,20 @@
 #include <networkit/algebraic/DynamicMatrix.hpp>
 #include <networkit/graph/Graph.hpp>
 
+#include <stdexcept>
+
 namespace MatrixTools {
 
 /**
  * Checks if @a matrix is symmetric.
  * @param matrix
- * @return True if @a matrix is symmetric, otherwise false.
+ * @return True if @a matrix is square and symmetric, otherwise false.
  */
 template <class Matrix>
 bool isSymmetric(const Matrix &matrix) {
+    if (matrix.numberOfRows() != matrix.numberOfColumns()) {
+        return false;
+    }
     bool output = true;
     matrix.forNonZeroElementsInRowOrder(
         [&](NetworKit::index i, NetworKit::index j, NetworKit::edgeweight w) {
@@ -95,10 +100,13 @@ bool isLaplacian(const Matrix &matrix) {
  * Computes a graph having the given @a laplacian.
  * @param laplacian
  * @return The graph having a Laplacian equal to @a laplacian.
+ * @throws std::invalid_argument if @a laplacian is not a Laplacian.
  */
 template <class Matrix>
 NetworKit::Graph laplacianToGraph(const Matrix &laplacian) {
-    assert(isLaplacian(laplacian));
+    if (!isLaplacian(laplacian)) {
+        throw std::invalid_argument("laplacianToGraph: matrix is not a Laplacian");
+    }
     NetworKit::Graph G(std::max(laplacian.numberOfRows(), laplacian.numberOfColumns()), true,
                        false);
     laplacian.forNonZeroElementsInRowOrder(

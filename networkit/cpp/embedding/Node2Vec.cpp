@@ -14,6 +14,7 @@
  *
  */
 
+#include <stdexcept>
 #include <vector>
 
 #include <networkit/auxiliary/Log.hpp>
@@ -30,6 +31,10 @@ namespace NetworKit {
 
 Node2Vec::Node2Vec(const Graph &G, double P, double Q, count L, count N, count D)
     : G(&G), P(P), Q(Q), L(L), N(N), D(D) {
+    if (L < 1 || N < 1 || D < 1) {
+        throw std::invalid_argument(
+            "Walk length, walk count and embedding dimension must be positive.");
+    }
     if (G.numberOfNodes() != G.upperNodeIdBound()) {
         throw std::runtime_error("The node ids of the graph must be continuous.");
     }

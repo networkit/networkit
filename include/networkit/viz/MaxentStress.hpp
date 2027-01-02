@@ -56,6 +56,12 @@ public:
                  LinearSolverType linearSolverType = LAMG, bool fastComputation = false,
                  GraphDistance graphDistance = EDGE_WEIGHT);
 
+    /**
+     * Warm-starts the layout from @a coordinates, which are indexed by node id.
+     *
+     * @throws std::invalid_argument if @a coordinates has fewer than G.upperNodeIdBound()
+     * points or a point has fewer than @a dim dimensions.
+     */
     MaxentStress(const Graph &G, count dim, const std::vector<Point<double>> &coordinates, count k,
                  double tolerance, LinearSolverType linearSolverType = LAMG,
                  bool fastComputation = false, GraphDistance graphDistance = EDGE_WEIGHT);

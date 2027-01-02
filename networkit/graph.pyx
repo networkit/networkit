@@ -620,7 +620,8 @@ cdef class Graph:
 		"""
 		removeAllEdges()
 
-		Removes all the edges in the graph.
+		Removes all the edges in the graph, self-loops included, and resets the
+		counts of both.
 		"""
 		self._this.removeAllEdges()
 

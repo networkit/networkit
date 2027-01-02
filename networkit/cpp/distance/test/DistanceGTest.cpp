@@ -48,6 +48,9 @@
 #include "../VertexDiameterBound.hpp"
 
 namespace NetworKit {
+
+using ::testing::ElementsAre;
+
 class DistanceGTest : public testing::TestWithParam<std::pair<bool, bool>> {
 
 protected:
@@ -340,6 +343,15 @@ TEST_F(DistanceGTest, testEccentricity) {
         auto res = ecc.getValue(G, v);
         EXPECT_LE(res.second, dia.first);
     });
+}
+
+TEST_F(DistanceGTest, testEccentricityThrowsOnDeletedNode) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.removeNode(2);
+    EXPECT_THAT(
+        [&]() -> void { Eccentricity::getValue(G, 2); },
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("node not in the graph")));
 }
 
 TEST_F(DistanceGTest, testJaccardDistance) {
@@ -1166,6 +1178,20 @@ TEST_P(DistanceGTest, testMultiTargetBFS) {
     }
 }
 
+TEST_P(DistanceGTest, testMultiTargetBFSStopsWithinLevel) {
+    // Both targets are found before the search has expanded all nodes at distance 1.
+    Graph G(6, isWeighted(), isDirected());
+    G.addEdge(0, 1);
+    G.addEdge(0, 2);
+    G.addEdge(1, 3);
+    G.addEdge(1, 4);
+    G.addEdge(2, 5);
+    const std::vector<node> targets{1, 3};
+    MultiTargetBFS mtBFS(G, 0, targets.begin(), targets.end());
+    mtBFS.run();
+    EXPECT_THAT(mtBFS.getDistances(), ElementsAre(1, 2));
+}
+
 TEST_P(DistanceGTest, testMultiTargetDijkstra) {
     Aux::Random::setSeed(42, true);
     const auto G = generateERGraph(100, 0.15);
@@ -1553,6 +1579,34 @@ TEST_P(DistanceGTest, testDynPrunedLandmarkLabelingBuildClique) {
                 testAddEdge(t, s);
         }
     }
+}
+
+TEST_F(DistanceGTest, testSTSPSetSourceThrowsOnNodeAboveUpperBound) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    BidirectionalDijkstra dijkstra(G, 0, 1);
+    EXPECT_THAT([&]() -> void { dijkstra.setSource(2); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("source node not in the graph")));
+}
+
+TEST_F(DistanceGTest, testSTSPSetTargetThrowsOnNodeAboveUpperBound) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    BidirectionalDijkstra dijkstra(G, 0, 1);
+    EXPECT_THAT([&]() -> void { dijkstra.setTarget(2); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("target node not in the graph")));
+}
+
+TEST_F(DistanceGTest, testSTSPSetTargetsThrowsOnNodeAboveUpperBound) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    BidirectionalDijkstra dijkstra(G, 0, 1);
+    const std::vector<node> targets{1, 2};
+    EXPECT_THAT([&]() -> void { dijkstra.setTargets(targets.begin(), targets.end()); },
+                testing::ThrowsMessage<std::invalid_argument>(
+                    testing::HasSubstr("target node not in the graph")));
 }
 
 } /* namespace NetworKit */

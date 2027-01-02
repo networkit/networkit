@@ -73,7 +73,8 @@ inline double ApproxGroupBetweenness::scoreOfGroup(const std::vector<node> &S,
 
     std::vector<double> scorePerThread(omp_get_max_threads());
     std::vector<std::vector<double>> deps(omp_get_max_threads(), std::vector<double>(n));
-    std::vector<BFS> bfss(omp_get_max_threads(), BFS(G, 0, true, true));
+    const node initialSource = *G.nodeRange().begin();
+    std::vector<BFS> bfss(omp_get_max_threads(), BFS(G, initialSource, true, true));
 
     auto computeDeps = [&](node source) {
         auto &dep = deps[omp_get_thread_num()];
