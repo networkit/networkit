@@ -509,6 +509,11 @@ cdef class HyperbolicGenerator(StaticGraphGenerator):
 		Exponent of power-law degree distribution. Default: 3.0
 	T : float, optional
 		Temperature of statistical model. Default: 0.0
+
+	Raises
+	------
+	RuntimeError
+		If the parameters give no finite positive radius of the disk, e.g. T = 2 for gamma = 3.
 	"""
 
 	def __cinit__(self,  n, k=6, gamma=3, T=0):

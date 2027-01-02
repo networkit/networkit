@@ -215,6 +215,10 @@ public:
             + " and alpha = " + std::to_string(alpha) + ".");
     }
 
+    /**
+     * @throws std::runtime_error if the parameters give no finite positive radius, e.g. T = 2
+     * for alpha = 1.
+     */
     static double getTargetRadius(double n, double m, double alpha = 1, double T = 0,
                                   double epsilon = 0.01) {
         double result;
@@ -234,6 +238,13 @@ public:
                            * xiInv * xiInv;
                 result = 2 * std::log(n / v) / beta;
             }
+        }
+        // For T >= 1, the effective power-law exponent 2 * alpha + 1 can reach 2 or less.
+        if (!std::isfinite(result) || result <= 0) {
+            throw std::runtime_error("HyperbolicSpace: no finite positive target radius for n = "
+                                     + std::to_string(n) + ", m = " + std::to_string(m)
+                                     + ", alpha = " + std::to_string(alpha)
+                                     + " and T = " + std::to_string(T) + ".");
         }
         return result;
     }

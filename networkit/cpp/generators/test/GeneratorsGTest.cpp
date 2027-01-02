@@ -1578,6 +1578,16 @@ TEST_F(GeneratorsGTest, testDynamicHyperbolicGeneratorQuadtreeRadius) {
     EXPECT_GT(G.numberOfEdges(), 0u);
 }
 
+TEST_F(GeneratorsGTest, testHyperbolicGeneratorThrowsOnInfiniteRadius) {
+    EXPECT_THAT([]() -> void { HyperbolicGenerator(2000, 10, 3, 2.0); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("no finite positive target radius")));
+}
+
+TEST_F(GeneratorsGTest, testHyperbolicGeneratorThrowsOnNegativeRadius) {
+    EXPECT_THAT([]() -> void { HyperbolicGenerator(2000, 10, 3, 100.0); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("no finite positive target radius")));
+}
+
 } // namespace
 
 } // namespace NetworKit
