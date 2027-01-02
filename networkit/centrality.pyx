@@ -681,10 +681,6 @@ cdef class DynBetweennessOneNode(Algorithm, DynAlgorithm):
 		self._G = G
 		self._this = new _DynBetweennessOneNode(G._this, node)
 
-	# this is necessary so that the C++ object gets properly garbage collected
-	def __dealloc__(self):
-		del self._this
-
 	def getDistance(self, u, v):
 		""" 
 		getDistance(u, v)
@@ -994,9 +990,9 @@ cdef class TopCloseness(Algorithm):
 		
 		Returns: a list with the k nodes with highest closeness.
 		WARNING: closeness centrality of some nodes below the top-k could be equal
-	  	to the k-th closeness, we call them trail. Set the parameter includeTrail
-	  	to true to also include those nodes but consider that the resulting vector
-	  	could be longer than k.
+		to the k-th closeness, we call them trail. Set the parameter includeTrail
+		to true to also include those nodes but consider that the resulting vector
+		could be longer than k. Rounding errors can leave out nodes of the trail.
 
 		Parameters
 		----------
@@ -1015,10 +1011,13 @@ cdef class TopCloseness(Algorithm):
 		topkScoresList(includeTrail=False)
 		
 		Returns: a list with the scores of the k nodes with highest closeness.
+		The scores are normalized and defined as for Closeness with ClosenessVariant.GENERALIZED,
+		but can differ from it by rounding errors.
 		WARNING: closeness centrality of some nodes below the top-k could be equal
-  		to the k-th closeness, we call them trail. Set the parameter includeTrail
-	  	to true to also include those centrality values but consider that the
-	  	resulting vector could be longer than k.
+		to the k-th closeness, we call them trail. Set the parameter includeTrail
+		to true to also include those centrality values but consider that the
+		resulting vector could be longer than k. Rounding errors can leave out
+		values of the trail.
 
 		Parameters
 		----------
@@ -1317,6 +1316,11 @@ cdef class GroupDegree(Algorithm):
 			Size of the group of nodes. Default: 1
 		countGroupNodes: bool, optional
 			If nodes inside the group should be counted in the centrality score. Default: True
+
+	Raises
+	------
+	RuntimeError
+		If k is 0 or larger than the number of nodes.
 	"""
 	cdef Graph _G
 
@@ -2040,6 +2044,11 @@ cdef class DynKatzCentrality(Centrality):
 		Set whether the update will only update top-k nodes. Default: False
 	tolerance : float, optional
 		The tolerance for convergence. Default: 1e-9
+
+	Raises
+	------
+	ValueError
+		If k is 0 or larger than the number of nodes.
 	"""
 
 	def __cinit__(self, Graph G, k, groupOnly=False, tolerance=1e-9):

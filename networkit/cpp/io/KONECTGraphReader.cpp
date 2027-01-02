@@ -42,6 +42,9 @@ Graph KONECTGraphReader::read(std::string_view path) {
     // 1 iff it is a single-char ending ('\r' or '\n')
     // 2 iff it is two-char ending ("\r\n")
     auto detectLineEnding = [&]() -> size_t {
+        if (it == end) {
+            return 0;
+        }
         if (*it == '\r') {
             if ((it + 1) != end && *(it + 1) == '\n')
                 return 2;
@@ -107,7 +110,7 @@ Graph KONECTGraphReader::read(std::string_view path) {
     };
 
     // parse graph properties
-    if (*it == '%') {
+    if (it != end && *it == '%') {
         ++it;
         skipWhitespace();
 
@@ -160,7 +163,7 @@ Graph KONECTGraphReader::read(std::string_view path) {
     skipLineEnding(true);
     skipWhitespace();
     // second optional property line
-    if (*it == '%') {
+    if (it != end && *it == '%') {
         ++it;
         skipWhitespace();
         numberOfEdges = scanId();

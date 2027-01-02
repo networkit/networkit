@@ -43,12 +43,16 @@ public:
      * @param groundTruth The ground truth cover
      * @param found The found communities
      * @param ignoreSeeds If the seeds shall be ignored, i.e. any ground truth community is a match
+     * @throws std::invalid_argument if @a groundTruth has fewer elements than
+     * g.upperNodeIdBound().
      */
     SCDGroundTruthComparison(const Graph &g, const Cover &groundTruth,
                              const std::map<node, std::set<node>> &found, bool ignoreSeeds = false);
 
     /**
      * Calculate all measures.
+     *
+     * @throws std::invalid_argument if a seed in @a found is not below g.upperNodeIdBound().
      */
     void run() override;
 

@@ -1,5 +1,8 @@
+#include <algorithm>
 #include <fstream>
 #include <limits>
+#include <utility>
+#include <vector>
 
 #include <networkit/io/BinaryEdgeListPartitionReader.hpp>
 
@@ -48,7 +51,10 @@ Partition BinaryEdgeListPartitionReader::read(const std::vector<std::string> &pa
 
         next_input();
 
-        index read_values = 0;
+        // Collect the entries first: a node id of a malformed file must not decide the size of the
+        // partition before the number of entries is known.
+        std::vector<std::pair<index, index>> entries;
+        index maxNode = 0;
         while (is.good() && is.is_open()) {
             index u = read_little_endian(is, width);
             index p = read_little_endian(is, width);
@@ -65,29 +71,28 @@ Partition BinaryEdgeListPartitionReader::read(const std::vector<std::string> &pa
                 p = none;
             }
 
-            if (p != none && p >= zeta.upperBound()) {
-                zeta.setUpperBound(p + 1);
-            }
-
-            while (u >= zeta.numberOfElements()) {
-                zeta.extend();
-            }
-
-            zeta[u] = p;
+            entries.emplace_back(u, p);
+            maxNode = std::max(maxNode, u);
 
             if (is.is_open() && (is.peek() == std::char_traits<char>::eof() || !is.good())) {
                 next_input();
             }
-
-            ++read_values;
         }
 
-        if (read_values < zeta.numberOfElements()) {
+        if (maxNode >= entries.size()) {
             throw std::runtime_error(
                 "Error, read less values than there are elements in the partition.");
-        } else if (read_values > zeta.numberOfElements()) {
+        } else if (entries.size() > maxNode + 1) {
             throw std::runtime_error(
                 "Error, read more values than there are elements in the partition.");
+        }
+
+        zeta = Partition(entries.size());
+        for (const auto &[u, p] : entries) {
+            if (p != none && p >= zeta.upperBound()) {
+                zeta.setUpperBound(p + 1);
+            }
+            zeta[u] = p;
         }
     }
 

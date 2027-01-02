@@ -1196,6 +1196,28 @@ TEST_F(CommunityGTest, testLFM) {
     Aux::setNumberOfThreads(numThreads);
 }
 
+TEST_F(CommunityGTest, testNodeStructuralRandMeasureThrowsOnUnassignedNode) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    const Partition all = ClusteringGenerator().makeSingletonClustering(G);
+    Partition partial(2);
+    partial.addToSubset(0, 0);
+    EXPECT_THAT(
+        [&]() -> void { NodeStructuralRandMeasure().getDissimilarity(G, all, partial); },
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("assign all nodes")));
+}
+
+TEST_F(CommunityGTest, testAdjustedRandMeasureThrowsOnUnassignedNode) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    const Partition all = ClusteringGenerator().makeSingletonClustering(G);
+    Partition partial(2);
+    partial.addToSubset(0, 0);
+    EXPECT_THAT(
+        [&]() -> void { AdjustedRandMeasure().getDissimilarity(G, all, partial); },
+        testing::ThrowsMessage<std::invalid_argument>(testing::HasSubstr("assign all nodes")));
+}
+
 TEST_F(CommunityGTest, testSampledNodeStructuralRandMeasureThrowsOnZeroSamples) {
     Graph G(3);
     G.addEdge(0, 1);

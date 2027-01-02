@@ -41,6 +41,9 @@ namespace NetworKit {
  *
  * The problem line is followed by a listing on exactly m edges. The format
  * is <u v w> for a weighted graph, and <u v> for an unweighted graph.
+ *
+ * Node ids are compacted to 0..numberOfNodes()-1, so graphs with deleted
+ * nodes are written consistently.
  */
 class SNAPGraphWriter final : public GraphWriter {
 public:
