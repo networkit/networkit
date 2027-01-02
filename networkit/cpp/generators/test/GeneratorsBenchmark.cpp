@@ -86,16 +86,15 @@ TEST_F(GeneratorsBenchmark, benchmarkHyperbolicGenerator) {
 
 TEST_F(GeneratorsBenchmark, benchmarkHyperbolicGeneratorWithSortedNodes) {
     count n = 100000;
-    double s = 1.0;
+    double k = 10;
     double alpha = 1.0;
-    double t = 1.0;
+    double T = 0.5;
+    // fillPoints and generate take the radius in native coordinates.
+    double R = HyperbolicSpace::getTargetRadius(n, n * k / 2, alpha, T);
     vector<double> angles(n);
     vector<double> radii(n);
-    double R = s * HyperbolicSpace::hyperbolicAreaToRadius(n);
-    double r = HyperbolicSpace::hyperbolicRadiusToEuclidean(R);
-    // sample points randomly
 
-    HyperbolicSpace::fillPoints(angles, radii, s, alpha);
+    HyperbolicSpace::fillPoints(angles, radii, R, alpha);
     vector<index> permutation(n);
 
     index p = 0;
@@ -116,8 +115,9 @@ TEST_F(GeneratorsBenchmark, benchmarkHyperbolicGeneratorWithSortedNodes) {
         radiicopy[j] = radii[permutation[j]];
     }
 
-    Graph G = HyperbolicGenerator().generate(anglecopy, radiicopy, r, R * t);
+    Graph G = HyperbolicGenerator().generate(anglecopy, radiicopy, R, T);
     EXPECT_EQ(G.numberOfNodes(), n);
+    EXPECT_GT(G.numberOfEdges(), 0);
 }
 
 TEST_F(GeneratorsBenchmark, benchmarkDynamicHyperbolicGeneratorOnNodeMovement) {
