@@ -421,6 +421,12 @@ cdef class GraphUpdater:
 		----------
 		stream : list(networkit.dynamics.GraphEvent)
 			A list of graph events.
+
+		Raises
+		------
+		ValueError
+			If an event references a node or an edge that is not in the graph, or restores a node
+			that is not deleted.
 		"""
 
 		cdef vector[_GraphEvent] _stream

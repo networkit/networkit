@@ -21,6 +21,13 @@ class GraphUpdater final {
 public:
     GraphUpdater(Graph &G);
 
+    /**
+     * Applies the event stream to the graph.
+     *
+     * @throws std::invalid_argument if an event references a node or edge
+     * that is not in the graph (or, for NODE_RESTORATION, a node that is
+     * not deleted).
+     */
     void update(const std::vector<GraphEvent> &stream);
 
     const std::vector<std::pair<count, count>> &getSizeTimeline() const;
