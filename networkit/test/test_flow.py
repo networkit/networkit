@@ -433,5 +433,18 @@ class TestSuccessiveShortestPathMinCostFlow(unittest.TestCase):
 		with self.assertRaisesRegex(RuntimeError, "Invalid attribute value"):
 			flow[999]
 
+	def testEdmondsKarpAccessorsBeforeRunRaise(self):
+		# Accessors called before run() propagate the assureFinished error
+		# to Python as RuntimeError.
+		G = nk.Graph(4)
+		for e in [(0, 1), (1, 2), (2, 3), (3, 0)]:
+			G.addEdge(*e)
+		G.indexEdges()
+		ek = nk.flow.EdmondsKarp(G, 0, 3)
+		self.assertRaisesRegex(RuntimeError, "run must be called first", ek.getMaxFlow)
+		self.assertRaisesRegex(RuntimeError, "run must be called first", ek.getFlow, 0)
+		ek.run()
+		self.assertGreaterEqual(ek.getMaxFlow(), 1.0)
+
 if __name__ == "__main__":
 	unittest.main()
