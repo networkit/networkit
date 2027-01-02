@@ -55,6 +55,7 @@ using Matrices = testing::Types<DynamicMatrix, CSRMatrix, DenseMatrix>;
 TYPED_TEST_SUITE(MatricesGTest, Matrices, /*Comma needed for variadic macro.*/);
 
 using DenseMatricesGTest = MatricesGTest<DenseMatrix>;
+using CSRMatricesGTest = MatricesGTest<CSRMatrix>;
 
 TEST_F(DenseMatricesGTest, testPartialPivoting) {
     const DenseMatrix matrix(3, 3, std::vector<double>{1, 2, 3, 2, 4, 7, 3, 8, 9});
@@ -80,6 +81,21 @@ TEST_F(DenseMatricesGTest, testSingularLU) {
     std::vector<index> permutation;
     EXPECT_THAT([&] { DenseMatrix::LUDecomposition(matrix, permutation); },
                 ThrowsMessage<std::runtime_error>(HasSubstr("singular")));
+}
+
+TEST_F(CSRMatricesGTest, testSortedLookupStopsAtRowEnd) {
+    // Row 1 holds only column 0 and row 2 only column 1, so the diagonal is zero, but
+    // the first entry after row 1 (and after the empty row 0) is in the searched column.
+    const CSRMatrix mat(3, 3, std::vector<Triplet>{{1, 0, 2.}, {2, 1, 3.}}, 0., true);
+
+    EXPECT_EQ(mat(0, 0), 0.);
+    EXPECT_EQ(mat(1, 1), 0.);
+    EXPECT_EQ(mat(1, 0), 2.);
+    EXPECT_EQ(mat(2, 1), 3.);
+    const Vector diagonal = mat.diagonal();
+    EXPECT_EQ(diagonal[0], 0.);
+    EXPECT_EQ(diagonal[1], 0.);
+    EXPECT_EQ(diagonal[2], 0.);
 }
 
 TYPED_TEST(MatricesGTest, testDimension) {
