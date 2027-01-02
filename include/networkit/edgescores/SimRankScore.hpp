@@ -24,6 +24,9 @@ namespace NetworKit {
  *
  * The result is stored as one score per edge id in scoreData.
  *
+ * Takes O(n^2) memory and O(k * n * (n + m)) time for k iterations, where n is the
+ * upper node id bound and m the number of edges.
+ *
  * Requires indexed edges, i.e. G.indexEdges() must have been called before run().
  */
 class SimRankScore final : public EdgeScore<double> {
