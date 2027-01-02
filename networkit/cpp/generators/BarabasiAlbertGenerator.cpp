@@ -101,11 +101,14 @@ Graph BarabasiAlbertGenerator::generateParallel() {
         seedGraphData.reserve(2 * n0 + 2 * (n - n0) * k);
 
         // initialize n0 connected nodes
-        for (index v = 0; v < n0 - 1; ++v) {
-            addSeedGraphEdge(v, v + 1);
+        if (n0 > 0) {
+            for (index v = 0; v < n0 - 1; ++v) {
+                addSeedGraphEdge(v, v + 1);
+            }
+            if (n0 > 2) {
+                addSeedGraphEdge(0, n0 - 1);
+            }
         }
-        if (n0 > 2)
-            addSeedGraphEdge(0, n0 - 1);
     } else {
         seedGraphData.reserve(2 * initGraph.numberOfEdges()
                               + 2 * (n - initGraph.numberOfNodes()) * k);
@@ -184,10 +187,12 @@ Graph BarabasiAlbertGenerator::generateBatagelj() {
         M.reserve(2 * n0 + 2 * (n - n0) * k);
 
         // initialize n0 connected nodes
-        for (index v = 0; v < n0 - 1; ++v) {
-            addEdge(v, v + 1);
+        if (n0 > 0) {
+            for (index v = 0; v < n0 - 1; ++v) {
+                addEdge(v, v + 1);
+            }
+            addEdge(0, n0 - 1);
         }
-        addEdge(0, n0 - 1);
     } else {
         M.reserve(2 * initGraph.numberOfEdges() + 2 * (n - initGraph.numberOfNodes()) * k);
 

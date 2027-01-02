@@ -1610,6 +1610,18 @@ TEST_F(GeneratorsGTest, testDynamicHyperbolicGeneratorQuadtreeRadius) {
     EXPECT_GT(G.numberOfEdges(), 0u);
 }
 
+TEST_F(GeneratorsGTest, testBarabasiAlbertGeneratorWithoutAttachments) {
+    const Graph G = BarabasiAlbertGenerator(0, 5).generate();
+    EXPECT_EQ(G.numberOfNodes(), 5);
+    EXPECT_EQ(G.numberOfEdges(), 0);
+}
+
+TEST_F(GeneratorsGTest, testBarabasiAlbertGeneratorParallelWithoutAttachments) {
+    const Graph G = BarabasiAlbertGenerator(0, 5, 0, false).generate();
+    EXPECT_EQ(G.numberOfNodes(), 5);
+    EXPECT_EQ(G.numberOfEdges(), 0);
+}
+
 } // namespace
 
 } // namespace NetworKit
