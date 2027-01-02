@@ -36,6 +36,8 @@
 namespace NetworKit {
 
 using ::testing::ElementsAre;
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class LinkPredictionGTest : public testing::Test {
 public:
@@ -367,6 +369,38 @@ TEST_F(LinkPredictionGTest, testSameCommunityIndex) {
         // expect each pair of nodes to either share a community (1) or not(0)
         EXPECT_TRUE(pred.second == 1 || pred.second == 0);
     }
+}
+
+TEST_F(LinkPredictionGTest, testRunOnThrowsOnNodeAboveUpperBound) {
+    CommonNeighborsIndex index(G);
+    EXPECT_THAT([&]() -> void { index.runOn({{0, G.upperNodeIdBound()}}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("Invalid node provided.")));
+}
+
+TEST_F(LinkPredictionGTest, testRunAllThrowsOnDirectedGraph) {
+    Graph directed(2, false, true);
+    directed.addEdge(0, 1);
+    CommonNeighborsIndex index(directed);
+    EXPECT_THAT([&]() -> void { index.runAll(); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("Only undirected graphs")));
+}
+
+TEST_F(LinkPredictionGTest, testRunAllThrowsWithoutGraph) {
+    CommonNeighborsIndex index;
+    EXPECT_THAT([&]() -> void { index.runAll(); },
+                ThrowsMessage<std::logic_error>(HasSubstr("Set a graph first.")));
+}
+
+TEST_F(LinkPredictionGTest, testKatzIndexRunOnThrowsWithoutGraph) {
+    KatzIndex index;
+    EXPECT_THAT([&]() -> void { index.runOn({{0, 1}}); },
+                ThrowsMessage<std::logic_error>(HasSubstr("Set a graph first.")));
+}
+
+TEST_F(LinkPredictionGTest, testKatzIndexRunOnThrowsOnNodeAboveUpperBound) {
+    KatzIndex index(G);
+    EXPECT_THAT([&]() -> void { index.runOn({{0, G.upperNodeIdBound()}}); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("Invalid node provided.")));
 }
 
 } // namespace NetworKit

@@ -23,6 +23,7 @@ public:
      *
      * @param path
      * @return Graph
+     * @throws std::runtime_error if the file is malformed.
      */
     Graph read(std::string_view path) override;
 };

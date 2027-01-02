@@ -173,5 +173,17 @@ class TestRandomization(unittest.TestCase):
             G2 = algo.getGraph()
             check_graphs(G, G2)
 
+    def testEdgeSwitchingSetNumberOfSwitchesPerEdgeRaisesOnNegativeValue(self):
+        G = nk.Graph(2)
+        G.addEdge(0, 1)
+        with self.assertRaises(ValueError):
+            nk.randomization.EdgeSwitching(G).setNumberOfSwitchesPerEdge(-1.0)
+
+    def testEdgeSwitchingInPlaceSetNumberOfSwitchesPerEdgeRaisesOnNegativeValue(self):
+        G = nk.Graph(2)
+        G.addEdge(0, 1)
+        with self.assertRaises(ValueError):
+            nk.randomization.EdgeSwitchingInPlace(G).setNumberOfSwitchesPerEdge(-1.0)
+
 if __name__ == "__main__":
     unittest.main()

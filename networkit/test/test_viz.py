@@ -159,5 +159,12 @@ class TestViz(unittest.TestCase):
         ldme = maxent.ldme()
         self.assertIsInstance(ldme, float)
 
+    def testMaxentStressRaisesOnCoordinatesOfLiveNodesOnly(self):
+        G = nk.Graph(3)
+        G.addEdge(1, 2)
+        G.removeNode(0)
+        with self.assertRaisesRegex(ValueError, "must cover all node ids"):
+            nk.viz.MaxentStress(G, 2, 1, coordinates=[[0.0, 0.0]] * G.numberOfNodes())
+
 if __name__ == "__main__":
     unittest.main()

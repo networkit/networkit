@@ -8,6 +8,7 @@
 #ifndef NETWORKIT_NUMERICS_CONJUGATE_GRADIENT_HPP_
 #define NETWORKIT_NUMERICS_CONJUGATE_GRADIENT_HPP_
 
+#include <cmath>
 #include <cstdint>
 #include <utility>
 
@@ -39,14 +40,13 @@ public:
 
     /**
      * Solves the linear system \f$Ax = b\f$ using the conjugate gradient method
-     * with a given preconditioner and with initial value \f$(0, \dots, 0)^T\f$.
-     * We the return the solution \f$x\f$. The solution \f$x\f$ fulfils
-     * \f$\frac{\Vert Ax - b\Vert}{\Vert b \Vert} \leq relative\_residual\f$ if the
-     * algorithm has converged.
+     * with a given preconditioner and @a result as the initial guess.
+     * If a denominator is zero or non-finite, or the step cannot be represented,
+     * the solver stops before applying the invalid update.
      *
-     * Obviously, @a A needs to have the same number of rows as @a b and
-     * @a status.residual must be nonnegative. You may also request that the algorithm
-     * does not run for more than @a status.max_iters iterations.
+     * @return The status of the iterate stored in @a result. Convergence requires
+     * \f$\Vert Ax - b\Vert \leq \mathrm{tolerance} \cdot \Vert b \Vert\f$,
+     * so a zero right-hand side requires a zero residual.
      */
     SolverStatus solve(const Vector &rhs, Vector &result, count maxConvergenceTime = 5 * 60 * 1000,
                        count maxIterations = std::numeric_limits<count>::max()) const override;
@@ -108,7 +108,8 @@ SolverStatus ConjugateGradient<Matrix, Preconditioner>::solve(const Vector &rhs,
     assert(matrix.numberOfRows() == rhs.getDimension());
 
     // Absolute residual to achieve
-    double sqr_desired_residual = this->tolerance * this->tolerance * (rhs.length() * rhs.length());
+    const double rhsNorm = rhs.length();
+    const double sqr_desired_residual = this->tolerance * this->tolerance * (rhsNorm * rhsNorm);
 
     // Main loop. See:
     // http://en.wikipedia.org/wiki/Conjugate_gradient_method#The_resulting_algorithm
@@ -125,23 +126,41 @@ SolverStatus ConjugateGradient<Matrix, Preconditioner>::solve(const Vector &rhs,
             break;
         }
 
+        // The preconditioned product also divides the next direction update.
+        if (sqr_residual_precond == 0. || !std::isfinite(sqr_residual_precond)) {
+            break;
+        }
+
         tmp = matrix * conjugate_dir;
-        double step = sqr_residual_precond / Vector::innerProduct(conjugate_dir, tmp);
+        const double curvature = Vector::innerProduct(conjugate_dir, tmp);
+        if (curvature == 0. || !std::isfinite(curvature)) {
+            break;
+        }
+
+        const double step = sqr_residual_precond / curvature;
+        if (step == 0. || !std::isfinite(step)) {
+            break;
+        }
+
         result += step * conjugate_dir;
         residual_dir -= step * tmp;
         sqr_residual = Vector::innerProduct(residual_dir, residual_dir);
 
         residual_precond = precond.rhs(residual_dir);
         double new_sqr_residual_precond = Vector::innerProduct(residual_dir, residual_precond);
-        conjugate_dir =
-            (new_sqr_residual_precond / sqr_residual_precond) * conjugate_dir + residual_precond;
+        const double beta = new_sqr_residual_precond / sqr_residual_precond;
+        if (!std::isfinite(beta)) {
+            break;
+        }
+        conjugate_dir = beta * conjugate_dir + residual_precond;
         sqr_residual_precond = new_sqr_residual_precond;
     }
 
     SolverStatus status;
     status.numIters = niters;
     status.residual = (rhs - matrix * result).length();
-    status.converged = status.residual / rhs.length() <= this->tolerance;
+    status.converged =
+        rhsNorm == 0. ? status.residual == 0. : status.residual / rhsNorm <= this->tolerance;
 
     return status;
 }

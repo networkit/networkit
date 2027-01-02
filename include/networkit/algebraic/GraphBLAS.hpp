@@ -128,7 +128,7 @@ Matrix MxM(const Matrix &A, const Matrix &B) {
     assert(A.getZero() == SemiRing::zero() && B.getZero() == SemiRing::zero());
 
     std::vector<NetworKit::Triplet> triplets;
-    NetworKit::SparseAccumulator spa(B.numberOfRows());
+    NetworKit::SparseAccumulator spa(B.numberOfColumns());
     for (NetworKit::index i = 0; i < A.numberOfRows(); ++i) {
         A.forNonZeroElementsInRow(i, [&](NetworKit::index k, double w1) {
             B.forNonZeroElementsInRow(k, [&](NetworKit::index j, double w2) {
@@ -162,7 +162,7 @@ void MxM(const Matrix &A, const Matrix &B, Matrix &C) {
            && C.getZero() == SemiRing::zero());
 
     std::vector<NetworKit::Triplet> triplets;
-    NetworKit::SparseAccumulator spa(B.numberOfRows());
+    NetworKit::SparseAccumulator spa(B.numberOfColumns());
     for (NetworKit::index i = 0; i < A.numberOfRows(); ++i) {
         A.forNonZeroElementsInRow(i, [&](NetworKit::index k, double w1) {
             B.forNonZeroElementsInRow(k, [&](NetworKit::index j, double w2) {
@@ -177,7 +177,7 @@ void MxM(const Matrix &A, const Matrix &B, Matrix &C) {
         spa.increaseRow();
     }
 
-    Matrix temp(A.numberOfRows(), B.numberOfRows(), triplets, A.getZero());
+    Matrix temp(A.numberOfRows(), B.numberOfColumns(), triplets, A.getZero());
     C = eWiseBinOp<SemiRing, Matrix>(C, temp, *SemiRing::add);
 }
 
@@ -198,7 +198,7 @@ void MxM(const Matrix &A, const Matrix &B, Matrix &C, F accum) {
            && C.getZero() == SemiRing::zero());
 
     std::vector<NetworKit::Triplet> triplets;
-    NetworKit::SparseAccumulator spa(B.numberOfRows());
+    NetworKit::SparseAccumulator spa(B.numberOfColumns());
     for (NetworKit::index i = 0; i < A.numberOfRows(); ++i) {
         A.forNonZeroElementsInRow(i, [&](NetworKit::index k, double w1) {
             B.forNonZeroElementsInRow(k, [&](NetworKit::index j, double w2) {
@@ -213,7 +213,7 @@ void MxM(const Matrix &A, const Matrix &B, Matrix &C, F accum) {
         spa.increaseRow();
     }
 
-    Matrix temp(A.numberOfRows(), B.numberOfRows(), triplets, A.getZero());
+    Matrix temp(A.numberOfRows(), B.numberOfColumns(), triplets, A.getZero());
     C = eWiseBinOp<SemiRing, Matrix>(C, temp, accum);
 }
 
