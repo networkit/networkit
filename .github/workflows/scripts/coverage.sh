@@ -11,9 +11,13 @@ make -j$CPU_COUNT
 
 cd ..
 ./core_build/networkit_tests -t
+./core_build/networkit_tests -r
 
 export CMAKE_LIBRARY_PATH=${CMAKE_LIBRARY_PATH:+$CMAKE_LIBRARY_PATH:}$(pwd)/core_build
 export LD_LIBRARY_PATH=${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$(pwd)/core_build
 
-NETWORKIT_PARALLEL_JOBS=$CPU_COUNT python3 setup.py build_ext --inplace
+# Link the Python module against the instrumented core, so the Python tests add to the C++ coverage.
+# Its build type must match the core's: some classes have extra members without NDEBUG.
+export NETWORKIT_BUILD_TYPE=Debug
+NETWORKIT_PARALLEL_JOBS=$CPU_COUNT python3 setup.py build_ext --inplace --networkit-external-core
 NETWORKIT_PARALLEL_JOBS=$CPU_COUNT pip3 install -e .
