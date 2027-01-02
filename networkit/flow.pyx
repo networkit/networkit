@@ -16,10 +16,10 @@ cdef extern from "<networkit/flow/EdmondsKarp.hpp>":
 
 	cdef cppclass _EdmondsKarp "NetworKit::EdmondsKarp"(_Algorithm):
 		_EdmondsKarp(const _Graph &graph, node source, node sink) except +
-		edgeweight getMaxFlow() const
+		edgeweight getMaxFlow() except +
 		vector[node] getSourceSet() except +
 		edgeweight getFlow(node u, node v) except +
-		edgeweight getFlow(edgeid eid) const
+		edgeweight getFlow(edgeid eid) except +
 		vector[edgeweight] getFlowVector() except +
 
 cdef class EdmondsKarp(Algorithm):
@@ -169,7 +169,7 @@ cdef extern from "<string_view>" namespace "std":
 # but it still names a concrete C++ type.
 cdef extern from "<networkit/graph/Graph.hpp>":
 	cdef cppclass _EdgeDoubleAttribute "NetworKit::Graph::EdgeDoubleAttribute":
-		double get(index i) const
+		double get(index i) except +
 		index size() const
 
 cdef class EdgeDoubleAttribute:

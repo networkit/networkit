@@ -47,6 +47,8 @@ public:
      * highest Katz centrality
      * @param[in] groupOnly Set whether the update will only update top-k nodes.
      * @param[in] tolerance The tolerance for convergence.
+     * @throws std::invalid_argument if k is 0 or greater than the number of nodes.
+     * @throws std::runtime_error if the maximum degree is 0.
      */
     DynKatzCentrality(const Graph &G, count k, bool groupOnly = false, double tolerance = 1e-9);
 

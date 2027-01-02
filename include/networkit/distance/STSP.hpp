@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <stdexcept>
 #include <unordered_map>
 #include <vector>
 
@@ -116,9 +117,12 @@ public:
      * Sets the source node.
      *
      * @param newSource The new source node.
+     * @throws std::invalid_argument if @a newSource is not in the graph.
      */
     void setSource(node newSource) {
-        assert(G->hasNode(newSource));
+        if (!G->hasNode(newSource)) {
+            throw std::invalid_argument("Error: source node not in the graph!");
+        }
         source = newSource;
     }
 
@@ -126,9 +130,12 @@ public:
      * Sets the target node.
      *
      * @param newTarget The new target node.
+     * @throws std::invalid_argument if @a newTarget is not in the graph.
      */
     void setTarget(node newTarget) {
-        assert(G->hasNode(newTarget));
+        if (!G->hasNode(newTarget)) {
+            throw std::invalid_argument("Error: target node not in the graph!");
+        }
         target = newTarget;
         targets.clear();
     }
@@ -137,10 +144,14 @@ public:
      * Sets the target nodes.
      *
      * @param targetsFirst,targetsLast Range of target nodes.
+     * @throws std::invalid_argument if any node in the range is not in the graph.
      */
     template <class InputIt>
     void setTargets(InputIt targetsFirst, InputIt targetsLast) {
-        assert(std::all_of(targetsFirst, targetsLast, [&](auto u) { return G->hasNode(u); }));
+        if (!std::all_of(targetsFirst, targetsLast,
+                         [&](auto u) -> bool { return G->hasNode(u); })) {
+            throw std::invalid_argument("Error: target node not in the graph!");
+        }
         targets.assign(targetsFirst, targetsLast);
     }
 

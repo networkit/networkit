@@ -16,11 +16,13 @@
 #include <networkit/graph/Graph.hpp>
 #include <networkit/io/DibapGraphReader.hpp>
 #include <networkit/io/PartitionWriter.hpp>
+#include <networkit/viz/PivotMDS.hpp>
 #include <networkit/viz/PostscriptWriter.hpp>
 
 namespace NetworKit {
 
 using ::testing::HasSubstr;
+using ::testing::SizeIs;
 using ::testing::ThrowsMessage;
 
 class VizGTest : public testing::Test {};
@@ -73,6 +75,18 @@ TEST_F(VizGTest, testPostscriptWriterOnRealGraph) {
     EXPECT_TRUE(exists) << "A file should have been created : " << path;
 }
 #endif
+
+TEST_F(VizGTest, testPivotMDSWithDeletedNode) {
+    Graph G(4);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.removeNode(0);
+    PivotMDS layout(G, 2, 2);
+    layout.run();
+    const auto coordinates = layout.getCoordinates();
+    ASSERT_THAT(coordinates, SizeIs(G.upperNodeIdBound()));
+    EXPECT_NE(coordinates[3], coordinates[1]);
+}
 
 TEST_F(VizGTest, testPostscriptWriterThrowsOnTooFewCoordinates) {
     Graph G(2);
