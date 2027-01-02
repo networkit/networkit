@@ -1261,6 +1261,13 @@ TEST_F(IOGTest, testBinaryEdgeListPartitionReadsReversedNodesAcrossFiles) {
     }
 }
 
+TEST_F(IOGTest, testKONECTGraphReaderThrowsOnEmptyFile) {
+    const TemporaryDirectory directory;
+    const std::string path = directory.writeFile("empty.konect", "");
+    EXPECT_THAT([&]() -> void { KONECTGraphReader{}.read(path); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("No graph properties line found")));
+}
+
 TEST_F(IOGTest, testKONECTGraphReader) {
     KONECTGraphReader reader;
     Graph G = reader.read("input/foodweb-baydry.konect");
