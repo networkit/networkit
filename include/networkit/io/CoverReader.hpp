@@ -18,6 +18,7 @@ public:
      * @param[in]  path  The path to the input file
      * @param[in]  G     The graph for which the cover shall be read
      * @return The cover instance
+     * @throws std::runtime_error if a node id is not below the upper node id bound of @a G.
      */
     virtual Cover read(std::string_view path, Graph &G);
 };

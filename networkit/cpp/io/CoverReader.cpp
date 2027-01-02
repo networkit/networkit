@@ -3,6 +3,7 @@
 
 #include <fstream>
 #include <sstream>
+#include <stdexcept>
 
 namespace NetworKit {
 
@@ -22,6 +23,9 @@ Cover CoverReader::read(std::string_view path, Graph &G) {
             communities.setUpperBound(i + 1);
             std::stringstream linestream(line);
             while (linestream >> current) {
+                if (current >= G.upperNodeIdBound()) {
+                    throw std::runtime_error("Node id in the input too large");
+                }
                 communities.addToSubset(i, current);
             }
             ++i;

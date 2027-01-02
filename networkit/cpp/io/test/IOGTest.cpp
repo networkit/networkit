@@ -591,6 +591,13 @@ TEST_F(IOGTest, testCoverReader) {
     EXPECT_EQ(1u, zeta[3].size());
 }
 
+TEST_F(IOGTest, testCoverReaderThrowsOnNodeIdAboveUpperBound) {
+    const TemporaryDirectory directory;
+    Graph G(1);
+    EXPECT_THAT([&]() -> void { CoverReader{}.read(directory.writeFile("graph.cover", "1\n"), G); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("Node id in the input too large")));
+}
+
 TEST_F(IOGTest, testMTXGraphReaderThrowsOnNonNumericNodeId) {
     const TemporaryDirectory directory;
     const std::string path = directory.writeFile(
