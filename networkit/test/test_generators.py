@@ -281,6 +281,12 @@ class TestGraph(unittest.TestCase):
         self.assertEqual(G.numberOfNodes(), n)
         self.assertEqual(G.numberOfEdges(), n * nbrs)
 
+    def testMocnikGeneratorRaisesOnInvalidParameters(self):
+        with self.assertRaisesRegex(ValueError, "requires n > 1"):
+            nk.generators.MocnikGenerator(2, 0, 3).generate()
+        with self.assertRaisesRegex(ValueError, "finite k > 1"):
+            nk.generators.MocnikGenerator(2, 10, 1).generate()
+
     def testMocnikGeneratorBasicRaisesOnDensityOne(self):
         with self.assertRaisesRegex(ValueError, "requires dim > 0"):
             nk.generators.MocnikGeneratorBasic(2, 20, 1.0)

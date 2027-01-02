@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -303,18 +304,30 @@ void MocnikGenerator::addEdgesToGraph(Graph &G, count n, double k, double relati
 // GRAPH GENERATION
 
 Graph MocnikGenerator::generate() {
+    if (dim == 0) {
+        throw std::invalid_argument("MocnikGenerator requires dim > 0.");
+    }
+    if (ns.empty()) {
+        throw std::invalid_argument("MocnikGenerator requires at least one layer.");
+    }
+    if (!std::all_of(ns.cbegin(), ns.cend(), [](count n) -> bool { return n > 1; })) {
+        throw std::invalid_argument("MocnikGenerator requires n > 1 for each layer.");
+    }
+    if (!std::all_of(ks.cbegin(), ks.cend(),
+                     [](double k) -> bool { return std::isfinite(k) && k > 1.0; })) {
+        throw std::invalid_argument("MocnikGenerator requires a finite k > 1 for each layer.");
+    }
+    if (ks.size() != ns.size()) {
+        throw std::invalid_argument("MocnikGenerator requires one k for each layer.");
+    }
+    if (!relativeWeights.empty() && relativeWeights.size() != ns.size()) {
+        throw std::invalid_argument("MocnikGenerator requires one relative weight for each layer.");
+    }
+
     // create relative weights
     if (relativeWeights.empty()) {
         relativeWeights.resize(ns.size(), 1);
     }
-
-    // assertions
-    assert(dim > 0);
-    assert(std::all_of(ns.cbegin(), ns.cend(), [](count n) { return n > 1; }));
-    assert(std::all_of(ks.cbegin(), ks.cend(), [](double k) { return k > 1.0; }));
-    assert(!ns.empty());
-    assert(ks.size() == ns.size());
-    assert(relativeWeights.size() == ns.size());
 
     // create graph
     Graph G(0, weighted, true);
