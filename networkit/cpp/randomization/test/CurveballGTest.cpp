@@ -22,6 +22,7 @@
 namespace NetworKit {
 
 using ::testing::HasSubstr;
+using ::testing::StrEq;
 using ::testing::ThrowsMessage;
 
 class CurveballGTest : public testing::Test {
@@ -108,6 +109,21 @@ TEST_F(CurveballGTest, testEmptyTradesPreserveResult) {
                 ThrowsMessage<std::invalid_argument>(HasSubstr("at least one trade")));
     EXPECT_TRUE(algo.getGraph().hasEdge(0, 1));
     EXPECT_EQ(algo.getNumberOfAffectedEdges(), 2);
+}
+
+TEST_F(CurveballGTest, testCurveballRejectsSelfLoops) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    G.addEdge(1, 1);
+
+    EXPECT_THAT([&G] { Curveball algo(G); },
+                ThrowsMessage<std::invalid_argument>(
+                    StrEq("Curveball does not support graphs with self-loops")));
+
+    G.removeEdge(1, 1);
+    Curveball algo(G);
+    algo.run({{0, 1}});
+    EXPECT_TRUE(algo.getGraph().hasEdge(0, 1));
 }
 
 TEST_F(CurveballGTest, testCurveballErdosRenyi) {

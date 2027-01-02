@@ -65,6 +65,11 @@ cdef class STSP(Algorithm):
 		----------
 		newSource : int
 			The new source node.
+
+		Raises
+		------
+		ValueError
+			If newSource is not in the graph.
 		"""
 		(<_STSP*>(self._this)).setSource(newSource)
 
@@ -78,6 +83,11 @@ cdef class STSP(Algorithm):
 		----------
 		newTarget : int
 			The new target node.
+
+		Raises
+		------
+		ValueError
+			If newTarget is not in the graph.
 		"""
 		(<_STSP*>(self._this)).setTarget(newTarget)
 
@@ -291,6 +301,7 @@ cdef class SSSP(Algorithm):
 
 		For this functionality to be available, storeNodesSortedByDistance has to be set to true in the constructor.
 		There are no guarantees regarding the ordering of two nodes with the same distance to the source.
+		If a target node is set and reached, it is the last element of the returned list.
 
 		Returns
 		-------
@@ -557,6 +568,11 @@ cdef class Eccentricity:
 		-------
 		tuple(int, float)
 			First index is the farthest node v from u, and the second index is the length of the shortest path from u to v.
+
+		Raises
+		------
+		ValueError
+			If v is not in the graph.
 		"""
 		return getValue(G._this, v)
 
@@ -1398,7 +1414,7 @@ cdef class Dijkstra(SSSP):
 	storePaths : bool, optional
 		Controls whether to store paths and number of paths. Default: True
 	storeNodesSortedByDistance : bool, optional
-		Controls whether to store nodes sorted by distance. Default: False
+		Controls whether to store nodes sorted by distance. When `target` is set and reached, it is the last element of the list. Default: False
 	target: int or None, optional
 		Terminate search when the target has been reached. In default-mode, this target is set to None.
 	"""

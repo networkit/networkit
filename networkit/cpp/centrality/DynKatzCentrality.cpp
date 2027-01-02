@@ -10,6 +10,7 @@
 #include <cmath>
 #include <omp.h>
 #include <span>
+#include <stdexcept>
 
 #include <networkit/auxiliary/NumericTools.hpp>
 #include <networkit/auxiliary/Timer.hpp>
@@ -21,6 +22,9 @@ namespace NetworKit {
 DynKatzCentrality::DynKatzCentrality(const Graph &G, count k, bool groupOnly, double tolerance)
     : Centrality(G, false), k(k), groupOnly(groupOnly), rankTolerance(tolerance),
       activeQueue(G.upperNodeIdBound()) {
+    if (k == 0 || k > G.numberOfNodes()) {
+        throw std::invalid_argument("k must be between 1 and the number of nodes");
+    }
     maxdeg = static_cast<count>(GraphTools::maxDegree(G));
     if (maxdeg == 0)
         throw std::runtime_error(

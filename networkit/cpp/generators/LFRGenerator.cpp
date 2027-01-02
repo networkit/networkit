@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <numeric>
 #include <random>
+#include <stdexcept>
 #include <utility>
 
 #include <networkit/auxiliary/Log.hpp>
@@ -20,11 +21,16 @@ NetworKit::LFRGenerator::LFRGenerator(NetworKit::count n)
       hasInternalDegreeSequence(false), hasGraph(false), hasPartition(false) {}
 
 void NetworKit::LFRGenerator::setDegreeSequence(std::vector<NetworKit::count> degreeSequence) {
-    if (degreeSequence.size() != n)
+    if (degreeSequence.size() != n) {
         throw std::runtime_error(
             "The degree sequence must have as many entries as there are nodes");
-    if (*std::max_element(degreeSequence.begin(), degreeSequence.end()) >= n)
+    }
+    if (degreeSequence.empty()) {
+        throw std::invalid_argument("The degree sequence must not be empty");
+    }
+    if (*std::max_element(degreeSequence.begin(), degreeSequence.end()) >= n) {
         throw std::runtime_error("The maximum degree must be smaller than the number of nodes");
+    }
 
     this->degreeSequence = std::move(degreeSequence);
     this->hasDegreeSequence = true;

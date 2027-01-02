@@ -413,5 +413,38 @@ class TestSuccessiveShortestPathMinCostFlow(unittest.TestCase):
 
 		self._check_flow_conservation(G, flow, supply)
 
+	def testGetFlowAttributeIndexOutOfBoundsRaises(self):
+		# _EdgeDoubleAttribute.get propagates the C++ checkIndex error to
+		# Python as RuntimeError.
+		G = self._make_graph(4, weighted=True, directed=True, index_edges=True)
+		capacities = G.attachEdgeAttribute(self.CAPACITY, float)
+		supply = G.attachNodeAttribute(self.SUPPLY, float)
+		for u in range(4):
+			supply[u] = 0.0
+		supply[0] = +2.0
+		supply[3] = -2.0
+		self._add_edge_cost_capacity(G, capacities, 0, 1, 1.0, 3.0)
+		self._add_edge_cost_capacity(G, capacities, 1, 3, 1.0, 3.0)
+		self._add_edge_cost_capacity(G, capacities, 2, 3, 1.0, 3.0)
+		solver = nk.flow.SuccessiveShortestPathMinCostFlow(G, self.CAPACITY, self.SUPPLY)
+		solver.run()
+		flow = solver.getFlow()
+		self.assertEqual(flow[0], 2.0)
+		with self.assertRaisesRegex(RuntimeError, "Invalid attribute value"):
+			flow[999]
+
+	def testEdmondsKarpAccessorsBeforeRunRaise(self):
+		# Accessors called before run() propagate the assureFinished error
+		# to Python as RuntimeError.
+		G = nk.Graph(4)
+		for e in [(0, 1), (1, 2), (2, 3), (3, 0)]:
+			G.addEdge(*e)
+		G.indexEdges()
+		ek = nk.flow.EdmondsKarp(G, 0, 3)
+		self.assertRaisesRegex(RuntimeError, "run must be called first", ek.getMaxFlow)
+		self.assertRaisesRegex(RuntimeError, "run must be called first", ek.getFlow, 0)
+		ek.run()
+		self.assertGreaterEqual(ek.getMaxFlow(), 1.0)
+
 if __name__ == "__main__":
 	unittest.main()

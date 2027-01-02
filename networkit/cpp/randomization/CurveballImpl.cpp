@@ -301,7 +301,9 @@ CurveballIM::CurveballIM(const Graph &G)
     : G(&G), numNodes(G.numberOfNodes()), tradeList(G.numberOfNodes()), numAffectedEdges(0) {
     hasRun = false;
     assert(G.checkConsistency());
-    assert(G.numberOfSelfLoops() == 0);
+    if (G.numberOfSelfLoops() != 0) {
+        throw std::invalid_argument("Curveball does not support graphs with self-loops");
+    }
 }
 
 void CurveballIM::loadFromGraph() {

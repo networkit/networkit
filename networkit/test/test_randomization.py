@@ -23,19 +23,6 @@ def check_graphs(G1, G2):
         nk.overview(G2)
         raise RuntimeError("Degree mismatch")
 
-class TestCurveballInputs(unittest.TestCase):
-    def testEmptyGraph(self):
-        with self.assertRaisesRegex(ValueError, "at least one node"):
-            nk.randomization.Curveball(nk.Graph(0))
-
-    def testEmptyTrades(self):
-        G = nk.Graph(2)
-        algo = nk.randomization.Curveball(G)
-        with self.assertRaisesRegex(ValueError, "at least one trade"):
-            algo.run([])
-        algo.run([(0, 1)])
-        self.assertEqual(algo.getNumberOfAffectedEdges(), 0)
-
 class TestRandomization(unittest.TestCase):
     def setUp(self):
         self.graphs = []
@@ -185,6 +172,39 @@ class TestRandomization(unittest.TestCase):
             algo.run()
             G2 = algo.getGraph()
             check_graphs(G, G2)
+
+    def testEdgeSwitchingSetNumberOfSwitchesPerEdgeRaisesOnNegativeValue(self):
+        G = nk.Graph(2)
+        G.addEdge(0, 1)
+        with self.assertRaises(ValueError):
+            nk.randomization.EdgeSwitching(G).setNumberOfSwitchesPerEdge(-1.0)
+
+    def testEdgeSwitchingInPlaceSetNumberOfSwitchesPerEdgeRaisesOnNegativeValue(self):
+        G = nk.Graph(2)
+        G.addEdge(0, 1)
+        with self.assertRaises(ValueError):
+            nk.randomization.EdgeSwitchingInPlace(G).setNumberOfSwitchesPerEdge(-1.0)
+
+class TestCurveballInput(unittest.TestCase):
+    def testEmptyGraph(self):
+        with self.assertRaisesRegex(ValueError, "at least one node"):
+            nk.randomization.Curveball(nk.Graph(0))
+
+    def testEmptyTrades(self):
+        G = nk.Graph(2)
+        algo = nk.randomization.Curveball(G)
+        with self.assertRaisesRegex(ValueError, "at least one trade"):
+            algo.run([])
+        algo.run([(0, 1)])
+        self.assertEqual(algo.getNumberOfAffectedEdges(), 0)
+
+    def testCurveballRejectsSelfLoops(self):
+        G = nk.Graph(1)
+        G.addEdge(0, 0)
+        with self.assertRaisesRegex(
+            ValueError, "^Curveball does not support graphs with self-loops$"
+        ):
+            nk.randomization.Curveball(G)
 
 if __name__ == "__main__":
     unittest.main()

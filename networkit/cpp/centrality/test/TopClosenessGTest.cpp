@@ -21,6 +21,7 @@
 #include <networkit/centrality/TopHarmonicCloseness.hpp>
 #include <networkit/generators/DorogovtsevMendesGenerator.hpp>
 #include <networkit/generators/ErdosRenyiGenerator.hpp>
+#include <networkit/graph/Graph.hpp>
 #include <networkit/graph/GraphTools.hpp>
 #include <networkit/io/METISGraphReader.hpp>
 
@@ -55,6 +56,26 @@ bool TopHarmonicClosenessGTest::useNBBound() const noexcept {
 }
 
 namespace {
+
+// The cycle 1 - 2 - 3 - 4 - 1 with the pendant node 5 at node 4. Node 0 is deleted.
+Graph cycleWithPendantAndRemovedNode(bool directed) {
+    Graph G(6, false, directed);
+    G.addEdge(1, 2);
+    G.addEdge(2, 3);
+    G.addEdge(3, 4);
+    G.addEdge(4, 1);
+    G.addEdge(4, 5);
+    G.removeNode(0);
+    return G;
+}
+
+// One thread fixes the order in which TopCloseness looks at the nodes.
+void runSingleThreaded(TopCloseness &topC) {
+    const int maxThreads = Aux::getMaxNumberOfThreads();
+    Aux::setNumberOfThreads(1);
+    topC.run();
+    Aux::setNumberOfThreads(maxThreads);
+}
 
 // Returns the top k nodes and their scores. With more threads, a node may be processed before
 // the early stop that the test is about.
@@ -155,9 +176,56 @@ TEST_P(TopClosenessGTest, testTopClosenessDirectedPathWithSink) {
     TopCloseness topC(G, 3, useFirstHeu(), useSecondHeu());
     topC.run();
     // The sink reaches no node, so its closeness is 0.
-    EXPECT_THAT(topC.topkNodesList(), testing::ElementsAre(0, 1, 2));
+    EXPECT_THAT(topC.topkNodesList(), ElementsAre(0, 1, 2));
+    EXPECT_THAT(topC.topkScoresList(), ElementsAre(DoubleEq(2.0 / 3.0), DoubleEq(0.5), 0.0));
+}
+
+TEST_P(TopClosenessGTest, testTopClosenessWithRemovedNodeUndirected) {
+    const Graph G = cycleWithPendantAndRemovedNode(false);
+    TopCloseness topC(G, 5, useFirstHeu(), useSecondHeu());
+    topC.run();
+    EXPECT_THAT(topC.topkNodesList(), ElementsAre(4, 1, 3, 2, 5));
     EXPECT_THAT(topC.topkScoresList(),
-                testing::ElementsAre(testing::DoubleEq(2.0 / 3.0), testing::DoubleEq(0.5), 0.0));
+                ElementsAre(DoubleEq(0.8), DoubleEq(2.0 / 3.0), DoubleEq(2.0 / 3.0),
+                            DoubleEq(4.0 / 7.0), DoubleEq(0.5)));
+}
+
+TEST_P(TopClosenessGTest, testTopClosenessWithRemovedNodeDirected) {
+    const Graph G = cycleWithPendantAndRemovedNode(true);
+    TopCloseness topC(G, 5, useFirstHeu(), useSecondHeu());
+    topC.run();
+    EXPECT_THAT(topC.topkNodesList(), ElementsAre(4, 3, 2, 1, 5));
+    EXPECT_THAT(topC.topkScoresList(),
+                ElementsAre(DoubleEq(4.0 / 7.0), DoubleEq(0.5), DoubleEq(4.0 / 9.0), DoubleEq(0.4),
+                            DoubleEq(0.0)));
+}
+
+TEST_P(TopClosenessGTest, testTopClosenessBoundEqualToKthScoreUndirected) {
+    // The BFS of a node outside of the top k reaches a bound that is equal to the k-th farness.
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(1, 2);
+    TopCloseness topC(G, 1, useFirstHeu(), useSecondHeu());
+    runSingleThreaded(topC);
+    EXPECT_THAT(topC.topkNodesList(), ElementsAre(1));
+    EXPECT_THAT(topC.topkScoresList(), ElementsAre(DoubleEq(1.0)));
+    EXPECT_THAT(topC.topkNodesList(true), ElementsAre(1));
+    EXPECT_THAT(topC.topkScoresList(true), ElementsAre(DoubleEq(1.0)));
+}
+
+TEST_P(TopClosenessGTest, testTopClosenessBoundEqualToKthScoreDirected) {
+    // The BFS of a node outside of the top k reaches a bound that is equal to the k-th farness.
+    Graph G(5, false, true);
+    G.addEdge(0, 2);
+    G.addEdge(0, 4);
+    G.addEdge(3, 0);
+    G.addEdge(3, 2);
+    G.addEdge(4, 1);
+    G.addEdge(4, 3);
+    TopCloseness topC(G, 2, useFirstHeu(), useSecondHeu());
+    runSingleThreaded(topC);
+    EXPECT_THAT(topC.topkNodesList(), ElementsAre(0, 4));
+    EXPECT_THAT(topC.topkScoresList(), ElementsAre(DoubleEq(2.0 / 3.0), DoubleEq(2.0 / 3.0)));
 }
 
 TEST_P(TopClosenessGTest, testTopClosenessRestrictedToFewerNodesThanK) {
@@ -172,9 +240,8 @@ TEST_P(TopClosenessGTest, testTopClosenessRestrictedToFewerNodesThanK) {
     topC.restrictTopKComputationToNodes(nodeList);
     topC.run();
     // Only the two restricted nodes can be returned, even though k = 3.
-    EXPECT_THAT(topC.topkNodesList(), testing::ElementsAre(0, 4));
-    EXPECT_THAT(topC.topkScoresList(),
-                testing::ElementsAre(testing::DoubleEq(0.4), testing::DoubleEq(0.4)));
+    EXPECT_THAT(topC.topkNodesList(), ElementsAre(0, 4));
+    EXPECT_THAT(topC.topkScoresList(), ElementsAre(DoubleEq(0.4), DoubleEq(0.4)));
 }
 
 TEST_P(TopHarmonicClosenessGTest, testTopHarmonicCloseness) {

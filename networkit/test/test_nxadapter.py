@@ -362,5 +362,11 @@ class TestNXAdapter(unittest.TestCase):
         with self.assertRaises(nk.MissingDependencyError):
             adapter.nk2nx(nk.Graph())
 
+    def test_nx2nk_missing_weight_attr_raises(self):
+        nxG = nx.Graph()
+        nxG.add_edge(0, 1)
+        with self.assertRaisesRegex(KeyError, "weightAttr"):
+            nk.nxadapter.nx2nk(nxG, weightAttr="weight")
+
 if __name__ == "__main__":
     unittest.main()

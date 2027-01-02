@@ -160,6 +160,16 @@ class TestGraph(unittest.TestCase):
         g.setTheoreticalSplit(False)
         self.assertEqual(g.generate().numberOfNodes(), 100)
 
+    def testLFRGeneratorEmptyDegreeSequence(self):
+        empty = nk.generators.LFRGenerator(0)
+        with self.assertRaisesRegex(ValueError, "degree sequence must not be empty"):
+            empty.setDegreeSequence([])
+
+        singleton = nk.generators.LFRGenerator(1)
+        with self.assertRaisesRegex(RuntimeError, "as many entries as there are nodes"):
+            singleton.setDegreeSequence([])
+        self.assertIs(singleton.setDegreeSequence([0]), singleton)
+
     def testLFRGenerator(self):
         g = nk.generators.LFRGenerator(5)
         g.setDegreeSequence([0, 0, 0, 0, 0])
@@ -271,6 +281,15 @@ class TestGraph(unittest.TestCase):
         self.assertEqual(G.numberOfNodes(), n)
         self.assertEqual(G.numberOfEdges(), n * nbrs)
 
+    def testMocnikGeneratorRaisesOnInvalidParameters(self):
+        with self.assertRaisesRegex(ValueError, "requires n > 1"):
+            nk.generators.MocnikGenerator(2, 0, 3).generate()
+        with self.assertRaisesRegex(ValueError, "finite k > 1"):
+            nk.generators.MocnikGenerator(2, 10, 1).generate()
+
+    def testMocnikGeneratorBasicRaisesOnDensityOne(self):
+        with self.assertRaisesRegex(ValueError, "requires dim > 0"):
+            nk.generators.MocnikGeneratorBasic(2, 20, 1.0)
 
 if __name__ == "__main__":
     unittest.main()

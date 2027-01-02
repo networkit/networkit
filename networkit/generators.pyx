@@ -450,7 +450,8 @@ cdef class ChungLuGenerator(StaticGraphGenerator):
 	Parameters
 	----------
 	degreeSequence : list(float)
-		Input degree sequence used to generate the graph.
+		Input degree sequence used to generate the graph. A sequence with fewer than two entries
+		gives a graph without edges.
 	"""
 
 	def __cinit__(self, vector[count] degreeSequence):
@@ -865,7 +866,15 @@ cdef class LFRGenerator(Algorithm):
 		Parameters
 		----------
 		degreeSequence : list(int)
-			The degree sequence that shall be used by the generator.
+			One degree per node, each smaller than the number of nodes.
+
+		Raises
+		------
+		ValueError
+			If the generator has zero nodes and the sequence is empty.
+		RuntimeError
+			If the sequence length differs from the number of nodes or
+			a degree is at least the number of nodes.
 		"""
 		with nogil:
 			(<_LFRGenerator*>(self._this)).setDegreeSequence(degreeSequence)
@@ -1184,6 +1193,13 @@ cdef class MocnikGenerator(StaticGraphGenerator):
 		Determines whether weights should be added to the edges;
 		in case of a hierarchical model, also a list of relative weights can be
 		provided. Default: False
+
+	Raises
+	------
+	ValueError
+		By the constructor if dim is less than 1. By generate() if there is no
+		layer, if n is less than 2 or k is not finite or at most 1 for a layer, or
+		if the lists differ in length.
 	"""
 
 	def __cinit__(self, dim, n, k, weighted=False):
@@ -1234,6 +1250,11 @@ cdef class MocnikGeneratorBasic(StaticGraphGenerator):
 		Number of nodes in the graph.
 	k : float
 		Density parameter, determining the ratio of edges to nodes.
+
+	Raises
+	------
+	ValueError
+		If dim or n is 0, or if k is at most 1.
 	"""
 
 	def __cinit__(self, dim, n, k):

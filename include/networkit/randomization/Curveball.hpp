@@ -28,7 +28,7 @@ class Curveball final : public Algorithm {
 public:
     /**
      * @param G The undirected, unweighted graph to randomize.
-     * @throws std::invalid_argument if @a G has no nodes.
+     * @throws std::invalid_argument if @a G has no nodes or contains self-loops.
      */
     explicit Curveball(const Graph &G);
 
