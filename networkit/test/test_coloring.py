@@ -40,6 +40,26 @@ class TestColoring(unittest.TestCase):
 			G.addEdge(i, (i + 7) % 20)
 		self.checkProperColoring(G)
 
+	def testSpectralColoringDeletedNodes(self):
+		G = nk.Graph(8)
+		for u, v in [(1, 2), (2, 4), (4, 5), (5, 6), (6, 2), (1, 4)]:
+			G.addEdge(u, v)
+		for u in (0, 3, 7):
+			G.removeNode(u)
+		self.checkProperColoring(G)
+
+	def testSpectralColoringRaisesOnSelfLoop(self):
+		G = nk.Graph(3)
+		G.addEdge(0, 0)
+		G.addEdge(1, 2)
+		spCol = nk.coloring.SpectralColoring(G)
+		self.assertRaisesRegex(ValueError, "no proper coloring", spCol.run)
+
+	def testSpectralColoringEdgeless(self):
+		spCol = nk.coloring.SpectralColoring(nk.Graph(3))
+		spCol.run()
+		self.assertEqual(spCol.getColoring(), {0: 0, 1: 0, 2: 0})
+
 	def testSpectralColoringExhaustedEigenvectors(self):
 		spCol = nk.coloring.SpectralColoring(nk.Graph(2))
 		spCol.eigenvectors = []

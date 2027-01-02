@@ -5,6 +5,8 @@
  *      Author: Christian Staudt
  */
 
+#include <stdexcept>
+
 #include <networkit/community/NodeStructuralRandMeasure.hpp>
 #include <networkit/community/PartitionIntersection.hpp>
 
@@ -12,6 +14,13 @@ namespace NetworKit {
 
 double NodeStructuralRandMeasure::getDissimilarity(const Graph &G, const Partition &zeta,
                                                    const Partition &eta) {
+    G.forNodes([&](node u) {
+        if (!zeta.contains(u) || !eta.contains(u)) {
+            throw std::invalid_argument(
+                "NodeStructuralRandMeasure: partitions must assign all nodes of the graph");
+        }
+    });
+
     Partition intersection = PartitionIntersection().calculate(zeta, eta);
 
     std::vector<count> size_zeta(zeta.upperBound(), 0);

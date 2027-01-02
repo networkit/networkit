@@ -18,6 +18,7 @@ namespace NetworKit {
 namespace {
 
 using ::testing::ElementsAre;
+using ::testing::IsEmpty;
 using ::testing::Pair;
 
 template <typename IndexType>
@@ -282,6 +283,32 @@ using GenericCoverTestTypes =
 INSTANTIATE_TYPED_TEST_SUITE_P(TestGenericCover, GenericCoverGTest, GenericCoverTestTypes, );
 
 static_assert(std::same_as<Cover, GenericCover<index>>);
+
+TEST(CoverGTest, testDefaultCoverContainsNoElement) {
+    const Cover cover;
+    EXPECT_FALSE(cover.contains(0));
+}
+
+TEST(CoverGTest, testDefaultCoverAllToSingletons) {
+    Cover cover;
+    cover.allToSingletons();
+    EXPECT_EQ(cover.numberOfSubsets(), 0);
+}
+
+TEST(CoverGTest, testEmptyCoverHasNoSubsets) {
+    const Cover cover(0);
+    EXPECT_EQ(cover.numberOfSubsets(), 0);
+}
+
+TEST(CoverGTest, testEmptyCoverSubsetSizes) {
+    const Cover cover(0);
+    EXPECT_THAT(cover.subsetSizes(), IsEmpty());
+}
+
+TEST(CoverGTest, testEmptyCoverSubsetSizeMap) {
+    const Cover cover(0);
+    EXPECT_THAT(cover.subsetSizeMap(), IsEmpty());
+}
 
 } // namespace
 } // namespace NetworKit

@@ -7,7 +7,9 @@
 
 #include <iomanip>
 #include <iostream>
+#include <stdexcept>
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <networkit/embedding/Node2Vec.hpp>
@@ -15,7 +17,19 @@
 
 namespace NetworKit {
 
-class FiniteEmbeddingTest : public testing::Test {};
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
+
+class FiniteEmbeddingTest : public testing::Test {
+protected:
+    static Graph triangle() {
+        Graph G(3);
+        G.addEdge(0, 1);
+        G.addEdge(1, 2);
+        G.addEdge(2, 0);
+        return G;
+    }
+};
 
 using Embeddings = std::vector<std::vector<float>>;
 
@@ -69,6 +83,24 @@ TEST_F(FiniteEmbeddingTest, testFiniteEmbeddingOnSmallGraph) {
     auto features = algo.getFeatures();
 
     EXPECT_TRUE(allFinite(features));
+}
+
+TEST_F(FiniteEmbeddingTest, testNode2VecThrowsOnZeroWalkLength) {
+    const Graph G = triangle();
+    EXPECT_THAT([&]() -> void { Node2Vec(G, 1, 1, 0, 10, 8); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("must be positive")));
+}
+
+TEST_F(FiniteEmbeddingTest, testNode2VecThrowsOnZeroWalkCount) {
+    const Graph G = triangle();
+    EXPECT_THAT([&]() -> void { Node2Vec(G, 1, 1, 5, 0, 8); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("must be positive")));
+}
+
+TEST_F(FiniteEmbeddingTest, testNode2VecThrowsOnZeroDimension) {
+    const Graph G = triangle();
+    EXPECT_THAT([&]() -> void { Node2Vec(G, 1, 1, 5, 10, 0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("must be positive")));
 }
 
 } // namespace NetworKit

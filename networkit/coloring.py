@@ -27,9 +27,10 @@ class SpectralColoring(object):
 		This function does not need to be called, it is sufficient to call run()
 		for the SpectralColoring-object.
 		"""
-		n = self.graph.numberOfNodes()
+		n = self.graph.upperNodeIdBound()
 		# Ask for as many eigenvectors as the solver allows: eigsh needs k < n, eigs (directed)
-		# needs k < n - 1, and graphs with n <= 2 are solved densely.
+		# needs k < n - 1, and graphs with n <= 2 are solved densely. The matrix has a row for
+		# each node id, deleted nodes included.
 		if n <= 2:
 			cutoff = n - 1
 		elif self.graph.isDirected():
@@ -115,9 +116,26 @@ class SpectralColoring(object):
 		run()
 
 		Main method of SpectralColoring. This computes a valid coloring.
+
+		Raises
+		------
+		ValueError
+			If the graph has self-loops.
 		"""
 		if self.graph.numberOfNodes() == 0:
 			self.coloring = {}
+			return
+
+		if self.graph.numberOfSelfLoops() > 0:
+			raise ValueError(
+				"SpectralColoring: graphs with self-loops have no proper coloring"
+			)
+
+		# The eigensolver fails on a zero matrix
+		if self.graph.numberOfEdges() == 0:
+			self.colors = {0: set(self.graph.iterNodes())}
+			self.nextColor = 1
+			self.buildReverseDict()
 			return
 
 		self.prepareSpectrum()

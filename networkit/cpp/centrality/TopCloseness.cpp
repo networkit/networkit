@@ -70,6 +70,8 @@ void TopCloseness::computeReachable() {
 }
 
 void TopCloseness::computelBound1(std::vector<double> &S) {
+    // n is the upper bound of the node ids, which counts deleted nodes, too.
+    const count numNodes = G.numberOfNodes();
     std::vector<count> neighbors(n, 0);
     std::vector<count> N(n, 0);
     std::vector<count> neighbors_new(n, 0);
@@ -93,8 +95,8 @@ void TopCloseness::computelBound1(std::vector<double> &S) {
     DEBUG("computing first lbound");
 
     auto &reachL = *reachLPtr, &reachU = *reachUPtr;
-    while (n_finished < n) {
-        DEBUG("First bound. Finished: ", n_finished, " of ", n, ".");
+    while (n_finished < numNodes) {
+        DEBUG("First bound. Finished: ", n_finished, " of ", numNodes, ".");
         G.forNodes([&](node u) {
             if (!finished[u]) {
                 n_op += G.degreeOut(u);
@@ -122,7 +124,8 @@ void TopCloseness::computelBound1(std::vector<double> &S) {
                         // We have to consider the case in which the number of reachable
                         // vertices is reachL.
                         double s1 = sumDist[u] - static_cast<double>(level * (N[u] - reachL[u]));
-                        double s2 = static_cast<double>(n - 1) / static_cast<double>(reachL[u] - 1)
+                        double s2 = static_cast<double>(numNodes - 1)
+                                    / static_cast<double>(reachL[u] - 1)
                                     / static_cast<double>(reachL[u] - 1);
                         S[u] = s1 * s2;
                     }
@@ -134,7 +137,7 @@ void TopCloseness::computelBound1(std::vector<double> &S) {
                         // vertices is reachU.
                         S[u] = std::min(
                             S[u], (sumDist[u] - static_cast<double>(level * (N[u] - reachU[u])))
-                                      * static_cast<double>(n - 1)
+                                      * static_cast<double>(numNodes - 1)
                                       / static_cast<double>(reachU[u] - 1)
                                       / static_cast<double>(reachU[u] - 1));
                         finished[u] = true;
@@ -144,7 +147,7 @@ void TopCloseness::computelBound1(std::vector<double> &S) {
                     } else { // reachL < N < reachU
                         // We have to consider the case in which the number of reachable is
                         // N[u].
-                        S[u] = std::min(S[u], sumDist[u] * static_cast<double>(n - 1)
+                        S[u] = std::min(S[u], sumDist[u] * static_cast<double>(numNodes - 1)
                                                   / static_cast<double>(N[u] - 1)
                                                   / static_cast<double>(N[u] - 1));
                     }
@@ -163,6 +166,7 @@ void TopCloseness::computelBound1(std::vector<double> &S) {
 
 void TopCloseness::BFSbound(node x, std::vector<double> &S2, count &visEdges,
                             const std::vector<bool> &toAnalyze) {
+    const count numNodes = G.numberOfNodes();
     count r = 0;
     std::vector<std::vector<node>> levels(n);
     // nodesPerLev[i] contains the number of nodes in level i
@@ -191,7 +195,7 @@ void TopCloseness::BFSbound(node x, std::vector<double> &S2, count &visEdges,
     } else {
         visEdges += 2 * G.numberOfEdges();
     }
-    S2[x] = sum_dist * (n - 1.0) / (r - 1.0) / (r - 1.0);
+    S2[x] = sum_dist * (numNodes - 1.0) / (r - 1.0) / (r - 1.0);
     // we compute the bound for the first level
     count closeNodes = 0, farNodes = 0;
     for (count j = 0; j <= nLevs; j++) {
@@ -209,7 +213,7 @@ void TopCloseness::BFSbound(node x, std::vector<double> &S2, count &visEdges,
         for (node w : levels[1]) {
             // we subtract 2 not to count the node itself
             const double reach = reachU[w] - 1.0;
-            const double bound = (level_bound - 2 - G.degree(w)) * (n - 1.0) / reach / reach;
+            const double bound = (level_bound - 2 - G.degree(w)) * (numNodes - 1.0) / reach / reach;
             if (toAnalyze[w] && bound > S2[w]) {
                 S2[w] = bound;
             }
@@ -225,7 +229,8 @@ void TopCloseness::BFSbound(node x, std::vector<double> &S2, count &visEdges,
             }
             for (node w : levels[i]) {
                 const double reach = reachU[w] - 1.0;
-                const double bound = (level_bound - 2 - G.degree(w)) * (n - 1.0) / reach / reach;
+                const double bound =
+                    (level_bound - 2 - G.degree(w)) * (numNodes - 1.0) / reach / reach;
                 if (toAnalyze[w] && bound > S2[w]) {
                     // TODO MICHELE: as before.
                     S2[w] = bound;
@@ -237,7 +242,7 @@ void TopCloseness::BFSbound(node x, std::vector<double> &S2, count &visEdges,
         for (node w : levels[1]) {
             // we subtract 2 not to count the node itself
             const double reach = reachU[w] - 1.0;
-            const double bound = (level_bound - 2 - G.degree(w)) * (n - 1.0) / reach / reach;
+            const double bound = (level_bound - 2 - G.degree(w)) * (numNodes - 1.0) / reach / reach;
             if (toAnalyze[w] && bound > S2[w] && sccsPtr->componentOfNode(w) == componentX) {
                 S2[w] = bound;
             }
@@ -250,7 +255,8 @@ void TopCloseness::BFSbound(node x, std::vector<double> &S2, count &visEdges,
             }
             for (node w : levels[i]) {
                 const double reach = reachU[w] - 1.0;
-                const double bound = (level_bound - 2 - G.degree(w)) * (n - 1.0) / reach / reach;
+                const double bound =
+                    (level_bound - 2 - G.degree(w)) * (numNodes - 1.0) / reach / reach;
                 if (toAnalyze[w] && bound > S2[w] && sccsPtr->componentOfNode(w) == componentX) {
                     // TODO MICHELE: as before.
                     S2[w] = bound;
@@ -263,6 +269,7 @@ void TopCloseness::BFSbound(node x, std::vector<double> &S2, count &visEdges,
 double TopCloseness::BFScut(node v, double x, std::vector<bool> &visited,
                             std::vector<count> &distances, std::vector<node> &pred,
                             count &visEdges) {
+    const count numNodes = G.numberOfNodes();
     count d = 0, f = 0, nd = 1;
     const double rL = (*reachLPtr)[v], rU = (*reachUPtr)[v];
     std::queue<node> Q1;
@@ -286,12 +293,13 @@ double TopCloseness::BFScut(node v, double x, std::vector<bool> &visited,
         if (distances[u] > d) { // Need to update bounds!
             d++;
             double f1 = f + static_cast<double>(d + 2) * static_cast<double>(rL - nd) - gamma;
-            double f2 = static_cast<double>(n - 1) / (rL - 1.0) / (rL - 1.0);
+            double f2 = static_cast<double>(numNodes - 1) / (rL - 1.0) / (rL - 1.0);
             ftildeL = f1 * f2;
             f1 = f + static_cast<double>(d + 2) * static_cast<double>(rU - nd) - gamma;
-            f2 = static_cast<double>(n - 1) / (rU - 1.0) / (rU - 1.0);
+            f2 = static_cast<double>(numNodes - 1) / (rU - 1.0) / (rU - 1.0);
             ftildeU = f1 * f2;
-            if (std::min(ftildeL, ftildeU) >= x) {
+            // The bound must exceed x: run() takes a returned value of x for the exact farness.
+            if (std::min(ftildeL, ftildeU) > x) {
                 farnessV = std::min(ftildeL, ftildeU);
                 break;
             }
@@ -316,8 +324,8 @@ double TopCloseness::BFScut(node v, double x, std::vector<bool> &visited,
                     pred[w] = u;
                 } else {
                     if (G.isDirected() || pred[u] != w) {
-                        ftildeL += static_cast<double>(n - 1) / (rL - 1.0) / (rL - 1.0);
-                        ftildeU += static_cast<double>(n - 1) / (rU - 1.0) / (rU - 1.0);
+                        ftildeL += static_cast<double>(numNodes - 1) / (rL - 1.0) / (rL - 1.0);
+                        ftildeU += static_cast<double>(numNodes - 1) / (rU - 1.0) / (rU - 1.0);
                         if (std::min(ftildeL, ftildeU) > x) {
                             cont = false;
                         }
@@ -340,7 +348,7 @@ double TopCloseness::BFScut(node v, double x, std::vector<bool> &visited,
         visited[u] = false;
     } while (!to_reset.empty());
     if (farnessV < x) {
-        farnessV = static_cast<double>(sum_dist * (n - 1)) / static_cast<double>(nd - 1.0)
+        farnessV = static_cast<double>(sum_dist * (numNodes - 1)) / static_cast<double>(nd - 1.0)
                    / static_cast<double>(nd - 1.0);
     }
     return farnessV;
