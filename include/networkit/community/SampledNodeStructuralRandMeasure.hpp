@@ -29,6 +29,12 @@ public:
      */
     SampledNodeStructuralRandMeasure(count maxSamples);
 
+    /**
+     * Computes the dissimilarity of the two partitions.
+     *
+     * @throws std::invalid_argument if maxSamples is 0 or not below G.numberOfNodes(), or if a
+     * partition does not assign every node of @a G.
+     */
     double getDissimilarity(const Graph &G, const Partition &first,
                             const Partition &second) override;
 

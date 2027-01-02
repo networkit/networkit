@@ -5,6 +5,8 @@
  *      Author: cls
  */
 
+#include <stdexcept>
+
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/auxiliary/Random.hpp>
 #include <networkit/community/SampledGraphStructuralRandMeasure.hpp>
@@ -16,8 +18,21 @@ SampledGraphStructuralRandMeasure::SampledGraphStructuralRandMeasure(count maxSa
 
 double SampledGraphStructuralRandMeasure::getDissimilarity(const Graph &G, const Partition &first,
                                                            const Partition &second) {
-    assert(G.numberOfNodes() > 0);
-    assert(G.numberOfEdges() > maxSamples);
+    if (maxSamples == 0 || maxSamples >= G.numberOfEdges()) {
+        throw std::invalid_argument(
+            "SampledGraphStructuralRandMeasure: maxSamples must be within (0, numberOfEdges)");
+    }
+    if (first.numberOfElements() < G.upperNodeIdBound()
+        || second.numberOfElements() < G.upperNodeIdBound()) {
+        throw std::invalid_argument(
+            "SampledGraphStructuralRandMeasure: partitions must cover all node ids");
+    }
+    G.forNodes([&](node u) {
+        if (first[u] == none || second[u] == none) {
+            throw std::invalid_argument(
+                "SampledGraphStructuralRandMeasure: partitions must assign all nodes");
+        }
+    });
 
     double e11 = 0.0; // number of node pairs for which clusterings agree
     double e00 = 0.0; // number of node pairs for which clusterings disagree
