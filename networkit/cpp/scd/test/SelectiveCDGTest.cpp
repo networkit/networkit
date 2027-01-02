@@ -488,4 +488,14 @@ TEST_F(SelectiveCDGTest, testSCDGroundTruthComparisonThrowsOnSeedAboveUpperBound
                 ThrowsMessage<std::invalid_argument>(HasSubstr("out of range")));
 }
 
+TEST_F(SelectiveCDGTest, testCliqueDetectWithParallelEdgesToSeed) {
+    Graph G(4);
+    G.addEdge(0, 3);
+    G.addEdge(1, 3);
+    G.addEdge(1, 3);
+    G.addEdge(2, 1);
+    EXPECT_THAT(CliqueDetect(G).expandOneCommunity(std::set<node>{0, 1, 2}),
+                testing::ElementsAre(0, 1, 2));
+}
+
 } /* namespace NetworKit */

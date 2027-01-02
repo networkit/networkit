@@ -54,10 +54,12 @@ std::set<node> CliqueDetect::expandOneCommunity(const std::set<node> &seeds) {
         });
 
         // Count for each neighbor to how many other seed nodes it is adjacent
-        for (auto it = ++seeds.begin(); it != seeds.end(); ++it) {
+        count seedsSeen = 1;
+        for (auto it = ++seeds.begin(); it != seeds.end(); ++it, ++seedsSeen) {
             g->forNeighborsOf(*it, [&](node v, edgeweight weight) {
                 auto it = sn.find(v);
-                if (it != sn.end()) {
+                // a parallel edge must not count the same seed twice
+                if (it != sn.end() && it->second.first == seedsSeen) {
                     ++it->second.first;
                     it->second.second += weight;
                 }
@@ -73,7 +75,6 @@ std::set<node> CliqueDetect::expandOneCommunity(const std::set<node> &seeds) {
         }
 
         for (auto it : sn) {
-            assert(it.second.first <= seeds.size() && "Graph has probably multi-edges!");
             if (it.second.first == seeds.size()) {
                 neighbors.push_back(it.first);
                 if (g->isWeighted()) {
