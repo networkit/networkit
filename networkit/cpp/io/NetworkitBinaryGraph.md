@@ -51,7 +51,8 @@ All offsets are relative to the beginning of the section.
 Base data
 ------------
 ```
-uint64_t nodeFlags[nodes]: Flags storing information about a node
+uint8_t nodeFlags[nodes]: Flags storing information about a node. Bit 0 is set if the node is
+deleted. Before version 4, it was set if the node exists.
 uint64_t firstVertex[chunks-1]: The index of the first vertex of each chunk excluding the first chunk
 ```
 Adjacency lists

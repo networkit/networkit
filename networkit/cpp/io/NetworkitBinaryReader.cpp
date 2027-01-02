@@ -260,10 +260,12 @@ Graph NetworkitBinaryReader::readData(const T &source) {
         G.indexEdges();
     }
 
+    // Before version 4, the bit was set for the nodes that exist.
+    const uint8_t deletedFlag = version >= 4 ? nkbg::DELETED_BIT : 0;
     for (uint64_t i = 0; i < nodes; ++i) {
         uint8_t flag;
         memcpy(&flag, startIt + header.offsetBaseData + i, sizeof(flag));
-        if (flag & nkbg::DELETED_BIT) {
+        if ((flag & nkbg::DELETED_BIT) == deletedFlag) {
             G.removeNode(i);
         }
     }
