@@ -31,8 +31,17 @@ double HyperbolicSpace::nativeDistance(double firstangle, double firstR, double 
     } else {
         double deltaPhi =
             std::numbers::pi - std::abs(std::numbers::pi - std::abs(firstangle - secondangle));
-        double coshDist = std::cosh(firstR) * std::cosh(secondR)
-                          - std::sinh(firstR) * std::sinh(secondR) * std::cos(deltaPhi);
+        // Numerically stable rearrangement of the hyperbolic law of
+        // cosines:
+        //   cosh(a)cosh(b) - sinh(a)sinh(b)cos(phi)
+        //     = cosh(a-b) + 2 sinh(a) sinh(b) sin^2(phi/2)
+        // The naive form cancels catastrophically for large radii (the
+        // products are ~e^(a+b)/4 while the result is ~cosh(a-b)); at
+        // r ~ 22 the rounding error (~1000) exceeds the true value, so
+        // coshDist can fall below 1 and the guard silently returns 0.
+        double sinHalf = std::sin(deltaPhi / 2);
+        double coshDist = std::cosh(firstR - secondR)
+                          + 2 * std::sinh(firstR) * std::sinh(secondR) * sinHalf * sinHalf;
         if (coshDist >= 1)
             result = std::acosh(coshDist);
         else

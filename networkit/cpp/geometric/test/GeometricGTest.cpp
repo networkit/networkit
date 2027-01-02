@@ -124,4 +124,52 @@ TEST_F(GeometricGTest, testHyperbolicTargetRadiusCold) {
     EXPECT_NEAR(HyperbolicSpace::getExpectedDegree(1000, 1, radius), 10, 0.01);
 }
 
+TEST_F(GeometricGTest, testNativeDistanceLargeRadiusStability) {
+    // The naive form
+    //     cosh(r1)cosh(r2) - sinh(r1)sinh(r2)cos(dphi)
+    // cancels catastrophically for large radii: at r ~ 22 the products
+    // are ~5e18 (ULP ~1000) while the true coshDist is ~50, so the
+    // subtraction can drop below 1 and the guard silently maps it to
+    // distance 0, tripping QuadNode's sampling assert. The stable form
+    // preserves the invariant |r1 - r2| <= distance (equality iff equal
+    // angles).
+
+    struct Pair {
+        double a1, r1, a2, r2;
+    };
+    const Pair pairs[] = {
+        // a pair that trips the debugHyperbolicHighTemperatureGraphs sampling assert
+        {4.2504013352897401, 22.85932849596513, 4.2504013304825836, 21.569539828926963},
+        {0.0, 25.0, 1e-9, 24.0},
+        {3.0, 20.0, 3.0 + 1e-12, 26.0},
+    };
+    for (const auto &pr : pairs) {
+        double d = HyperbolicSpace::nativeDistance(pr.a1, pr.r1, pr.a2, pr.r2);
+        double dRev = HyperbolicSpace::nativeDistance(pr.a2, pr.r2, pr.a1, pr.r1);
+        EXPECT_GE(d, std::abs(pr.r1 - pr.r2) - 1e-9) << "radial lower bound violated";
+        EXPECT_DOUBLE_EQ(d, dRev);
+        EXPECT_GT(d, 0.0);
+    }
+
+    // Randomized battery: large radii, small angle gaps (the cancellation
+    // regime). Lower bound must hold for every sample.
+    Aux::Random::setSeed(42, false);
+    for (int i = 0; i < 500; i++) {
+        double r1 = 15 + 10 * Aux::Random::real();
+        double r2 = 15 + 10 * Aux::Random::real();
+        double a1 = 2 * std::numbers::pi * Aux::Random::real();
+        double a2 = a1 + (Aux::Random::real() - 0.5) * 0.01;
+        if (a2 < 0)
+            a2 += 2 * std::numbers::pi;
+        if (a2 >= 2 * std::numbers::pi)
+            a2 -= 2 * std::numbers::pi;
+        double d = HyperbolicSpace::nativeDistance(a1, r1, a2, r2);
+        EXPECT_GE(d, std::abs(r1 - r2) - 1e-9)
+            << "radial lower bound violated at r1=" << r1 << " r2=" << r2 << " a1=" << a1;
+    }
+
+    // Equal angles: exact |dr| via the shortcut path.
+    EXPECT_DOUBLE_EQ(3.0, HyperbolicSpace::nativeDistance(1.0, 20.0, 1.0, 23.0));
+}
+
 } /* namespace NetworKit */
