@@ -1527,6 +1527,19 @@ TYPED_TEST(MatricesGTest, testBigMatrixMultiplication) {
     EXPECT_EQ(mat.numberOfColumns(), result.numberOfColumns());
 }
 
+TYPED_TEST(MatricesGTest, testIsSymmetricOfRectangularMatrix) {
+    using Matrix = typename TestFixture::Matrix;
+    const Matrix mat(2, 3, std::vector<Triplet>{{0, 2, 1.0}});
+    EXPECT_FALSE(MatrixTools::isSymmetric(mat));
+}
+
+TYPED_TEST(MatricesGTest, testLaplacianToGraphThrowsOnNonLaplacian) {
+    using Matrix = typename TestFixture::Matrix;
+    const Matrix mat(2, std::vector<Triplet>{{0, 1, 1.0}, {1, 0, 1.0}});
+    EXPECT_THAT([&]() -> void { MatrixTools::laplacianToGraph(mat); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("not a Laplacian")));
+}
+
 TYPED_TEST(MatricesGTest, testMatrixToGraph) {
     using Matrix = typename TestFixture::Matrix;
 
