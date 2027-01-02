@@ -874,8 +874,8 @@ cdef class NeighborhoodUtility:
 cdef extern from "<networkit/linkprediction/LinkThresholder.hpp>" namespace "NetworKit::LinkThresholder":
 
 	vector[pair[node, node]] byScore(vector[pair[pair[node, node], double]] predictions, double minScore)
-	vector[pair[node, node]] byCount(vector[pair[pair[node, node], double]] predictions, count numLinks)
-	vector[pair[node, node]] byPercentage(vector[pair[pair[node, node], double]] predictions, double percentageLinks)
+	vector[pair[node, node]] byCount(vector[pair[pair[node, node], double]] predictions, count numLinks) except +
+	vector[pair[node, node]] byPercentage(vector[pair[pair[node, node], double]] predictions, double percentageLinks) except +
 
 cdef class LinkThresholder:
 	""" 
@@ -926,6 +926,11 @@ cdef class LinkThresholder:
 		-------
 		list(tuple(int, int))
 			The first numLinks highest scored node-pairs.
+
+		Raises
+		------
+		ValueError
+			If numLinks is greater than the number of predictions.
 		"""
 		return byCount(predictions, numLinks)
 
@@ -947,6 +952,11 @@ cdef class LinkThresholder:
 		-------
 		list(tuple(int, int))
 			The first percentageLinks percent of the highest scores node-pairs.
+
+		Raises
+		------
+		ValueError
+			If percentageLinks is not in [0, 1].
 		"""
 		return byPercentage(predictions, percentageLinks)
 

@@ -154,6 +154,14 @@ class TestLinkprediction(unittest.TestCase):
 		with self.assertRaisesRegex(ValueError, "Invalid node provided."):
 			index.runOn([(0, 2)])
 
+	def testLinkThresholderByCountRaisesOnTooManyLinks(self):
+		with self.assertRaises(ValueError):
+			nk.linkprediction.LinkThresholder.byCount([((0, 1), 0.5)], 2)
+
+	def testLinkThresholderByPercentageRaisesOnPercentageAboveOne(self):
+		with self.assertRaises(ValueError):
+			nk.linkprediction.LinkThresholder.byPercentage([((0, 1), 0.5)], 1.5)
+
 if __name__ == "__main__":
 	unittest.main()
 
