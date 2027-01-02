@@ -5,7 +5,11 @@
  *      Author: Henning
  */
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
+
+#include <stdexcept>
+#include <vector>
 
 #include <networkit/auxiliary/Random.hpp>
 #include <networkit/generators/BarabasiAlbertGenerator.hpp>
@@ -25,6 +29,9 @@
 #include <networkit/matching/SuitorMatcher.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class MatcherGTest : public testing::Test {
 protected:
@@ -405,6 +412,96 @@ TEST_F(MatcherGTest, testDynBSuitorMixedBatch) {
         bsm.run();
         EXPECT_EQ(computeDynamicBMatchingWeight(dbsm), computeStaticBMatchingWeight(bsm));
     }
+}
+
+TEST_F(MatcherGTest, testBMatchingHoleGraph) {
+    Graph H(6);
+    H.addEdge(4, 5);
+    H.addEdge(2, 3);
+    H.removeNode(0);
+    H.removeNode(1);
+
+    BMatching M(H, std::vector<count>(H.upperNodeIdBound(), 1));
+    M.match(4, 5);
+    EXPECT_TRUE(M.areMatched(4, 5));
+    EXPECT_FALSE(M.isUnmatched(4));
+    EXPECT_TRUE(M.isProper());
+    EXPECT_EQ(M.size(), 1);
+
+    M.unmatch(4, 5);
+    EXPECT_TRUE(M.isUnmatched(4));
+    EXPECT_TRUE(M.isProper());
+    EXPECT_EQ(M.size(), 0);
+}
+
+TEST_F(MatcherGTest, testBMatchingShortB) {
+    Graph H(6);
+    H.removeNode(0);
+    H.removeNode(1);
+
+    EXPECT_THAT([&]() -> void { BMatching M(H, std::vector<count>(H.numberOfNodes(), 1)); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("upperNodeIdBound")));
+}
+
+TEST_F(MatcherGTest, testBMatchingRejectsInvalidNodes) {
+    Graph G(4);
+    G.addEdge(0, 1);
+    G.addEdge(2, 3);
+    G.removeNode(3);
+
+    BMatching M(G, std::vector<count>(G.upperNodeIdBound(), 1));
+    EXPECT_THAT([&]() -> void { M.match(0, 3); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
+    EXPECT_THAT([&]() -> void { M.match(4, 0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
+    EXPECT_THAT([&]() -> void { M.unmatch(0, 3); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
+    EXPECT_THAT([&]() -> void { M.isUnmatched(4); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
+    EXPECT_THAT([&]() -> void { M.areMatched(0, 3); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
+    M.match(0, 1);
+    EXPECT_TRUE(M.areMatched(0, 1));
+}
+
+TEST_F(MatcherGTest, testBMatchingDefaultConstructedThrows) {
+    BMatching M;
+    EXPECT_THAT([&]() -> void { M.match(0, 1); },
+                ThrowsMessage<std::logic_error>(HasSubstr("not initialized")));
+    EXPECT_THAT([&]() -> void { M.unmatch(0, 1); },
+                ThrowsMessage<std::logic_error>(HasSubstr("not initialized")));
+    EXPECT_THAT([&]() -> void { M.isUnmatched(0); },
+                ThrowsMessage<std::logic_error>(HasSubstr("not initialized")));
+    EXPECT_THAT([&]() -> void { M.areMatched(0, 1); },
+                ThrowsMessage<std::logic_error>(HasSubstr("not initialized")));
+    EXPECT_THAT([&]() -> void { M.isProper(); },
+                ThrowsMessage<std::logic_error>(HasSubstr("not initialized")));
+    EXPECT_THAT([&]() -> void { M.size(); },
+                ThrowsMessage<std::logic_error>(HasSubstr("not initialized")));
+    EXPECT_THAT([&]() -> void { M.weight(); },
+                ThrowsMessage<std::logic_error>(HasSubstr("not initialized")));
+}
+
+TEST_F(MatcherGTest, testBMatchingEnforcesBValue) {
+    Graph G(3);
+    G.addEdge(0, 1);
+    G.addEdge(0, 2);
+
+    BMatching M(G, {1, 1, 1});
+    M.match(0, 1);
+    EXPECT_NO_THROW(M.match(0, 1));
+    EXPECT_THAT([&]() -> void { M.match(0, 2); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("b-value")));
+    EXPECT_TRUE(M.isProper());
+    EXPECT_EQ(M.size(), 1);
+
+    BMatching zero(G, {0, 0, 0});
+    EXPECT_THAT([&]() -> void { zero.match(0, 1); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("b-value")));
+
+    BMatching noCapacity(G, {1, 0, 1});
+    EXPECT_THAT([&]() -> void { noCapacity.match(0, 1); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("b-value")));
 }
 
 } // namespace NetworKit

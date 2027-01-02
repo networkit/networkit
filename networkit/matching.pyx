@@ -288,14 +288,23 @@ cdef class SuitorMatcher(Matcher):
 
 cdef class BMatching:
 	""" 
-	BMatching(b)
-	
-	Implements a graph matching. Create a new matching data structure for `z` elements.
+	BMatching(G, b)
+
+	Implements a b-matching on a graph. A default-constructed BMatching is not
+	initialized and raises RuntimeError when its methods are called.
 
 		Parameters
 		----------
+		G : networkit.Graph
+			The graph.
 		b : list(int)
-			List containing the b-values for all nodes.
+			List containing the b-values for all nodes, indexed by node id. It must
+			have at least G.upperNodeIdBound() entries.
+
+		Raises
+		------
+		ValueError
+			If b has fewer than G.upperNodeIdBound() entries.
 	"""
 	def __cinit__(self, Graph G = None, second = None):
 		if G is not None:
@@ -319,6 +328,11 @@ cdef class BMatching:
 		-------
 		bool
 			True if this is a proper matching.
+
+		Raises
+		------
+		RuntimeError
+			If this BMatching was default-constructed.
 		"""
 		return self._this.isProper()
 
@@ -334,6 +348,13 @@ cdef class BMatching:
 			The first node.
 		v : int
 			The second node.
+
+		Raises
+		------
+		ValueError
+			If u or v is not in the graph, or if matching them exceeds their b-values.
+		RuntimeError
+			If this BMatching was default-constructed.
 		"""
 		self._this.match(u,v)
 
@@ -349,6 +370,13 @@ cdef class BMatching:
 			The first node.
 		v : int
 			The second node.
+
+		Raises
+		------
+		ValueError
+			If u or v is not in the graph.
+		RuntimeError
+			If this BMatching was default-constructed.
 		"""
 		self._this.unmatch(u, v)
 
@@ -367,6 +395,13 @@ cdef class BMatching:
 		-------
 		bool
 			True if u has no matching partner.
+
+		Raises
+		------
+		ValueError
+			If u is not in the graph.
+		RuntimeError
+			If this BMatching was default-constructed.
 		"""
 		return self._this.isUnmatched(u)
 
@@ -387,6 +422,13 @@ cdef class BMatching:
 		-------
 		bool
 			True if node u and v are matched to each other.
+
+		Raises
+		------
+		ValueError
+			If u or v is not in the graph.
+		RuntimeError
+			If this BMatching was default-constructed.
 		"""
 		return self._this.areMatched(u,v)
 
@@ -402,6 +444,11 @@ cdef class BMatching:
 		-------
 		int
 			Total number of edges in the matching.
+
+		Raises
+		------
+		RuntimeError
+			If this BMatching was default-constructed.
 		"""
 		return self._this.size()
 
@@ -415,6 +462,11 @@ cdef class BMatching:
 		-------
 		float
 			Total weight of edges in this matching.
+
+		Raises
+		------
+		RuntimeError
+			If this BMatching was default-constructed.
 		"""
 		return self._this.weight()
 

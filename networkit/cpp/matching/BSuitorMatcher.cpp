@@ -37,7 +37,7 @@ BSuitorMatcher::BSuitorMatcher(const Graph &G, const std::vector<count> &b) : BM
 }
 
 BSuitorMatcher::BSuitorMatcher(const Graph &G, count b)
-    : BSuitorMatcher(G, std::vector<count>(G.numberOfNodes(), b)) {}
+    : BSuitorMatcher(G, std::vector<count>(G.upperNodeIdBound(), b)) {}
 
 void BSuitorMatcher::findSuitors(node cur) {
     for (index i = 0; i < b[cur]; i++) {
