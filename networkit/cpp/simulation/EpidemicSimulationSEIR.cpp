@@ -24,6 +24,7 @@ void EpidemicSimulationSEIR::run() {
     using State = EpidemicSimulationSEIR::State;
 
     index t = 0;
+    stats.clear();
 
     // initialize state and timestamp arrays
     state.resize(G->upperNodeIdBound(), State::Undefined);
@@ -76,22 +77,23 @@ void EpidemicSimulationSEIR::run() {
         return data;
     };
 
-    // if starting node node provided, start with random node
-    if (start == none) {
-        start = GraphTools::randomNode(*G);
+    // run() must not change the configured start node
+    node zero = start;
+    if (zero == none) {
+        zero = GraphTools::randomNode(*G);
     }
-    if (!G->hasNode(start)) {
+    if (!G->hasNode(zero)) {
         throw std::invalid_argument("EpidemicSimulationSEIR::run: start node is not in the graph");
     }
-    INFO("zero node: ", start);
-    setState(start, State::Infectious); // infect node zero
+    INFO("zero node: ", zero);
+    setState(zero, State::Infectious); // infect node zero
 
     while (t < maxTimestamps) {
         G->parallelForNodes(sweep);
         auto populations = census();
 
         for (int s = (int)State::Susceptible; s != (int)State::Undefined; ++s) {
-            std::vector<count> data = {start, t, (count)s, populations[s]};
+            std::vector<count> data = {zero, t, (count)s, populations[s]};
             stats.push_back(data);
         }
 

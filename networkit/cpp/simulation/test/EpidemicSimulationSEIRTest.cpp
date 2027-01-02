@@ -15,6 +15,7 @@
 namespace NetworKit {
 
 using ::testing::HasSubstr;
+using ::testing::SizeIs;
 using ::testing::ThrowsMessage;
 
 class EpidemicSimulationSEIRTest : public ::testing::Test {
@@ -339,5 +340,14 @@ TEST_F(EpidemicSimulationSEIRTest, testThrowsOnStartNodeAboveUpperBound) {
     EpidemicSimulationSEIR sim(G, 5, 0.5, 2, 2, 3);
     EXPECT_THAT([&]() -> void { sim.run(); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("start node is not in the graph")));
+}
+
+TEST_F(EpidemicSimulationSEIRTest, testReRunResetsStats) {
+    Graph G(2);
+    G.addEdge(0, 1);
+    EpidemicSimulationSEIR sim(G, 5, 0.5, 2, 3, 0);
+    sim.run();
+    sim.run();
+    EXPECT_THAT(sim.getData(), SizeIs(20)); // 5 timesteps x 4 states
 }
 } // namespace NetworKit
