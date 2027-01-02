@@ -16,8 +16,8 @@ namespace NetworKit {
 
 bool DynamicNMIDistance::isInBoth(node u, const Partition &oldClustering,
                                   const Partition &newClustering) {
-    return ((newClustering[u] != none) && (u < oldClustering.numberOfElements())
-            && (oldClustering[u] != none));
+    return (u < newClustering.numberOfElements()) && (newClustering[u] != none)
+           && (u < oldClustering.numberOfElements()) && (oldClustering[u] != none);
     // number of entries that actually does not exist in Clustering.h
 }
 
@@ -66,6 +66,10 @@ double DynamicNMIDistance::getDissimilarity(const Graph &newGraph, const Partiti
     };
 
     count totalOverlap = numOverlap(confMatrix);
+    // Without common nodes, there is nothing to compare.
+    if (totalOverlap == 0) {
+        return 0.0;
+    }
     double numDouble = (double)totalOverlap;
 
     double MI = 0.0; // mutual information
@@ -185,7 +189,7 @@ void DynamicNMIDistance::sanityCheck(double &NMI, double &NMID) const {
     assert(Aux::NumericTools::le(NMID, 1.0));
 }
 
-std::vector<std::vector<count>> DynamicNMIDistance::confusionMatrix(const Graph &,
+std::vector<std::vector<count>> DynamicNMIDistance::confusionMatrix(const Graph &G,
                                                                     const Partition &first,
                                                                     const Partition &second) {
     index firstUpperId = first.upperBound();
@@ -198,10 +202,11 @@ std::vector<std::vector<count>> DynamicNMIDistance::confusionMatrix(const Graph 
 
     TRACE("upperId in first, second: ", first.upperBound(), ", ", secondUpperId);
 
-    second.forEntries([&](node u, index secondId) {
+    G.forNodes([&](node u) {
         if (this->isInBoth(u, first, second)) {
             TRACE("node ", u, ", id in first: ", first[u], ", in second: ", second[u]);
             index firstId = first[u];
+            index secondId = second[u];
             assert(firstId < confMatrix.size() && secondId < confMatrix[firstId].size());
             confMatrix[firstId][secondId]++;
         }

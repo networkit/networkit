@@ -25,6 +25,9 @@ public:
      * @a oldClustering. NMI is only applied to nodes that belong to the intersection
      * of oldGraph and @a newGraph. Nodes of oldGraph not existing in @newGraph are
      * marked by the entry none in @a newClustering.
+     *
+     * A node is compared if it is in @a newGraph and assigned in both clusterings. Returns 0 if
+     * no node is.
      */
     double getDissimilarity(const Graph &newGraph, const Partition &oldClustering,
                             const Partition &newClustering) override;

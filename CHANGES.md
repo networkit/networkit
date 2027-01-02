@@ -20,6 +20,7 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
 
 - Community
   - `kCoreCommunityDetection` runs on all nodes with core number at least `k`. Before, it left out the nodes with a core number above the number of distinct core numbers, so it returned a partition of only a part of the k-core or raised `RuntimeError` for a `k` that has a core.
+  - `DynamicNMIDistance` compares only the nodes that are in the new graph and assigned in both partitions, and returns 0 if there are none. Before, it also counted deleted nodes, which could make the distance too small, and it read out of bounds for nodes that the new partition does not cover.
 
 - Distance
   - `Dijkstra` is now an alias of the class template `GenericDijkstra`, so the forward declaration `class Dijkstra;` no longer compiles. To migrate, include `networkit/distance/Dijkstra.hpp` instead.
