@@ -3220,4 +3220,30 @@ TEST_F(CentralityGTest, testDynKatzThrowsOnKAboveNumberOfNodes) {
                 ThrowsMessage<std::invalid_argument>(HasSubstr("k must be between")));
 }
 
+TEST_F(CentralityGTest, testApproxGroupBetweennessRunWithDeletedFirstNode) {
+    // Path 1-2-3-4-5 without node 0.
+    Graph G(6);
+    for (node u = 0; u < 5; ++u) {
+        G.addEdge(u, u + 1);
+    }
+    G.removeNode(0);
+
+    ApproxGroupBetweenness agb(G, 2, 0.1);
+    agb.run();
+    EXPECT_THAT(agb.groupMaxBetweenness(), testing::SizeIs(2));
+}
+
+TEST_F(CentralityGTest, testApproxGroupBetweennessScoreOfGroupWithDeletedFirstNode) {
+    // Path 1-2-3-4-5 without node 0.
+    Graph G(6);
+    for (node u = 0; u < 5; ++u) {
+        G.addEdge(u, u + 1);
+    }
+    G.removeNode(0);
+
+    const ApproxGroupBetweenness agb(G, 2, 0.1);
+    // The ordered pairs (s, t) with s in {1, 2} and t in {4, 5}, or vice versa.
+    EXPECT_DOUBLE_EQ(agb.scoreOfGroup({3}), 8.0);
+}
+
 } /* namespace NetworKit */
