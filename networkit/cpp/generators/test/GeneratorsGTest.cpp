@@ -1438,6 +1438,18 @@ TEST_F(GeneratorsGTest, debugGiganticCollectionOfHyperbolicUnitDiskGraphs) {
     }
 }
 
+TEST_F(GeneratorsGTest, testLFRGeneratorEmptyDegreeSequence) {
+    LFRGenerator empty(0);
+    EXPECT_THAT(
+        [&] { empty.setDegreeSequence({}); },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("degree sequence must not be empty")));
+
+    LFRGenerator singleton(1);
+    EXPECT_THAT([&] { singleton.setDegreeSequence({}); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("as many entries as there are nodes")));
+    EXPECT_NO_THROW(singleton.setDegreeSequence({0}));
+}
+
 TEST_F(GeneratorsGTest, testLFRGenerator) {
     Aux::Random::setSeed(42, false);
     count n = 500;
