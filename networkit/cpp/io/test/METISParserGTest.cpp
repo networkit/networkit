@@ -126,5 +126,19 @@ TEST(METISParserGTest, testReaderThrowsOnMalformedWeightedLine) {
                     HasSubstr("METIS value x is not valid for the requested type")));
 }
 
+TEST(METISParserGTest, testThrowsOnHeaderWithOneNumber) {
+    const TemporaryDirectory directory;
+    METISParser parser(directory.writeFile("graph.metis", "5\n"));
+    EXPECT_THAT([&]() -> void { parser.getHeader(); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("METIS header")));
+}
+
+TEST(METISParserGTest, testThrowsOnFileWithOnlyComments) {
+    const TemporaryDirectory directory;
+    METISParser parser(directory.writeFile("graph.metis", "% comment\n"));
+    EXPECT_THAT([&]() -> void { parser.getHeader(); },
+                ThrowsMessage<std::runtime_error>(HasSubstr("METIS header")));
+}
+
 } // namespace
 } // namespace NetworKit

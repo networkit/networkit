@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import itertools
 import unittest
 import os
 import networkit as nk
@@ -111,6 +112,16 @@ class TestLinkprediction(unittest.TestCase):
 		self.assertTupleEqual(RM.getCurve(pred), ([0.0, 0.0, 1.0, 1.0], [0.0, 0.5, 0.5, 1.0]))
 		self.assertEqual(RM.getAreaUnderCurve(), 0.5)	
 
+	def testROCMetricSampledCutoff(self):
+		# For 42 predictions and 28 intervals, cutoff 18 lands exactly at rank 27.
+		graph = nk.Graph(10)
+		scores = [2.0] * 26 + [1.0] + [0.0] * 15
+		predictions = list(zip(itertools.combinations(range(10), 2), scores))
+		graph.addEdge(*predictions[26][0])
+		roc = nk.linkprediction.ROCMetric(graph)
+		self.assertTupleEqual(roc.getCurve(predictions, 29),
+		                      ([0.0, 26 / 41, 26 / 41, 1.0], [0.0, 0.0, 1.0, 1.0]))
+
 	def testResourceAllocationIndex(self):		
 		I = nk.linkprediction.ResourceAllocationIndex()
 		I.setGraph(self.L)
@@ -135,6 +146,13 @@ class TestLinkprediction(unittest.TestCase):
 		VI = nk.linkprediction.VDegreeIndex()
 		VI.setGraph(self.L)
 		self.assertEqual(VI.run(0,7), 3.0)													
+
+	def testRunOnRaisesOnNodeAboveUpperBound(self):
+		G = nk.Graph(2)
+		G.addEdge(0, 1)
+		index = nk.linkprediction.CommonNeighborsIndex(G)
+		with self.assertRaisesRegex(ValueError, "Invalid node provided."):
+			index.runOn([(0, 2)])
 
 	def testLinkThresholderByCountRaisesOnTooManyLinks(self):
 		with self.assertRaises(ValueError):

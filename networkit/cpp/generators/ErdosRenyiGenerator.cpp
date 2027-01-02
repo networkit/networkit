@@ -18,6 +18,10 @@ ErdosRenyiGenerator::ErdosRenyiGenerator(count nNodes, double prob, bool directe
 }
 
 Graph ErdosRenyiGenerator::generate() {
+    if (nNodes == 0) {
+        return Graph(0, false, directed);
+    }
+
     GraphBuilder builder(nNodes, false, directed);
 
     {

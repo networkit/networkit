@@ -103,6 +103,13 @@ cdef class LinkPredictor:
 		list(tuple(int, int))
 			A list of pairs containing all currently unconnected node-pairs as the first elements 
 			and the corresponding scores as the second elements. The list is sorted ascendingly by node-pair.
+
+		Raises
+		------
+		RuntimeError
+			If no graph is set.
+		ValueError
+			If the graph is directed.
 		"""
 		return move(self._this.runAll())
 
@@ -126,6 +133,13 @@ cdef class LinkPredictor:
 		list(tuple(int, float))
 			A list of pairs containing the given node-pair as the first element and it's corresponding score 
 			as the second element. The list is sorted ascendingly by node-pair.
+
+		Raises
+		------
+		RuntimeError
+			If no graph is set.
+		ValueError
+			If the graph is directed or a node-pair contains a node that is not in the graph.
 		"""
 		return move(self._this.runOn(nodePairs))
 
@@ -629,8 +643,10 @@ cdef class EvaluationMetric:
 		Thresholds are only placed between predictions with different scores, and all points are kept,
 		so several points can share an x-value (e.g. on a vertical segment of a ROC curve). Points are
 		returned sorted by x-value, keeping the threshold order for equal x-values.
-		Note that the given number of thresholds is an upper bound for the number of points returned,
-		since thresholds that fall into a block of tied scores coincide.
+		With n predictions and at least n + 1 thresholds, the curve starts at rank zero and has
+		one more point per distinct score. With fewer thresholds, the ranks are evenly spaced
+		from zero to n, rounded up to integers. Each rank inside a tie moves to the end of the
+		tie, and coincident ranks yield a single point.
 
 		Parameters
 		----------

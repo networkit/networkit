@@ -86,6 +86,8 @@ void DynamicHyperbolicGenerator::initializeMovement() {
 }
 
 void DynamicHyperbolicGenerator::initializeQuadTree() {
+    // Same tree as in HyperbolicGenerator::generate for T > 0.
+    quad = Quadtree<index, false>(R, false, alpha, 10, 0.5);
     for (index i = 0; i < nodeCount; i++) {
         assert(radii[i] < R);
         quad.addContent(i, angles[i], radii[i]);

@@ -1295,6 +1295,7 @@ void AdjListGraph<NodeT, EdgeWeightT>::removeAllEdges() {
     });
 
     m = 0;
+    storedNumberOfSelfLoops = 0;
 }
 
 template <GraphNode NodeT, GraphEdgeWeight EdgeWeightT>

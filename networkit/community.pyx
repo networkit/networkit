@@ -1008,7 +1008,12 @@ cdef class NodeStructuralRandMeasure(DissimilarityMeasure):
 		-------
 		float
 			Dissimilarity between partition first and second.
-		"""			
+
+		Raises
+		------
+		ValueError
+			If first or second leaves a node of G unassigned.
+		"""
 		cdef double ret
 		with nogil:
 			ret = self._this.getDissimilarity(G._this, first._this, second._this)
@@ -1165,7 +1170,12 @@ cdef class AdjustedRandMeasure(DissimilarityMeasure):
 		-------
 		float
 			Dissimilarity between partition first and second.
-		"""	
+
+		Raises
+		------
+		ValueError
+			If first or second leaves a node of G unassigned.
+		"""
 		cdef double ret
 		with nogil:
 			ret = self._this.getDissimilarity(G._this, first._this, second._this)
