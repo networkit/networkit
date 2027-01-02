@@ -5,22 +5,31 @@
  *      Author: Andreas Scharf (andreas.b.scharf@gmail.com)
  */
 
+#include <iostream>
+#include <sstream>
+#include <string>
 #include <thread>
 #include <gmock/gmock-matchers.h>
 #include <gtest/gtest.h>
+#include <networkit/auxiliary/Log.hpp>
 #include <networkit/auxiliary/Timer.hpp>
 
 class LoggingTimerTest : public ::testing::Test {
 protected:
     std::streambuf *originalCerrBuf;
     std::stringstream capturedOutput;
+    std::string originalLogLevel;
 
     void SetUp() override {
+        originalLogLevel = Aux::Log::getLogLevel();
         originalCerrBuf = std::cerr.rdbuf();
         std::cerr.rdbuf(capturedOutput.rdbuf());
     }
 
-    void TearDown() override { std::cerr.rdbuf(originalCerrBuf); }
+    void TearDown() override {
+        std::cerr.rdbuf(originalCerrBuf);
+        Aux::Log::setLogLevel(originalLogLevel);
+    }
 
     std::string getCapturedOutput() { return capturedOutput.str(); }
 };

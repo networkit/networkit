@@ -66,7 +66,6 @@ void ApproxBetweenness::run() {
 
 #pragma omp for
         for (omp_index i = 1; i <= static_cast<omp_index>(r); i++) {
-            DEBUG("sample ", i);
             // sample random node pair
             node u, v;
             u = GraphTools::randomNode(G);
@@ -78,14 +77,12 @@ void ApproxBetweenness::run() {
             sssp.setSource(u);
             sssp.setTarget(v);
 
-            DEBUG("running shortest path algorithm for node ", u);
             if (!handler.isRunning())
                 continue;
             sssp.run();
             if (!handler.isRunning())
                 continue;
             if (sssp.numberOfPaths(v) > 0) { // at least one path between {u, v} exists
-                DEBUG("updating estimate for path ", u, " <-> ", v);
                 // random path sampling and estimation update
                 node t = v;
                 while (t != u) {
