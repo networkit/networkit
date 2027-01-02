@@ -2107,8 +2107,8 @@ class GEXFWriter:
 
 	def write(self, graph, fname, eventStream = [], mapping = []):
 		"""
-		write(graph, fname, evenStream = [], mapping = [])
-		Writes a graph to the specified file fname.
+		write(graph, fname, eventStream = [], mapping = [])
+		Writes a graph to the specified file fname, preserving node IDs by default.
 		
 		Parameters
 		----------
@@ -2119,7 +2119,8 @@ class GEXFWriter:
 		eventStream : list(networkit.dynamics.GraphEvent)
 			Stream of events, each represented by networkit.dynamics.GraphEvent. Default: list()
 		mapping : list(int)
-			Random node mapping. Default: list()
+			Optional GEXF IDs in graph.iterNodes() order, followed by nodes first
+			added or restored in eventStream order. Supply one ID per distinct node.
 		"""
 		#0. Reset internal vars
 		self.__init__()
@@ -2155,27 +2156,21 @@ class GEXFWriter:
 
 		#3. Add nodes
 		nodesElement = ET.SubElement(graphElement, "nodes")
-		nNodes, idArray = 0, []
-		#3.1 Count the # of nodes (inital + dynamic nodes)
+		# A node can be absent initially or restored more than once.
+		nodeIds = {u: u for u in graph.iterNodes()}
 		for event in eventStream:
-			if event.type == GraphEventType.NODE_ADDITION:
-				nNodes +=1
-		nNodes += graph.numberOfNodes()
-		for i in range(0, nNodes):
-			idArray.append(i)
-		# Optional:Map nodes to a random mapping if user provided one
-		if (len(mapping) > 0):
-			if(nNodes != len(mapping)):
+			if event.type in (GraphEventType.NODE_ADDITION, GraphEventType.NODE_RESTORATION):
+				nodeIds[event.u] = event.u
+		if len(mapping) > 0:
+			if len(nodeIds) != len(mapping):
 				raise Exception('Size of nodes and mapping must match')
-			else:
-				for i in range(0, nNodes):
-					idArray[i] = mapping[i]
+			for i, u in enumerate(nodeIds):
+				nodeIds[u] = mapping[i]
 
-		#3.2 Write nodes to the gexf file
-		for n in range(nNodes):
+		for u, nodeId in nodeIds.items():
 			nodeElement = ET.SubElement(nodesElement,'node')
-			nodeElement.set('id', str(idArray[n]))
-			self.writeEvent(nodeElement, eventStream, n)
+			nodeElement.set('id', str(nodeId))
+			self.writeEvent(nodeElement, eventStream, u)
 
 		#4. Add edges
 		edgesElement = ET.SubElement(graphElement, "edges")
@@ -2189,8 +2184,8 @@ class GEXFWriter:
 		while not self.q.empty():
 			edgeElement = ET.SubElement(edgesElement,'edge')
 			e = self.q.get()
-			edgeElement.set('source', str(idArray[e[0]]))
-			edgeElement.set('target', str(idArray[e[1]]))
+			edgeElement.set('source', str(nodeIds[e[0]]))
+			edgeElement.set('target', str(nodeIds[e[1]]))
 			edgeElement.set('id', "{0}".format(self.edgeIdctr))
 			self.edgeIdctr += 1
 			if graph.isWeighted():
