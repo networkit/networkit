@@ -5,7 +5,10 @@
  *      Author: Michael Wegner (michael.wegner@student.kit.edu)
  */
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
+
+#include <stdexcept>
 
 #include <networkit/auxiliary/Timer.hpp>
 #include <networkit/graph/Graph.hpp>
@@ -18,6 +21,9 @@
 #include <networkit/distance/Dijkstra.hpp>
 
 namespace NetworKit {
+
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
 
 class AlgebraicBellmanFordGTest : public testing::Test {
 public:
@@ -101,6 +107,27 @@ std::vector<double> AlgebraicBellmanFordGTest::classicBF(const Graph &graph, nod
     }
 
     return dist;
+}
+
+TEST_F(AlgebraicBellmanFordGTest, testThrowsOnDeletedSource) {
+    Graph G(2, false, true);
+    G.removeNode(0);
+    EXPECT_THAT([&]() -> void { AlgebraicBellmanFord<CSRMatrix>(G, 0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
+}
+
+TEST_F(AlgebraicBellmanFordGTest, testThrowsOnSourceAboveUpperBound) {
+    const Graph G(2, false, true);
+    EXPECT_THAT([&]() -> void { AlgebraicBellmanFord<CSRMatrix>(G, 2); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
+}
+
+TEST_F(AlgebraicBellmanFordGTest, testDistanceThrowsOnNodeAboveUpperBound) {
+    const Graph G(2, false, true);
+    AlgebraicBellmanFord<CSRMatrix> algo(G, 0);
+    algo.run();
+    EXPECT_THAT([&]() -> void { algo.distance(2); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("node index out of range")));
 }
 
 } /* namespace NetworKit */

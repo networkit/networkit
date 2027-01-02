@@ -5,7 +5,10 @@
  *      Author: Michael Wegner (michael.wegner@student.kit.edu)
  */
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
+
+#include <stdexcept>
 
 #include <networkit/algebraic/CSRMatrix.hpp>
 #include <networkit/algebraic/algorithms/AlgebraicBFS.hpp>
@@ -16,7 +19,31 @@
 
 namespace NetworKit {
 
+using ::testing::HasSubstr;
+using ::testing::ThrowsMessage;
+
 class AlgebraicBFSGTest : public testing::Test {};
+
+TEST(AlgebraicBFSGTest, testThrowsOnDeletedSource) {
+    Graph G(2, false, true);
+    G.removeNode(0);
+    EXPECT_THAT([&]() -> void { AlgebraicBFS<CSRMatrix>(G, 0); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
+}
+
+TEST(AlgebraicBFSGTest, testThrowsOnSourceAboveUpperBound) {
+    const Graph G(2, false, true);
+    EXPECT_THAT([&]() -> void { AlgebraicBFS<CSRMatrix>(G, 2); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
+}
+
+TEST(AlgebraicBFSGTest, testDistanceThrowsOnNodeAboveUpperBound) {
+    const Graph G(2, false, true);
+    AlgebraicBFS<CSRMatrix> algo(G, 0);
+    algo.run();
+    EXPECT_THAT([&]() -> void { algo.distance(2); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("node index out of range")));
+}
 
 TEST(AlgebraicBFSGTest, testOnToyGraph) {
     Graph G(5, false, true);

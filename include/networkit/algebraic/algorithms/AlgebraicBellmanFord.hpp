@@ -9,6 +9,7 @@
 #define NETWORKIT_ALGEBRAIC_ALGORITHMS_ALGEBRAIC_BELLMAN_FORD_HPP_
 
 #include <cassert>
+#include <stdexcept>
 
 #include <networkit/algebraic/GraphBLAS.hpp>
 #include <networkit/base/Algorithm.hpp>
@@ -28,10 +29,15 @@ public:
      * source node.
      * @param graph
      * @param source
+     * @throws std::invalid_argument if @a source is not in the graph.
      */
     AlgebraicBellmanFord(const Graph &graph, node source)
         : At(Matrix::adjacencyMatrix(graph, MinPlusSemiring::zero()).transpose()), source(source),
-          negCycle(false) {}
+          negCycle(false) {
+        if (!graph.hasNode(source)) {
+            throw std::invalid_argument("AlgebraicBellmanFord: source node not in the graph");
+        }
+    }
 
     /** Default destructor */
     ~AlgebraicBellmanFord() = default;
@@ -45,9 +51,12 @@ public:
      * Returns the distance from the source node to @a t.
      * @param  t Target node.
      * @return The distance from source to target node @a t.
+     * @throws std::invalid_argument if @a t is not below the upper node id bound of the graph.
      */
     inline edgeweight distance(node t) const {
-        assert(t < At.numberOfRows());
+        if (t >= At.numberOfRows()) {
+            throw std::invalid_argument("AlgebraicBellmanFord: node index out of range");
+        }
         assureFinished();
         return distances[t];
     }
