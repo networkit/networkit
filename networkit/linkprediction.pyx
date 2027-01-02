@@ -810,6 +810,11 @@ cdef class MissingLinksFinder:
 		list(tuple(int, int))
 			A list of node-pairs where there is a missing link of distance k
 			between the given node u and another node in the graph.
+
+		Raises
+		------
+		ValueError
+			If u is not in the graph.
 		"""
 		return move(self._this.findFromNode(u, k))
 

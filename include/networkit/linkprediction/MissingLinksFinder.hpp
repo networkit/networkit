@@ -51,6 +51,7 @@ public:
      * @param k Distance of the absent links
      * @return a vector of node-pairs where there is a missing link of distance @a k
      * between the given node @a u and another node in the graph
+     * @throws std::invalid_argument if @a u is not in the graph.
      */
     std::vector<std::pair<node, node>> findFromNode(node u, count k);
 };

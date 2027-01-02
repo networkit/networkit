@@ -5,6 +5,7 @@
  *      Author: Kolja Esders (kolja.esders@student.kit.edu)
  */
 
+#include <stdexcept>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -401,6 +402,23 @@ TEST_F(LinkPredictionGTest, testKatzIndexRunOnThrowsOnNodeAboveUpperBound) {
     KatzIndex index(G);
     EXPECT_THAT([&]() -> void { index.runOn({{0, G.upperNodeIdBound()}}); },
                 ThrowsMessage<std::invalid_argument>(HasSubstr("Invalid node provided.")));
+}
+
+TEST_F(LinkPredictionGTest, testMissingLinksFinderThrowsOnDeletedNode) {
+    Graph H(2);
+    H.addEdge(0, 1);
+    H.removeNode(0);
+    MissingLinksFinder finder(H);
+    EXPECT_THAT([&]() -> void { finder.findFromNode(0, 2); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
+}
+
+TEST_F(LinkPredictionGTest, testMissingLinksFinderThrowsOnNodeAboveUpperBound) {
+    Graph H(2);
+    H.addEdge(0, 1);
+    MissingLinksFinder finder(H);
+    EXPECT_THAT([&]() -> void { finder.findFromNode(2, 2); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("not in the graph")));
 }
 
 } // namespace NetworKit
