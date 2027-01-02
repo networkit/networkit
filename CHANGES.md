@@ -11,6 +11,8 @@ API-breaking changes are extracted and filtered by using [ABI-compliance checker
   - `TopCloseness::run()` returns on graphs with deleted nodes with `first_heu = true`. Before, it did not return.
   - `TopCloseness` scales the scores with the number of nodes minus 1. Before, it used the upper bound of the node ids minus 1, which gives lower positive scores on graphs with deleted nodes.
   - `TopCloseness` with `sec_heu = false` no longer returns a node with a lower closeness if a lower bound of its farness is equal to the k-th farness. This also removes such nodes from the list with `includeTrail = true`. In rare cases, that list now lacks a node with the k-th closeness because of rounding errors. The first node of `GroupCloseness` with `H = 0` can change, because it is the first node that `TopCloseness` returns.
+  - `KadabraBetweenness` no longer doubles the scores of undirected graphs, so they are about half of what they were. They now equal `(n - 2) / n` times the normalized scores of `Betweenness`, within the error bound. To migrate, multiply the scores by 2 if you need the old scale.
+  - `KadabraBetweenness` samples shortest paths uniformly and no longer counts the samples of its calibration phase in the scores. Before, the errors could exceed the guaranteed bound.
 
 - Flow
   - `Dinic` throws `std::invalid_argument` (Python: `ValueError`) for invalid arguments instead of `std::runtime_error` (Python: `RuntimeError`). To migrate, catch `std::invalid_argument` or `ValueError` instead.
