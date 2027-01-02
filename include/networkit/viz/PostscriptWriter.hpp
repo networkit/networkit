@@ -39,7 +39,8 @@ public:
      * @param[in] clustering Clustering of the graph, visualized by different colors.
      * @param[in] filename Name of file to write to.
      *
-     * @note We assume g.upperNodeIdBound() == coordinates.size();
+     * @throws std::invalid_argument if coordinates.size() !=
+     * g.upperNodeIdBound() or the clustering does not cover all node ids.
      */
     void write(const Graph &g, const std::vector<Point2D> &coordinates, const Partition &clustering,
                std::string_view filename);
@@ -50,7 +51,8 @@ public:
      * @param[in] coordinates Two-dimensional coordinates of nodes
      * @param[in] filename Name of file to write to.
      *
-     * @note We assume g.upperNodeIdBound() == coordinates.size();
+     * @throws std::invalid_argument if coordinates.size() !=
+     * g.upperNodeIdBound().
      */
     void write(const Graph &g, const std::vector<Point2D> &coordinates, std::string_view filename);
 

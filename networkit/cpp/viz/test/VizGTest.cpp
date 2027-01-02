@@ -21,7 +21,9 @@
 
 namespace NetworKit {
 
+using ::testing::HasSubstr;
 using ::testing::SizeIs;
+using ::testing::ThrowsMessage;
 
 class VizGTest : public testing::Test {};
 
@@ -84,6 +86,37 @@ TEST_F(VizGTest, testPivotMDSWithDeletedNode) {
     const auto coordinates = layout.getCoordinates();
     ASSERT_THAT(coordinates, SizeIs(G.upperNodeIdBound()));
     EXPECT_NE(coordinates[3], coordinates[1]);
+}
+
+TEST_F(VizGTest, testPostscriptWriterThrowsOnTooFewCoordinates) {
+    Graph G(2);
+    G.removeNode(0);
+    const std::vector<Point2D> coordinates(1);
+    EXPECT_THAT([&]() -> void { PostscriptWriter().write(G, coordinates, "output/ps_test.ps"); },
+                ThrowsMessage<std::invalid_argument>(HasSubstr("coordinates must have")));
+}
+
+TEST_F(VizGTest, testPostscriptWriterWithClusteringThrowsOnTooFewCoordinates) {
+    Graph G(2);
+    G.removeNode(0);
+    const std::vector<Point2D> coordinates(1);
+    const Partition clustering(2, 0);
+    EXPECT_THAT(
+        [&]() -> void {
+            PostscriptWriter().write(G, coordinates, clustering, "output/ps_test.ps");
+        },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("coordinates must have")));
+}
+
+TEST_F(VizGTest, testPostscriptWriterThrowsOnTooSmallClustering) {
+    const Graph G(2);
+    const std::vector<Point2D> coordinates(2);
+    const Partition clustering(1, 0);
+    EXPECT_THAT(
+        [&]() -> void {
+            PostscriptWriter().write(G, coordinates, clustering, "output/ps_test.ps");
+        },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("clustering must cover")));
 }
 
 } /* namespace NetworKit */
