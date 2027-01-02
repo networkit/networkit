@@ -5,6 +5,8 @@
  *      Author: cls
  */
 
+#include <charconv>
+
 #include <networkit/auxiliary/Log.hpp>
 #include <networkit/auxiliary/StringTools.hpp>
 #include <networkit/dynamics/DGSStreamParser.hpp>
@@ -162,7 +164,22 @@ std::vector<GraphEvent> DGSStreamParser::getStream() {
 
     } else {
         // direct format
-        auto offset = [&](node u) { return (u - baseIndex); };
+        // Parses a non-negative decimal id and subtracts the base index.
+        auto parseId = [&](const std::string &tok) -> node {
+            const char *begin = tok.data();
+            const char *end = begin + tok.size();
+            node raw = 0;
+            const auto [ptr, ec] = std::from_chars(begin, end, raw);
+            if (ec != std::errc() || ptr != end) {
+                ERROR("malformed node id (", lineCount, ") : ", tok);
+                throw std::runtime_error("malformed node id in .DGS file");
+            }
+            if (raw < baseIndex) {
+                ERROR("node id out of range (", lineCount, ") : ", tok);
+                throw std::runtime_error("node id out of range in .DGS file");
+            }
+            return raw - baseIndex;
+        };
 
         while (std::getline(dgsFile, line)) {
             ++lineCount;
@@ -184,14 +201,14 @@ std::vector<GraphEvent> DGSStreamParser::getStream() {
                 if (split.size() < 2) {
                     malformed();
                 }
-                node u = offset(std::stoul(split[1]));
+                node u = parseId(split[1]);
                 stream.emplace_back(GraphEvent::NODE_ADDITION, u);
             } else if (tag.compare("ae") == 0) { // add edge
                 if (split.size() < 5) {
                     malformed();
                 }
-                node u = offset(std::stoul(split[2]));
-                node v = offset(std::stoul(split[3]));
+                node u = parseId(split[2]);
+                node v = parseId(split[3]);
                 const auto wSplit = Aux::StringTools::split(split[4], '=');
                 if (wSplit.size() < 2) {
                     malformed();
@@ -211,8 +228,8 @@ std::vector<GraphEvent> DGSStreamParser::getStream() {
                 if (wSplit.size() < 2) {
                     malformed();
                 }
-                node u = offset(std::stoul(uvs[0]));
-                node v = offset(std::stoul(uvs[1]));
+                node u = parseId(uvs[0]);
+                node v = parseId(uvs[1]);
                 edgeweight w = std::stod(wSplit[1]); // weight=<w>
                 stream.emplace_back(GraphEvent::EDGE_WEIGHT_UPDATE, u, v, w);
             } else if (tag.compare("ie") == 0) {
@@ -228,8 +245,8 @@ std::vector<GraphEvent> DGSStreamParser::getStream() {
                 if (wSplit.size() < 2) {
                     malformed();
                 }
-                node u = offset(std::stoul(uvs[0]));
-                node v = offset(std::stoul(uvs[1]));
+                node u = parseId(uvs[0]);
+                node v = parseId(uvs[1]);
                 edgeweight w = std::stod(wSplit[1]); // weight=<w>
                 stream.emplace_back(GraphEvent::EDGE_WEIGHT_INCREMENT, u, v, w);
             } else if (tag.compare("de") == 0) {
@@ -240,20 +257,20 @@ std::vector<GraphEvent> DGSStreamParser::getStream() {
                 if (uvs.size() < 2) {
                     malformed();
                 }
-                node u = offset(std::stoul(uvs[0]));
-                node v = offset(std::stoul(uvs[1]));
+                node u = parseId(uvs[0]);
+                node v = parseId(uvs[1]);
                 stream.emplace_back(GraphEvent::EDGE_REMOVAL, u, v);
             } else if (tag.compare("dn") == 0) {
                 if (split.size() < 2) {
                     malformed();
                 }
-                node u = offset(std::stoul(split[1]));
+                node u = parseId(split[1]);
                 stream.emplace_back(GraphEvent::NODE_REMOVAL, u);
             } else if (tag.compare("rn") == 0) {
                 if (split.size() < 2) {
                     malformed();
                 }
-                node u = offset(std::stoul(split[1]));
+                node u = parseId(split[1]);
                 stream.emplace_back(GraphEvent::NODE_RESTORATION, u);
             } else {
                 ERROR("malformed line (", lineCount, ") : ", line);

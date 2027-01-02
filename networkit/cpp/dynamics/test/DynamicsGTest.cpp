@@ -32,13 +32,16 @@ class DynamicsGTest : public testing::Test {};
 
 namespace {
 
-// Parses a mapped DGS file with the given events and expects it to be rejected.
-void expectMalformedDGSLine(std::string_view events) {
+// Parses a DGS file with the given events and expects it to be rejected with the given message.
+void expectMalformedDGSFile(std::string_view events,
+                            std::string_view message = "malformed line in .DGS file",
+                            bool mapped = true, node baseIndex = 0) {
     const TestUtils::TemporaryDirectory directory;
     DGSStreamParser parser(
-        directory.writeFile("malformed.dgs", "DGS004\ndescription\n" + std::string(events)));
+        directory.writeFile("malformed.dgs", "DGS004\ndescription\n" + std::string(events)), mapped,
+        baseIndex);
     EXPECT_THAT([&]() -> void { parser.getStream(); },
-                ThrowsMessage<std::runtime_error>(HasSubstr("malformed line in .DGS file")));
+                ThrowsMessage<std::runtime_error>(HasSubstr(message)));
 }
 
 } // namespace
@@ -101,19 +104,19 @@ TEST_F(DynamicsGTest, testDGSStreamParserSkipsBlankLines) {
 }
 
 TEST_F(DynamicsGTest, testDGSStreamParserThrowsOnNodeAdditionWithoutNode) {
-    expectMalformedDGSLine("an\nst\n");
+    expectMalformedDGSFile("an\nst\n");
 }
 
 TEST_F(DynamicsGTest, testDGSStreamParserThrowsOnWeightUpdateWithoutWeight) {
-    expectMalformedDGSLine("an a\nan b\nce edge1\nst\n");
+    expectMalformedDGSFile("an a\nan b\nce edge1\nst\n");
 }
 
 TEST_F(DynamicsGTest, testDGSStreamParserThrowsOnEdgeWeightWithoutValue) {
-    expectMalformedDGSLine("an a\nan b\nae edge1 a b weight\nst\n");
+    expectMalformedDGSFile("an a\nan b\nae edge1 a b weight\nst\n");
 }
 
 TEST_F(DynamicsGTest, testDGSStreamParserThrowsOnEdgeRemovalWithoutSeparator) {
-    expectMalformedDGSLine("an a\nan b\nae edge1 a b\nde edge1x\nst\n");
+    expectMalformedDGSFile("an a\nan b\nae edge1 a b\nde edge1x\nst\n");
 }
 
 TEST_F(DynamicsGTest, debugDGSStreamParserOnRealGraph) {
@@ -285,6 +288,28 @@ TEST_F(DynamicsGTest, testGraphDifferenceDirectedWeighted) {
 
         expect_graph_equals(H, g2);
     }
+}
+
+TEST_F(DynamicsGTest, testDGSStreamParserThrowsOnNegativeId) {
+    expectMalformedDGSFile("an -1\n", "malformed node id in .DGS file", false);
+}
+
+TEST_F(DynamicsGTest, testDGSStreamParserThrowsOnNonNumericId) {
+    expectMalformedDGSFile("an abc\n", "malformed node id in .DGS file", false);
+}
+
+TEST_F(DynamicsGTest, testDGSStreamParserThrowsOnOverflowingId) {
+    expectMalformedDGSFile("an 99999999999999999999999\n", "malformed node id in .DGS file", false);
+}
+
+TEST_F(DynamicsGTest, testDGSStreamParserThrowsOnIdBelowBaseIndex) {
+    expectMalformedDGSFile("an 0\n", "node id out of range in .DGS file", false, 1);
+}
+
+TEST_F(DynamicsGTest, testDGSStreamParserSubtractsBaseIndex) {
+    const TestUtils::TemporaryDirectory directory;
+    DGSStreamParser parser(directory.writeFile("ids.dgs", "DGS004\ndescription\nan 7\n"), false, 1);
+    EXPECT_THAT(parser.getStream(), ElementsAre(GraphEvent(GraphEvent::NODE_ADDITION, 6)));
 }
 
 } /* namespace NetworKit */
